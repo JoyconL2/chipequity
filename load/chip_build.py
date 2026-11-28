@@ -7,7 +7,7 @@
                (1.1: was the lead's for both ends, with one shrink). Garbage time out.
   CompShare  = his share of his team's non-garbage minutes, in games he played. Only half of its gap from 1 counts
                (tested 1997-2026: better next-season player and team prediction than the full share)
-LeadMargin also counts his playoff lead stints (one lead for both ends), each playoff possession worth 6 regular-season ones
+LeadMargin also counts his playoff stints (offense as the lead; defense half to the lead, half to the best defender on the floor, load/po_def.py), each playoff possession worth PO_OWN (3) regular-season ones in his own season, MPO (6) in steadying later seasons, PO_WIN (1) inside windows
 (1.1; was 2), with the margin adjusted for the opponent: + the opponent team's regular-season offense/defense vs league
 (load/po_lead.py).
 Lead margin is also adjusted for teammates, offense and defense separately: the four teammates' 3-year o (or d), centred
@@ -16,7 +16,7 @@ Playoff-only Chip Equity (pcepm) = (0.70 x playoff-only regression + 0.30 x oppo
 and defense each x n/(n+2000)) x (0.5 + 0.5 x playoff competitive share) (1.1; tested on next-postseason team results).
 Single seasons are steadied 70% toward the 3-season window (first full window 1996-99 for the first two seasons), and the
 single-season lead margin is shrunk with K = 6000 (window: 9000). Each season with playoffs then blends in playoff-only
-Chip Equity: weight 0.2 x n/(n+500), n = his playoff possessions. (1.1, tested on next-season team prediction 1997-98..2025-26.)
+Chip Equity: weight 0.15 x n/(n+500), n = his playoff possessions (0.2 for seasons inside a window). (1.1, tested on next-season team prediction 1997-98..2025-26.)
 2-5 year windows (only for players with a rated season in every year of the window) are the possession-weighted average of the single seasons in them, each steadied 20% (2-year
 windows) or not at all (3-5 years).
 Writes data.json rw (1-5 year rows), peak (best 2-5 year windows + decades), cerm (playoff model, regular season only)
@@ -54,8 +54,18 @@ LEAD = {k_: (*OFF.get(k_, (0.0, 0.0)), *DEF.get(k_, (0.0, 0.0))) for k_ in set(O
 for k_, q in POL.items():
     if q["n"] > 0:
         ao, ad = TMA.get((k_[0], k_[1], "po"), (0.0, 0.0)); bo, bd = bet(ao), bet(ad); q["lead_t"] -= bo * ao + bd * ad; q["off_t"] -= bo * ao; q["de_t"] -= bd * ad
+# playoff defense: POD of each stint's defense goes to the best defender on the floor (load/po_def.py), the rest stays with
+# the lead; both teammate-adjusted the same way. dn / de_m = his playoff defensive possessions and margin.
+POD = 0.5
+PDF = pd.read_csv("po_def.csv"); _g = PDF.assign(w=PDF.dtm * PDF.dposs).groupby("season"); _cpd = (_g.w.sum() / _g.dposs.sum()).to_dict()
+PDEF = {}
+for p, s_, n_, d_, t_ in zip(PDF.p, PDF.season, PDF.dposs, PDF.dlead, PDF.dtm):
+    ad = t_ - _cpd[s_]; PDEF[(int(p), s_)] = (n_, d_ - bet(ad) * ad)
+for k_, q in POL.items():
+    na = q["n"] if q["n"] > 0 else 0.0; nb, db = PDEF.get(k_, (0.0, 0.0)); dn = (1 - POD) * na + POD * nb
+    q["dn"] = dn; q["de_m"] = ((1 - POD) * na * q["de_t"] + POD * nb * db) / dn if dn > 0 else 0.0
 C = pd.read_csv("comp_share.csv"); COMP = {(int(p), s): (a, b) for p, s, a, b in zip(C.p, C.season, C.comp, C.t_comp)}
-def comps(p, seas, K, po_seas=None):
+def comps(p, seas, K, po_seas=None, pw=None):
     no = so = nd = sd = ca = cb = 0.0
     for s in seas:
         v = LEAD.get((p, s)); c = COMP.get((p, s))
@@ -64,9 +74,11 @@ def comps(p, seas, K, po_seas=None):
             if v[2] > 0: nd += v[2]; sd += v[2] * v[3]
         if c: ca += c[0]; cb += c[1]
     if cb <= 0: return None
-    for s in (seas if po_seas is None else po_seas):      # playoff lead stints (one lead for both ends), opponent-adjusted, x MPO
+    for s in (seas if po_seas is None else po_seas):      # playoff stints, opponent-adjusted, x MPO: offense to the lead, defense split (POD)
         q = POL.get((p, s))
-        if q and q["n"] > 0: w = MPO * q["n"]; no += w; so += w * q["off_t"]; nd += w; sd += w * q["de_t"]
+        m = MPO if pw is None else pw(s)                    # playoff weight for that season (see value)
+        if q and q["n"] > 0: w = m * q["n"]; no += w; so += w * q["off_t"]
+        if q and q["dn"] > 0: w = m * q["dn"]; nd += w; sd += w * q["de_m"]
     lo = so / (no + K) if no + K > 0 else 0.0; ld = sd / (nd + K * KD) if nd + K * KD > 0 else 0.0
     return lo + ld, lo, ld, ca / cb
 disp = {w: pd.read_csv(f"../cepm/disp{w}.csv") for w in (1, 2, 3, 4, 5)}
@@ -74,20 +86,27 @@ c3 = disp[3]; C3 = {(int(p), s): (r, o, d) for p, s, r, o, d in zip(c3.player, c
 SOFT = lambda sh: 0.5 + 0.5 * sh          # half the minutes-share penalty
 def po_lead(q):
     """playoff-only lead margin, offense and defense shrunk separately (defense with KD x the possessions)"""
-    if not q or q["n"] <= 0: return 0.0, 0.0
-    return q["off_t"] * q["n"] / (q["n"] + KPO), q["de_t"] * q["n"] / (q["n"] + KPO * KD)
+    if not q: return 0.0, 0.0
+    lo = q["off_t"] * q["n"] / (q["n"] + KPO) if q["n"] > 0 else 0.0
+    return lo, (q["de_m"] * q["dn"] / (q["dn"] + KPO * KD) if q["dn"] > 0 else 0.0)
 # playoff-only Chip Equity per player-season (same formula as the pcepm rows below), for the playoff blend
 PCV = {}
 for k_, si_, v_, o_, d_, poss_, rank_, n_ in json.load(open("pcepm_raw.json")):
     q_ = POL.get((ids[k_], S[si_])); sh_ = q_["po_share"] if q_ and np.isfinite(q_["po_share"]) else 0.6
     lo_, ld_ = po_lead(q_); sh_ = SOFT(sh_)
     PCV[(ids[k_], si_)] = (((1 - WLPO) * v_ + WLPO * (lo_ + ld_)) * sh_, ((1 - WLPO) * o_ + WLPO * lo_) * sh_, ((1 - WLPO) * d_ + WLPO * ld_) * sh_, poss_)
-def value(p, si, w, r, o, d, b=None):
-    seas = [S[x] for x in range(max(0, si - w + 1), si + 1)]; c = comps(p, seas, K1)
+# Playoff weight. A single season counts its own playoff stretches PO_OWN x and blends in up to POB1 of its playoff-only
+# Chip Equity; earlier postseasons count the full MPO x in the three-year steadying. Seasons inside a 2-5 year window
+# count their playoff stretches PO_WIN x and blend up to POB_WIN. (Tested 1997-2026 on next-season prediction.)
+PO_OWN, POB1, PO_WIN, POB_WIN = 3.0, 0.15, 1.0, 0.2
+def value(p, si, w, r, o, d, b=None, win=False):
+    own = PO_WIN if win else PO_OWN; blend = POB_WIN if win else POB1
+    steady = (lambda s: PO_WIN) if win else (lambda s: MPO if SI[s] < si else PO_OWN)
+    seas = [S[x] for x in range(max(0, si - w + 1), si + 1)]; c = comps(p, seas, K1, pw=lambda s: own)
     if c is None: return None
     ln, lo, ld, sh = c
     if w == 1:
-        j = max(si, 2); rr = C3.get((p, S[j]), (r, o, d)); x = comps(p, [S[t] for t in range(j - 2, j + 1)], KS)
+        j = max(si, 2); rr = C3.get((p, S[j]), (r, o, d)); x = comps(p, [S[t] for t in range(j - 2, j + 1)], KS, pw=steady)
         Bw = B if b is None else b
         r, o, d = [(1 - Bw) * a + Bw * c_ for a, c_ in zip((r, o, d), rr)]
         if x: ln, lo, ld = [(1 - Bw) * a + Bw * c_ for a, c_ in zip((ln, lo, ld), x[:3])]
@@ -95,7 +114,7 @@ def value(p, si, w, r, o, d, b=None):
     out = (f(r, ln), f(o, lo), f(d, ld))
     pc = PCV.get((p, si)) if w == 1 else None
     if pc:
-        a = POB * pc[3] / (pc[3] + POK); out = tuple((1 - a) * x + a * y for x, y in zip(out, pc[:3]))
+        a = blend * pc[3] / (pc[3] + POK); out = tuple((1 - a) * x + a * y for x, y in zip(out, pc[:3]))
     return out
 def split(r, o, d):
     """Offense/defense scaled to add up to the total: the gap between the total fit and the split fit is shared in
@@ -111,15 +130,16 @@ rw_rows, rw_n, best, bestx = [], {}, {}, {}   # bestx: (k, w, kind) -> best wind
 # Each season in a window is steadied less than a lone season (40%), since the window average already smooths it:
 # 20% inside a 2-year window, none inside 3-5 year windows (tested 1997-2026 on next-season prediction).
 WIN_B = {1: B, 2: 0.2, 3: 0.0, 4: 0.0, 5: 0.0}
-SVB = {b_: {} for b_ in set(WIN_B.values())}
+SVB = {b_: {} for w_, b_ in WIN_B.items() if w_ > 1}; SV = {}
 d1_ = disp[1]
 for p, r, o, dd, we, poss in zip(d1_.player, d1_.rapm, d1_.o_rapm, d1_.d_rapm, d1_.window_end, d1_.poss):
     si = SI.get(we)
     if si is None or kOf.get(int(p)) is None: continue
     for b_ in SVB:
-        v = value(int(p), si, 1, r, o, dd, b_)
+        v = value(int(p), si, 1, r, o, dd, b_, win=True)
         if v is not None: SVB[b_][(int(p), si)] = (*v, float(poss))
-SV = SVB[B]
+    v = value(int(p), si, 1, r, o, dd)
+    if v is not None: SV[(int(p), si)] = (*v, float(poss))
 def window_value(p, si, w):
     sv = SVB[WIN_B[w]]
     if si - w + 1 < 0: return None
