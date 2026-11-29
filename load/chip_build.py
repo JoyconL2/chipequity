@@ -99,6 +99,17 @@ for k_, si_, v_, o_, d_, poss_, rank_, n_ in json.load(open("pcepm_raw.json")):
 # Chip Equity; earlier postseasons count the full MPO x in the three-year steadying. Seasons inside a 2-5 year window
 # count their playoff stretches PO_WIN x and blend up to POB_WIN. (Tested 1997-2026 on next-season prediction.)
 PO_OWN, POB1, PO_WIN, POB_WIN = 3.0, 0.15, 1.0, 0.2
+# Play-type scoring (1.1): points above league per 100 possessions on transition, putback, rim, mid-range and three
+# attempts (league points per attempt by type, that season), standardized within the season (mean weighted by possessions,
+# players with 500+). Each single season adds PTW x that z-score to its total and offense. Tested 1997-2026.
+PTW = 0.10
+_pt = pd.DataFrame(D["pt"]["rows"], columns=D["pt"]["cols"]); _pt = _pt[_pt.pos > 0]
+_TY = ["transition", "putback", "rim", "mid", "three"]
+_lgp = _pt.groupby("s")[[f"{x}_fga" for x in _TY] + [f"{x}_pts" for x in _TY]].sum()
+_sc = sum(_pt[f"{x}_pts"] - _pt[f"{x}_fga"] * _pt.s.map(_lgp[f"{x}_pts"] / _lgp[f"{x}_fga"]) for x in _TY) * 100 / _pt.pos
+_pt = _pt.assign(sc=_sc.values); _q = _pt[_pt.pos >= 500]
+_mu = _q.groupby("s").apply(lambda x: np.average(x.sc, weights=x.pos), include_groups=False); _sd = _q.groupby("s").sc.std()
+PTZ = {(ids[k], s_): (v - _mu[s_]) / _sd[s_] for k, s_, v in zip(_pt.k, _pt.s, _pt.sc) if s_ in _mu.index}
 def value(p, si, w, r, o, d, b=None, win=False):
     own = PO_WIN if win else PO_OWN; blend = POB_WIN if win else POB1
     steady = (lambda s: PO_WIN) if win else (lambda s: MPO if SI[s] < si else PO_OWN)
@@ -115,6 +126,8 @@ def value(p, si, w, r, o, d, b=None, win=False):
     pc = PCV.get((p, si)) if w == 1 else None
     if pc:
         a = blend * pc[3] / (pc[3] + POK); out = tuple((1 - a) * x + a * y for x, y in zip(out, pc[:3]))
+    z = PTZ.get((p, si), 0.0) if w == 1 else 0.0
+    if z: out = (out[0] + PTW * z, out[1] + PTW * z, out[2])
     return out
 def split(r, o, d):
     """Offense/defense scaled to add up to the total: the gap between the total fit and the split fit is shared in
