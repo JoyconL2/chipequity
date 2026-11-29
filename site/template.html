@@ -3390,17 +3390,17 @@ function renderPatch(){
     <h3>How history was updated</h3>
     <p>Stored ratings for 1996-97 to 2025-26 weren't rebuilt from scratch. Every window was fit twice with the same code, once with the old box-score inputs and once with the new, and the difference was added to the stored ratings; the new way of combining the parts then applies to every season.</p>
     <h3>What moved</h3>
-    <p data-pn="moved">A typical full season moved by about 0.25. Lead creators on poor defensive teams moved up the most, since their team's defense is no longer charged to them; players whose lead margin rested on their team's defense moved down, since that defense now goes to the best defender on the floor and the offense to the lead creator. The biggest changes among full seasons, before → after:</p>
+    <p data-pn="moved">A typical full season moved by about 0.20. Lead creators on poor defensive teams moved up the most, since their team's defense is no longer charged to them; players whose lead margin rested on their team's defense moved down, since that defense now goes to the best defender on the floor and the offense to the lead creator. The biggest changes among full seasons, before → after:</p>
     <div class="mscroll"><table><thead><tr><th>Season</th><th>Before</th><th>After</th></tr></thead><tbody>
-      ${row("LeBron James 2017-18", "+5.42", "+7.06")}
-      ${row("Damian Lillard 2021-22", "+1.61", "+2.97")}
-      ${row("Dwyane Wade 2007-08", "+2.92", "+4.09")}
-      ${row("Chris Paul 2008-09", "+7.12", "+5.85")}
-      ${row("Rudy Gobert 2020-21", "+5.35", "+3.60")}
-      ${row("Dwight Howard 2007-08", "+3.63", "+2.16")}
+      ${row("Michael Finley 1997-98", "−1.98", "−0.53")}
+      ${row("Trae Young 2023-24", "+0.47", "+1.69")}
+      ${row("Ja Morant 2021-22", "+0.79", "+1.98")}
+      ${row("LaMarcus Aldridge 2008-09", "+3.51", "+1.72")}
+      ${row("Luol Deng 2010-11", "+3.83", "+2.39")}
+      ${row("Rudy Gobert 2020-21", "+5.35", "+3.93")}
     </tbody></table></div>
     <ul>
-      <li>The top three single seasons: LeBron James 2008-09 (+9.11), Stephen Curry 2016-17 (+8.75) and Nikola Jokić 2024-25 (+8.70).</li>
+      <li>The top three single seasons: LeBron James 2008-09 (+9.38), Stephen Curry 2016-17 (+8.52) and Nikola Jokić 2024-25 (+8.50).</li>
       ${(() => { const L = S.length - 1, top = ((DATA.rw || {rows: []}).rows).filter(v => v[2] === 1 && v[1] === L).sort((a, b) => b[5] - a[5])[0]; return top ? `<li>This season, ${esc(DATA.names[top[0]])} leads at about ${pm(top[5])}.</li>` : ""; })()}
     </ul>
   </div>
