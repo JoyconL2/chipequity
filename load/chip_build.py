@@ -201,6 +201,12 @@ D["rw"] = {"rows": rw_rows, "n": rw_n, "src": "Chip Equity: 60% CEPM ridge regre
 D["peak"] = {"ds": DS, "n": pn, "rows": prow}
 # each player's best 2- to 5-year stretch by total, by offense and by defense, with the window's last season
 D["peakx"] = {"cols": ["k", "w", "kind", "r", "o", "d", "end"], "rows": [[int(k), int(w), kind, round(r, 2), o, d, int(si)] for (k, w, kind), (_, r, o, d, si) in bestx.items()]}; D["cerm"] = cerm; D["ce"] = {"rows": [], "n": {}}; D["cepeak"] = {"ds": [], "n": [], "rows": []}
+# garbage-time-filtered team net rating and SRS (load/team_srs.py), one row per regular-season team row: [abbr index, season index, net, SRS]
+TSR_ = pd.read_csv("team_srs.csv"); TSRK = {(int(t_), s_): (n_, r_) for s_, t_, n_, r_ in zip(TSR_.season, TSR_.team, TSR_.net_f, TSR_.srs_f)}
+D["tsrs"] = []
+for a_, s_, t_ in zip(D["T"]["a"], D["T"]["s"], D["T"]["t"]):
+    x_ = TSRK.get((int(D["teamIds"][a_]), S[s_])) if t_ == 0 else None
+    if x_: D["tsrs"].append([a_, s_, round(float(x_[0]), 1), round(float(x_[1]), 1)])
 json.dump(D, open("../site/data.json", "w"), separators=(",", ":"), allow_nan=False)
 nm = D["names"]; print("rw rows", len(rw_rows), "| peaks", dict(zip(DS, pn)))
 for j, name in enumerate(DS[:4]): print(name, ", ".join(f"{nm[r[0]]} {r[4]:+.2f}" for r in [x for x in prow if x[1] == j][:8]))
