@@ -17,7 +17,7 @@ and defense each x n/(n+2000)) x (0.5 + 0.5 x playoff competitive share) (1.1; t
 Single seasons are steadied 70% toward the 3-season window (first full window 1996-99 for the first two seasons), and the
 single-season lead margin is shrunk with K = 6000 (window: 9000). Each season with playoffs then blends in playoff-only
 Chip Equity: weight 0.15 x n/(n+500), n = his playoff possessions (0.2 for seasons inside a window). (1.1, tested on next-season team prediction 1997-98..2025-26.)
-2-5 year windows (only for players with a rated season in every year of the window) are the possession-weighted average of the single seasons in them, each steadied 20% (2-year
+2-5 year windows (only for players with a rated season in every year of the window) are a weighted average of the single seasons in them (WIN_W: by rank within the window at 2, 4 and 5 years, by possessions at 3), each steadied 20% (2-year
 windows) or not at all (3-5 years).
 Writes data.json rw (1-5 year rows), peak (best 2-5 year windows + decades), cerm (playoff model, regular season only)
 and empties the old Chip Equity layer (ce, cepeak)."""
@@ -140,11 +140,17 @@ def split(r, o, d):
     return O1, round(R1 - O1, 1)
 MINP = {2: 3000, 3: 4500, 4: 6000, 5: 7500}
 rw_rows, rw_n, best, bestx = [], {}, {}, {}   # bestx: (k, w, kind) -> best window by total (0) / offense (1) / defense (2)
-# Multi-year windows = the possession-weighted average of his steadied single seasons in the window, so a window
+# Multi-year windows = a weighted average of his steadied single seasons in the window (WIN_W), so a window
 # can never rate higher than his best season in it (a pooled fit, unsteadied, could).
 # Each season in a window is steadied less than a lone season (40%), since the window average already smooths it:
 # 20% inside a 2-year window, none inside 3-5 year windows (tested 1997-2026 on next-season prediction).
 WIN_B = {1: B, 2: 0.2, 3: 0.0, 4: 0.0, 5: 0.0}
+# How the seasons in a window are weighted (1.1): (possession exponent g, decay dk by the season's rank in the window).
+# 2 years: the two seasons count 40/60 with the weaker one heavier; 3 years: by possessions; 4 years: about 46/28/16/10
+# from the strongest season down; 5 years: about 61/24/10/4/2. Picked by how well each window length predicts next
+# season's team net rating (1997-2026, and 2012-13 on); every weighting is still an average, so a window never rates
+# above the best season in it.
+WIN_W = {2: (0.0, 1.5), 3: (1.0, 1.0), 4: (0.0, 0.6), 5: (0.0, 0.4)}
 SVB = {b_: {} for w_, b_ in WIN_B.items() if w_ > 1}; SV = {}
 d1_ = disp[1]
 for p, r, o, dd, we, poss in zip(d1_.player, d1_.rapm, d1_.o_rapm, d1_.d_rapm, d1_.window_end, d1_.poss):
@@ -160,9 +166,12 @@ def window_value(p, si, w):
     if si - w + 1 < 0: return None
     xs = [sv[(p, t)] for t in range(si - w + 1, si + 1) if (p, t) in sv]
     if len(xs) < w: return None          # a w-year window needs a rated season in every one of its w years
-    tot = sum(x[3] for x in xs)
+    g, dk = WIN_W[w]                     # weight = possessions^g x dk^(rank of the season by total in the window, 0 = best)
+    rk = {i: r_ for r_, i in enumerate(sorted(range(len(xs)), key=lambda i: -xs[i][0]))}
+    wt = [(x[3] ** g if g else (1.0 if x[3] > 0 else 0.0)) * dk ** rk[i] for i, x in enumerate(xs)]
+    tot = sum(wt)
     if not xs or tot <= 0: return None
-    return tuple(sum(x[j] * x[3] for x in xs) / tot for j in range(3))
+    return tuple(sum(x[j] * q for x, q in zip(xs, wt)) / tot for j in range(3))
 for w in sorted(disp):
     d = disp[w]
     out = []
