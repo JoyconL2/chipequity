@@ -99,6 +99,8 @@ for k_, si_, v_, o_, d_, poss_, rank_, n_ in json.load(open("pcepm_raw.json")):
 # Chip Equity; earlier postseasons count the full MPO x in the three-year steadying. Seasons inside a 2-5 year window
 # count their playoff stretches PO_WIN x and blend up to POB_WIN. (Tested 1997-2026 on next-season prediction.)
 PO_OWN, POB1, PO_WIN, POB_WIN = 3.0, 0.15, 1.0, 0.2
+# The season in progress leans more on its own games: B_CUR of it from the three-year number (B once complete).
+B_CUR = 0.4; INPROG = (D.get("inprog") or {}).get("season")
 # Play-type scoring (1.1): points above league per 100 possessions on transition, putback, rim, mid-range and three
 # attempts (league points per attempt by type, that season), standardized within the season (mean weighted by possessions,
 # players with 500+). Each single season adds PTW x that z-score to its total and offense. Tested 1997-2026.
@@ -118,7 +120,7 @@ def value(p, si, w, r, o, d, b=None, win=False):
     ln, lo, ld, sh = c
     if w == 1:
         j = max(si, 2); rr = C3.get((p, S[j]), (r, o, d)); x = comps(p, [S[t] for t in range(j - 2, j + 1)], KS, pw=steady)
-        Bw = B if b is None else b
+        Bw = (B_CUR if S[si] == INPROG else B) if b is None else b
         r, o, d = [(1 - Bw) * a + Bw * c_ for a, c_ in zip((r, o, d), rr)]
         if x: ln, lo, ld = [(1 - Bw) * a + Bw * c_ for a, c_ in zip((ln, lo, ld), x[:3])]
     f = lambda cep, lead: ((1 - WL) * cep + WL * lead) * SOFT(sh)
