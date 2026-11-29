@@ -876,7 +876,7 @@ function rapmBars(groups, lim){
 const PEAK_LABEL = {"Peak 2Y CEPM":"Best 2-year Chip Equity","Peak 3Y CEPM":"Best 3-year Chip Equity","Peak 4Y CEPM":"Best 4-year Chip Equity","Peak 5Y CEPM":"Best 5-year Chip Equity",
   "1990s CEPM":"1990s Chip Equity (1996-97 to 1999-00)","2000s CEPM":"2000s Chip Equity","2010s CEPM":"2010s Chip Equity","2020s CEPM":"2020s Chip Equity",
   "Peak 1Y CEPM":"Best single season, Chip Equity"};
-const PEAK_HEAD = "Peak 3Y CEPM";   // the headline peak used for career comparisons
+const PEAK_HEAD = "Peak 3Y CEPM";   // the 3-year peak shown beside the headline (best single season)
 function rwTable(k){
   const by = new Map();
   for (const w of [1,2,3,4,5]) for (const v of M.rwSeries(k, w)) { const e = by.get(v.s) || {}; e[w] = v; by.set(v.s, e); }
@@ -1334,13 +1334,13 @@ function renderPlayer(){
   const a = agg(rows), last = rows[rows.length-1], ab = AB(P.tm[last]), pk = M.peakOf(k, PEAK_HEAD), res = playerResume(k);
   const keys = MODE_KEYS[plMode], heads = MODE_HEAD[plMode];
   const tile = (v,k,cls="") => `<div class="tile ${cls}"><div class="v">${v}</div><div class="k">${k}</div></div>`;
-  // headline: best 5-year Chip Equity; falls back to 3-year for short careers
-  const pk5 = M.peakOf(k, "Peak 5Y CEPM"), pkH = pk5 || pk, pkW = pk5 ? 5 : 3;
+  // headline: best single season (1,500+ possessions); the best 5-year window (3-year for short careers) sits beside it
+  const pk5 = M.peakOf(k, "Peak 5Y CEPM"), pkH = pk5 || pk, pkW = pk5 ? 5 : 3, one = ONE_PK.get(k);
   const PC = POC_CAREER.get(k);
   const poTiles = PC ? tile(pm(PC.r) + (PC.rank ? pctl(PC, "with 2,000+ career playoff possessions") : ""), `Career playoff Chip Equity · ${PC.rank ? ord(PC.rank) + " all-time" : "under 2,000 playoff poss., not ranked"}`, "hero")
       + tile(`${pm(PC.o)}${PC.rank ? pctlO(PC, "with 2,000+ career playoff possessions") : ""} / ${pm(PC.d)}${PC.rank ? pctlD(PC, "with 2,000+ career playoff possessions") : ""}`, "Offense / defense") + tile(`${pm(PC.best.r)}`, `Best postseason · ${S[PC.best.s]}`)
     : tile("–", "Playoff Chip Equity (300+ playoff poss. in a postseason)", "hero");
-  const tiles = TYPE === 1 ? poTiles + keys.slice(0,3).map((s,j)=>tile(fmt(val(a,s),1), heads[j])).join("") + tile(fmt(val(a,"TS"),"pct"),"True shooting") + tile(a.gp.toLocaleString(),"Playoff games") + (res.titles ? tile(res.titles,"Titles") : "") : (pkH ? tile(pm(pkH.r) + pctl(pkH, "on this all-time list"), `Best ${pkW}-yr Chip Equity · ${ord(pkH.rank)} all-time`, "hero") + tile(`${pm(pkH.o)}${pctlO(pkH, "on this all-time list")} / ${pm(pkH.d)}${pctlD(pkH, "on this all-time list")}`,"Offense / defense") + (pk5 && pk ? tile(pm(pk.r) + pctl(pk, "on this all-time list"), `Best 3-yr Chip Equity · ${ord(pk.rank)} all-time`) : "") : tile("–","Peak Chip Equity","hero"))
+  const tiles = TYPE === 1 ? poTiles + keys.slice(0,3).map((s,j)=>tile(fmt(val(a,s),1), heads[j])).join("") + tile(fmt(val(a,"TS"),"pct"),"True shooting") + tile(a.gp.toLocaleString(),"Playoff games") + (res.titles ? tile(res.titles,"Titles") : "") : (one ? tile(pm(one.r) + pctl(one, "on this all-time list"), `Best single season · ${S[one.s]} · ${ord(one.rank)} all-time`, "hero") + tile(`${pm(one.o)}${pctlO(one, "on this all-time list")} / ${pm(one.d)}${pctlD(one, "on this all-time list")}`,"Offense / defense") + (pkH ? tile(pm(pkH.r) + pctl(pkH, "on this all-time list"), `Best ${pkW}-yr Chip Equity · ${ord(pkH.rank)} all-time`) : "") : pkH ? tile(pm(pkH.r) + pctl(pkH, "on this all-time list"), `Best ${pkW}-yr Chip Equity · ${ord(pkH.rank)} all-time`, "hero") + tile(`${pm(pkH.o)}${pctlO(pkH, "on this all-time list")} / ${pm(pkH.d)}${pctlD(pkH, "on this all-time list")}`,"Offense / defense") + (pk5 && pk ? tile(pm(pk.r) + pctl(pk, "on this all-time list"), `Best 3-yr Chip Equity · ${ord(pk.rank)} all-time`) : "") : tile("–","Peak Chip Equity","hero"))
     + keys.slice(0,3).map((s,j)=>tile(fmt(val(a,s),1), heads[j])).join("")
     + tile(fmt(val(a,"TS"),"pct"),"True shooting") + tile(fmt(val(a,"RTS"),"rel"),"rTS vs. league")
     + tile(a.gp.toLocaleString(),"Games") + (res.titles ? tile(res.titles,"Titles") : "");
@@ -1349,7 +1349,7 @@ function renderPlayer(){
     <td>${fmt(val(r,"MPG"),1)}</td>${boxCells(boxSum([i]), r)}<td>${fmt(val(r,"USG"),1)}</td>${TYPE === 1 ? (v => v ? `<td class="nw"><strong>${pm(v.r)}</strong>${pctl(v, `with 300+ possessions in the ${S[P.s[i]]} playoffs`)}</td><td class="nw">${pm(v.o)}${pctlO(v, `with 300+ possessions in the ${S[P.s[i]]} playoffs`)}</td><td class="nw">${pm(v.d)}${pctlD(v, `with 300+ possessions in the ${S[P.s[i]]} playoffs`)}</td>` : `<td>–</td><td>–</td><td>–</td>`)(POC.get(k*64 + P.s[i])) : `<td class="nw">${pm(rowVal(i,"RW1"))}${pctl(M.rwOf(P.p[i], P.s[i], 1))}</td><td class="nw"><strong>${pm(rowVal(i,"RW2"))}</strong>${pctl(M.rwOf(P.p[i], P.s[i], 2))}</td><td class="nw">${pm(rowVal(i,"RW3"))}${pctl(M.rwOf(P.p[i], P.s[i], 3))}</td><td class="nw">${pm(rowVal(i,"O3"))}${pctlO(M.rwOf(P.p[i], P.s[i], 3))}</td><td class="nw">${pm(rowVal(i,"D3"))}${pctlD(M.rwOf(P.p[i], P.s[i], 3))}</td>`}</tr>`; }).join("")
     + (rows.length > 1 ? `<tr class="car"><td><b>Career</b></td><td></td><td></td><td></td><td>${a.gp}</td><td>${fmt(val(a,"MPG"),1)}</td>${boxCells(boxSum(rows), a)}<td>${fmt(val(a,"USG"),1)}</td>${TYPE === 1 ? "<td></td><td></td><td></td>" : "<td></td><td></td><td></td><td></td><td></td>"}</tr>` : "");
   const stars = TYPE === 1 ? (PC ? `Career playoff Chip Equity ${pm(PC.r)} (offense ${pm(PC.o)}, defense ${pm(PC.d)}) over ${PC.seasons} postseason${PC.seasons > 1 ? "s" : ""} and ${Math.round(PC.p).toLocaleString()} playoff possessions${PC.rank ? `, ${ord(PC.rank)} of ${PC.n.toLocaleString()} players with 2,000+` : ""}. Best postseason: ${S[PC.best.s]}, ${pm(PC.best.r)}.` : "No playoff Chip Equity for this player (a postseason needs 300+ playoff possessions).")
-    : pk ? `Best 3-year Chip Equity ${pm(pk.r)} (offensive Chip Equity ${pm(pk.o)}, defensive Chip Equity ${pm(pk.d)}), ${ord(pk.rank)} of ${pk.n.toLocaleString()} all-time.` : "No peak Chip Equity for this player.";
+    : one ? `Best single season ${S[one.s]}, Chip Equity ${pm(one.r)} (offensive ${pm(one.o)}, defensive ${pm(one.d)}), ${ord(one.rank)} of ${one.n.toLocaleString()} all-time.${pk ? ` Best 3-year ${pm(pk.r)}, ${ord(pk.rank)} all-time.` : ""}` : pk ? `Best 3-year Chip Equity ${pm(pk.r)} (offensive Chip Equity ${pm(pk.o)}, defensive Chip Equity ${pm(pk.d)}), ${ord(pk.rank)} of ${pk.n.toLocaleString()} all-time.` : "No peak Chip Equity for this player.";
   const po = res.apps ? ` Playoffs: ${res.apps} trip${res.apps>1?"s":""}, ${res.series} series won, ${res.finals} Finals${res.titles?`, ${res.titles} title${res.titles>1?"s":""}`:""}.` : "";
   plOut.innerHTML = `
     <div class="box"><div class="profile">${faceImg(k)}<div style="min-width:0">
@@ -1718,7 +1718,7 @@ function renderCompare(){
   const ok = items.filter(it=>it.rows.length);
   if (!ok.length){ cmOut.innerHTML = html || `<div class="msg">Pick at least one player.</div>`; return; }
   ok.forEach((it,j)=>{ it.color = SERIES[j]; it.name = nameOf(it); it.res = playerResume(it.k);
-    const pk = M.peakOf(it.k, PEAK_HEAD); it.pk = pk;
+    const pk = peakGet(it.k, "Peak 1Y CEPM") || M.peakOf(it.k, PEAK_HEAD); it.pk = pk;   // career headline: best single season
     if (career) Object.assign(it, {r:pk?pk.r:NaN, o:pk?pk.o:NaN, d:pk?pk.d:NaN});
     else { const v = M.rwOf(it.k, it.s, 3); Object.assign(it, {v, r:v?v.r:NaN, o:v?v.o:NaN, d:v?v.d:NaN}); } });
   // the Impact box follows the chart stat: headline, chips and bars show only that stat
@@ -1768,7 +1768,7 @@ function renderCompare(){
   const pkv = (n,f="r") => it => { const v = M.peakOf(it.k,n); return v ? v[f] : NaN; };
   const decRow = n => [PEAK_LABEL[n], it => { const v = M.peakOf(it.k,n); return v ? `${pm(v.r)} (${ord(v.rank)})` : "–"; }, null, true];
   const rowDefs = career
-    ? [["Best 2-year Chip Equity",pkv("Peak 2Y CEPM"),"pm",true],["Best 3-year Chip Equity",pkv("Peak 3Y CEPM"),"pm",true],["  offensive Chip Equity",pkv("Peak 3Y CEPM","o"),"pm",true],["  defensive Chip Equity",pkv("Peak 3Y CEPM","d"),"pm",true],
+    ? [["Best single season Chip Equity",it => { const v = ONE_PK.get(it.k); return v ? v.r : NaN; },"pm",true],["Best 2-year Chip Equity",pkv("Peak 2Y CEPM"),"pm",true],["Best 3-year Chip Equity",pkv("Peak 3Y CEPM"),"pm",true],["  offensive Chip Equity",pkv("Peak 3Y CEPM","o"),"pm",true],["  defensive Chip Equity",pkv("Peak 3Y CEPM","d"),"pm",true],
        ["Best 4-year Chip Equity",pkv("Peak 4Y CEPM"),"pm",true],["Best 5-year Chip Equity",pkv("Peak 5Y CEPM"),"pm",true],
        decRow("1990s CEPM"), decRow("2000s CEPM"), decRow("2010s CEPM"), decRow("2020s CEPM")]
     : [["2-year Chip Equity (ending that season)",it=>{ const v=M.rwOf(it.k,it.s,2); return v?v.r:NaN; },"pm",true],["3-year Chip Equity (ending that season)",it=>it.r,"pm",true],
@@ -1925,7 +1925,7 @@ function ldStatOptions(){
   const m = ldMode.value, prev = ldStat.value;
   if (m==="career") ldStat.innerHTML = Object.entries(TOTALS).map(([k,l])=>`<option value="${k}">${l}</option>`).join("");
   else if (m==="titles") ldStat.innerHTML = `<option value="adj">Opponent-adjusted net</option><option value="field">Toughest field (opponent SRS)</option><option value="lead">Leading player's playoff Chip Equity</option><option value="net">Raw playoff net rating</option>`;
-  else if (m==="peak") ldStat.innerHTML = ["Peak 1Y CEPM"].concat(M.PEAK_DS).map(n=>`<option value="${n}" ${n==="Peak 5Y CEPM"?"selected":""}>${PEAK_LABEL[n]}</option>`).join("");
+  else if (m==="peak") ldStat.innerHTML = ["Peak 1Y CEPM"].concat(M.PEAK_DS).map(n=>`<option value="${n}" ${n==="Peak 1Y CEPM"?"selected":""}>${PEAK_LABEL[n]}</option>`).join("");
   else statOptions(ldStat, m==="careeravg" ? LEADER_KEYS.filter(k=>!STATS[k].rw) : LEADER_KEYS, m==="careeravg" ? "PTS75" : "RW3");
   if ([...ldStat.options].some(o=>o.value===prev)) ldStat.value = prev;
   ldSeasonF.hidden = m!=="season";
@@ -3254,7 +3254,7 @@ function renderMethod(){
 
   <div class="box" id="m-windows"><h2>3. Seasons, peaks and decades</h2>
     <ul><li><b>Single seasons</b> are steadied: 70% of each season comes from that player's three-year number, so one hot season can't outrank a sustained peak. A season with playoffs also blends in his playoff-only Chip Equity, up to 15% (20% inside multi-year windows) depending on how many playoff possessions he played. Both settings were chosen on next-season prediction.</li>
-      <li><b>2- to 5-year windows</b> average a player's seasons in the span, each steadied less than a lone season (20% in a 2-year window, none in longer ones). How the seasons are weighted depends on the length: over 2 years the weaker season counts 60%, over 3 years each season counts by its possessions, and over 4 and 5 years the stronger seasons count more (about 46/28/16/10 and 61/24/10/4/2, best season first). Each weighting is the one that best predicted next season's team results for that length, and since it is an average, a window never rates above the best season in it. <b>Decades</b> pool every possession in the span. A player's headline number is his best 5-year window (best 3-year for shorter careers).</li>
+      <li><b>2- to 5-year windows</b> average a player's seasons in the span, each steadied less than a lone season (20% in a 2-year window, none in longer ones). How the seasons are weighted depends on the length: over 2 years the weaker season counts 60%, over 3 years each season counts by its possessions, and over 4 and 5 years the stronger seasons count more (about 46/28/16/10 and 61/24/10/4/2, best season first). Each weighting is the one that best predicted next season's team results for that length, and since it is an average, a window never rates above the best season in it. <b>Decades</b> pool every possession in the span. A player's headline number is his best single season (1,500+ possessions); his best 5-year window (3-year for shorter careers) is shown beside it.</li>
       <li>Leaderboards show all-time ranks, and the single-season board starts in 1997-98.</li></ul>
     <h3 id="m-stretch">Stretches inside a season</h3>
     <ul><li><b>Stretch Chip Equity</b> (on each player's season page) is Chip Equity over any run of games: his last 10, before or after the All-Star break, a month, or any dates you pick.</li>
