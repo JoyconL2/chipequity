@@ -17,7 +17,7 @@ and defense each x n/(n+2000)) x (0.5 + 0.5 x playoff competitive share) (1.1; t
 Single seasons are steadied 70% toward the 3-season window (first full window 1996-99 for the first two seasons), and the
 single-season lead margin is shrunk with K = 6000 (window: 9000). Each season with playoffs then blends in playoff-only
 Chip Equity: weight 0.15 x n/(n+500), n = his playoff possessions (0.2 for seasons inside a window). (1.1, tested on next-season team prediction 1997-98..2025-26.)
-2-5 year windows (only for players with a rated season in every year of the window) are a weighted average of the single seasons in them (WIN_W: by rank within the window at 2, 4 and 5 years, by possessions at 3), each steadied 20% (2-year
+2-5 year windows (only for players with a rated season in every year of the window) are a weighted average of the single seasons in them (WIN_W: by possessions at 2 and 3 years, by rank within the window at 4 and 5), each steadied 20% (2-year
 windows) or not at all (3-5 years).
 Writes data.json rw (1-5 year rows), peak (best 2-5 year windows + decades), cerm (playoff model, regular season only)
 and empties the old Chip Equity layer (ce, cepeak)."""
@@ -146,11 +146,11 @@ rw_rows, rw_n, best, bestx = [], {}, {}, {}   # bestx: (k, w, kind) -> best wind
 # 20% inside a 2-year window, none inside 3-5 year windows (tested 1997-2026 on next-season prediction).
 WIN_B = {1: B, 2: 0.2, 3: 0.0, 4: 0.0, 5: 0.0}
 # How the seasons in a window are weighted (1.1): (possession exponent g, decay dk by the season's rank in the window).
-# 2 years: the two seasons count 40/60 with the weaker one heavier; 3 years: by possessions; 4 years: about 46/28/16/10
+# 2 and 3 years: by possessions; 4 years: about 46/28/16/10
 # from the strongest season down; 5 years: about 61/24/10/4/2. Picked by how well each window length predicts next
 # season's team net rating (1997-2026, and 2012-13 on); every weighting is still an average, so a window never rates
 # above the best season in it.
-WIN_W = {2: (0.0, 1.5), 3: (1.0, 1.0), 4: (0.0, 0.6), 5: (0.0, 0.4)}
+WIN_W = {2: (1.0, 1.0), 3: (1.0, 1.0), 4: (0.0, 0.6), 5: (0.0, 0.4)}
 SVB = {b_: {} for w_, b_ in WIN_B.items() if w_ > 1}; SV = {}
 d1_ = disp[1]
 for p, r, o, dd, we, poss in zip(d1_.player, d1_.rapm, d1_.o_rapm, d1_.d_rapm, d1_.window_end, d1_.poss):
