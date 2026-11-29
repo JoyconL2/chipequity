@@ -2182,6 +2182,7 @@ function openTeam(ab, s){
   if (current !== "teams") show("teams"); else { renderTeams(); pushNav(); }
   window.scrollTo({top: 0}); loadWowy();
 }
+const TSRS = new Map((DATA.tsrs || []).map(r => [r[0]*64 + r[1], [r[2], r[3]]]));   // garbage-time-filtered net and SRS, regular season
 const TM_PANEL = document.getElementById("p-teams"), TM_CTL = TM_PANEL.querySelector(".controls:not(#tm-top)");
 function renderTeams(){
   const s = +tmSeason.value, all = teamsIn(s);
@@ -2193,9 +2194,9 @@ function renderTeams(){
   let html = "";
   const sorted = all.slice().sort((a,b)=>b.net-a.net);
   html += `<div class="box"><h2>All teams by net rating, ${S[s]} <small>${typeName()}</small></h2><div class="tscroll"><table>
-    <thead><tr><th>#</th><th class="l">Team</th><th>W-L</th><th class="l">Playoffs</th><th>Off</th><th>Def</th><th>Net</th><th>Pace</th><th>TS%</th><th>rTS</th><th>PPG</th><th>Opp PPG</th></tr></thead>
+    <thead><tr><th>#</th><th class="l">Team</th><th>W-L</th><th class="l">Playoffs</th><th>Off</th><th>Def</th><th>Net</th>${TSRS.size && !TYPE ? `<th title="Net rating with garbage time removed">Net (no garbage)</th><th title="Garbage-time-filtered net adjusted for schedule">SRS (no garbage)</th>` : ""}<th>Pace</th><th>TS%</th><th>rTS</th><th>PPG</th><th>Opp PPG</th></tr></thead>
     <tbody>${sorted.map((t,i)=>{ const ab=AB(t.a), sr=seasonResult(t.a, s); return `<tr><td>${i+1}</td><td class="l"><a href="#" class="who n" data-roster="${ab}">${logoImg(ab,s)}<span class="n">${esc(teamName(ab,s))}</span></a></td><td>${recOf(t)}</td>
-      <td class="l"><span class="res ${sr.cls}">${sr.txt}</span></td><td>${fmt(t.off,1)}</td><td>${fmt(t.def,1)}</td><td><strong>${t.net>0?"+":""}${fmt(t.net,1)}</strong></td><td>${fmt(t.pace,1)}</td><td>${fmt(t.ts,"pct")}</td><td>${fmt(t.ts-M.lgTS(s),"rel")}</td><td>${fmt(t.ppg,1)}</td><td>${fmt(t.oppg,1)}</td></tr>`; }).join("")}</tbody></table></div>
+      <td class="l"><span class="res ${sr.cls}">${sr.txt}</span></td><td>${fmt(t.off,1)}</td><td>${fmt(t.def,1)}</td><td><strong>${t.net>0?"+":""}${fmt(t.net,1)}</strong></td>${TSRS.size && !TYPE ? (x => `<td>${x ? sgn1(x[0]) : "–"}</td><td>${x ? sgn1(x[1]) : "–"}</td>`)(TSRS.get(t.a*64 + s)) : ""}<td>${fmt(t.pace,1)}</td><td>${fmt(t.ts,"pct")}</td><td>${fmt(t.ts-M.lgTS(s),"rel")}</td><td>${fmt(t.ppg,1)}</td><td>${fmt(t.oppg,1)}</td></tr>`; }).join("")}</tbody></table></div>
     </div>`;
   const solo = picks.length === 1;
   html += `<div class="box" id="tm-cmp"><h2>${solo ? esc(teamName(AB(picks[0].a), s)) : "Team comparison"}, ${S[s]} <small>${typeName()}${picks.length ? "" : " · pick one team for its stats and top performers, or 2 to 4 to compare them"}</small></h2><div id="tm-cfg-slot"></div>`;
@@ -3300,7 +3301,7 @@ function renderMethod(){
     <ul><li><b>Per 75</b>: a stat scaled to 75 possessions on the floor, so players with different minutes and paces compare fairly.</li>
       <li><b>TS%</b> (true shooting): scoring efficiency counting threes and free throws. <b>rTS</b> is TS% minus that season's league average.</li>
       <li><b>Usage</b>: the share of team plays a player finishes while he's on the floor.</li>
-      <li><b>Net rating</b>: points scored minus points allowed per 100 possessions. <b>SRS</b> adds strength of schedule.</li>
+      <li><b>Net rating</b>: points scored minus points allowed per 100 possessions. <b>SRS</b> adds strength of schedule. On the teams page, <b>Net (no garbage)</b> and <b>SRS (no garbage)</b> drop fourth-quarter blowout minutes with two or fewer starters on (the rule the player ratings use), and SRS there is solved per 100 possessions over the season's games.</li>
       <li><b>Opponent-adjusted</b> playoff numbers add back how good the opponents were.</li>
       <li><b>On/off and WOWY</b> (team pages): the team's points scored and allowed per 100 possessions with any group of players on the floor together and any others sitting, with each one taken away in turn, plus the best 2-, 3-, 4- and 5-man units. Built from every five-man lineup the team used, garbage time out.</li></ul></div>
 
