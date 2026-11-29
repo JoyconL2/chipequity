@@ -14,7 +14,7 @@ Lead margin is also adjusted for teammates, offense and defense separately: the 
 by season, x 0.5 when they are above average and x 2.0 when below.
 Playoff-only Chip Equity (pcepm) = (0.70 x playoff-only regression + 0.30 x opponent-adjusted playoff lead margin, offense
 and defense each x n/(n+2000)) x (0.5 + 0.5 x playoff competitive share) (1.1; tested on next-postseason team results).
-Single seasons are steadied 70% toward the 3-season window (first full window 1996-99 for the first two seasons), and the
+Single seasons are steadied 40% toward the 3-season window (first full window 1996-99 for the first two seasons), and the
 single-season lead margin is shrunk with K = 6000 (window: 9000). Each season with playoffs then blends in playoff-only
 Chip Equity: weight 0.15 x n/(n+500), n = his playoff possessions (0.2 for seasons inside a window). (1.1, tested on next-season team prediction 1997-98..2025-26.)
 2-5 year windows (only for players with a rated season in every year of the window) are a weighted average of the single seasons in them (WIN_W: by possessions at 2 and 3 years, by rank within the window at 4 and 5), each steadied 20% (2-year
@@ -23,7 +23,7 @@ Writes data.json rw (1-5 year rows), peak (best 2-5 year windows + decades), cer
 and empties the old Chip Equity layer (ce, cepeak)."""
 import json, numpy as np, pandas as pd
 from decimal import Decimal, ROUND_HALF_UP
-WL, B, K1, KS, MPO, KPO = 0.40, 0.7, 6000, 9000, 6.0, 2000
+WL, B, K1, KS, MPO, KPO = 0.40, 0.4, 6000, 9000, 6.0, 2000
 KD = 1.0                     # the defensive half of lead margin is shrunk with KD x the possessions of the offensive half
 WLPO = 0.30                  # lead-margin weight in playoff-only Chip Equity
 POB, POK = 0.2, 500          # playoff-only Chip Equity blended into each season with playoffs, by his playoff possessions
@@ -99,7 +99,7 @@ for k_, si_, v_, o_, d_, poss_, rank_, n_ in json.load(open("pcepm_raw.json")):
 # Chip Equity; earlier postseasons count the full MPO x in the three-year steadying. Seasons inside a 2-5 year window
 # count their playoff stretches PO_WIN x and blend up to POB_WIN. (Tested 1997-2026 on next-season prediction.)
 PO_OWN, POB1, PO_WIN, POB_WIN = 3.0, 0.15, 1.0, 0.2
-# The season in progress leans more on its own games: B_CUR of it from the three-year number (B once complete).
+# The season in progress: B_CUR of it from the three-year number (B once complete; both 40% now).
 B_CUR = 0.4; INPROG = (D.get("inprog") or {}).get("season")
 # Play-type scoring (1.1): points above league per 100 possessions on transition, putback, rim, mid-range and three
 # attempts (league points per attempt by type, that season), standardized within the season (mean weighted by possessions,
