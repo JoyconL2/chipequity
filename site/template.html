@@ -3272,14 +3272,14 @@ function renderMethod(){
     <ul><li><b>This season's games:</b> picking the side it favored before tip-off, the model is <span class="m-rec">counting…</span>. Each game counts the pick shown here before tip-off, saved when the game starts, so later rating changes and injury news never change it.</li>
       <li><b>Playoff series:</b> it picks about 76% of the 450 series since 1997 correctly, and its probabilities are well calibrated (when it says 70%, those teams win about 70% of the time).</li>
       <li><b>Next season:</b> rating each roster with Chip Equity predicts teams' next-season results to within about 7 wins on average.</li>
-      <li><b>What didn't make it:</b> a lot was tried and dropped because it didn't predict better: weighting by usage or shot volume, raw on/off numbers, play types as a value input, splitting the whole lead margin proportionally (only the defensive half has its own player: the best defender), and style matchups (rebounding, turnovers, rim protection, pace, threes). A change was kept only when it held up.</li></ul></div>
+      <li><b>What didn't make it:</b> a lot was tried and dropped because it didn't predict better: weighting by usage or shot volume, raw on/off numbers, play-type creation as a value input (play-type scoring made it in 1.1), splitting the whole lead margin proportionally (only the defensive half has its own player: the best defender), and style matchups (rebounding, turnovers, rim protection, pace, threes). A change was kept only when it held up.</li></ul></div>
 
   <div class="box" id="m-model"><h2>6. Playoff odds</h2>
     <p>Each team gets a strength made of four things, then home court is applied game by game in the 2-2-1-1-1 format and every path to four wins is added up:</p>
     <ul><li><b>Net rating</b>: how many points per 100 possessions better than its opponents the team was in the regular season.</li>
       <li><b>Top three players</b>: the team's three biggest Chip Equity numbers, built only from the regular season and earlier postseasons, never the series being predicted.</li>
       <li><b>Who's actually playing</b>: the roster rated by who played in the last 15 games or the earlier playoff rounds, which is how injuries count.</li>
-      <li><b>Luck</b>: teams that won more close games than their point margin suggests are pulled back a little.</li></ul>
+      <li><b>Record vs point margin</b>: teams that won more games than their point margin suggests get a small boost, since in past playoffs they did a bit better than their margin alone predicted.</li></ul>
     <p>Teams from different seasons can be matched up too; then each team's playoff results also count a little.</p>
     <div class="tscroll"><table><thead><tr><th>Model's favorite odds</th><th>Series</th><th>Favorite won</th></tr></thead><tbody>${bins}</tbody></table></div></div>
 
@@ -3375,12 +3375,12 @@ function renderPatch(){
       <li><b>Defense goes to the anchor.</b> The defensive half of lead margin, how many points his team allows against the league, no longer goes to the stretch's lead. It goes to the best defender on the floor by three-year defensive rating, and is pulled toward zero the same way as offense (n / (n + 6,000)). The teammate adjustment on defense uses the other four players' three-year defense. In playoff stretches, half the defense goes to the best defender on the floor and half stays with the lead.</li>
       <li><b>Steadier single seasons.</b> 70% of each season now comes from the player's three-year number (was 40%).</li>
       <li><b>Who counts as the lead.</b> Lead margin credits the best player on the floor by 3-year rating; near-ties are now broken by shot creation for himself and his teammates (play types) and usage together, at half weight each, instead of usage alone. Usage alone handed the lead to finishers who use a lot of possessions but create little.</li>
-      <li><b>Playoff stretches count more.</b> In lead margin, each playoff possession now counts as six regular-season ones (was two), still adjusted for the opponent. Deep playoff runs carry more weight in the ratings.</li>
+      <li><b>Play-type scoring.</b> Each season adds a small credit for scoring above league average on transition, putback, rim, mid-range and three attempts per 100 possessions, standardized within the season: 0.10 per standard deviation.</li>
       <li><b>Playoffs blended in.</b> A season with playoffs blends in the player's playoff-only Chip Equity, up to 15% (20% inside multi-year windows), scaled by how many playoff possessions he played. Its own playoff stretches count three times in its lead margin; earlier postseasons count six times when they steady later seasons, and seasons inside 2-5 year windows count playoff stretches once.</li>
       <li><b>Playoff-only Chip Equity.</b> 70% playoff regression, 30% playoff lead margin (was 65% / 35%), with each half of the lead margin pulled toward zero by n / (n + 2,000) playoff possessions.</li>
     </ul>
     <h3>How it was tested</h3>
-    <p>100 variants were built from these ideas and scored on one question: how well each season's ratings predict next season's team net rating (863 team-seasons, 1997-98 to 2025-26), with a separate check on 2012-13 onward using only earlier seasons to fit. Changes to the box-score inputs alone moved that test by about 0.01 points per 100 or less; the larger effects came from how the regression, lead margin, minutes and playoffs are combined. Counting playoff stretches six times instead of twice cost about 0.03 points per 100 on this test, for more weight on deep playoff runs. About 2,000 versions of the lead-margin and playoff settings were then run. Splitting each stretch's defense among all five players by rating scored a little better on this test (3.004 points per 100), but it spread an anchor's defense across the teammates around him; giving it to the best defender on the floor scores 3.011, and better when the test uses three-year ratings (3.912 vs 3.914). Splitting playoff defense half and half between the lead and the best defender, and counting a season's own playoff stretches three times in its own number (six times in steadying later seasons, once inside multi-year windows), brings it to 2.994 (three-year 3.910). Breaking lead near-ties by shot creation and usage together tested even with usage alone. On playoff series, 1.1 picks 76.4% of the 450 series since 1997 right (1.0: 76.0%), with a Brier score of 0.1597 (1.0: 0.1602). Playoff-only numbers were checked on how well a postseason predicts each team's next postseason: correlation 0.239 (1.0: 0.235).</p>
+    <p>100 variants were built from these ideas and scored on one question: how well each season's ratings predict next season's team net rating (863 team-seasons, 1997-98 to 2025-26), with a separate check on 2012-13 onward using only earlier seasons to fit. Changes to the box-score inputs alone moved that test by about 0.01 points per 100 or less; the larger effects came from how the regression, lead margin, minutes and playoffs are combined. Counting playoff stretches six times instead of twice cost about 0.03 points per 100 on this test, for more weight on deep playoff runs. About 2,000 versions of the lead-margin and playoff settings were then run. Splitting each stretch's defense among all five players by rating scored a little better on this test (3.004 points per 100), but it spread an anchor's defense across the teammates around him; giving it to the best defender on the floor scores 3.011, and better when the test uses three-year ratings (3.912 vs 3.914). Splitting playoff defense half and half between the lead and the best defender, and counting a season's own playoff stretches three times in its own number (six times in steadying later seasons, once inside multi-year windows), brings it to 2.994 (three-year 3.910); adding play-type scoring brings it to 2.989 (three-year 3.905). Play-type creation (assists by shot type) and raw on/off were tested as value inputs too and didn't make it. Breaking lead near-ties by shot creation and usage together tested even with usage alone. On playoff series, 1.1 picks 76.4% of the 450 series since 1997 right (1.0: 76.0%), with a Brier score of 0.1597 (1.0: 0.1602). Playoff-only numbers were checked on how well a postseason predicts each team's next postseason: correlation 0.239 (1.0: 0.235).</p>
     <div class="mscroll"><table><thead><tr><th>Next-season team net rating</th><th>1.0</th><th>1.1</th></tr></thead><tbody>
       ${row("Average miss, all seasons (pts/100)", "3.00", "2.99")}
       ${row("Average miss, 2012-13 on", "3.00", "3.01")}
@@ -3389,17 +3389,17 @@ function renderPatch(){
     <h3>How history was updated</h3>
     <p>Stored ratings for 1996-97 to 2025-26 weren't rebuilt from scratch. Every window was fit twice with the same code, once with the old box-score inputs and once with the new, and the difference was added to the stored ratings; the new way of combining the parts then applies to every season.</p>
     <h3>What moved</h3>
-    <p data-pn="moved">A typical full season moved by about 0.26. Lead creators on poor defensive teams moved up the most, since their team's defense is no longer charged to them; players whose lead margin rested on their team's defense moved down, since that defense now goes to the best defender on the floor and the offense to the lead creator. The biggest changes among full seasons, before → after:</p>
+    <p data-pn="moved">A typical full season moved by about 0.25. Lead creators on poor defensive teams moved up the most, since their team's defense is no longer charged to them; players whose lead margin rested on their team's defense moved down, since that defense now goes to the best defender on the floor and the offense to the lead creator. The biggest changes among full seasons, before → after:</p>
     <div class="mscroll"><table><thead><tr><th>Season</th><th>Before</th><th>After</th></tr></thead><tbody>
-      ${row("LeBron James 2017-18", "+5.42", "+6.88")}
-      ${row("Damian Lillard 2021-22", "+1.61", "+3.12")}
-      ${row("Dwyane Wade 2007-08", "+2.92", "+4.11")}
-      ${row("Chris Paul 2008-09", "+7.12", "+5.72")}
-      ${row("Rudy Gobert 2020-21", "+5.35", "+3.47")}
-      ${row("Dwight Howard 2007-08", "+3.63", "+1.98")}
+      ${row("LeBron James 2017-18", "+5.42", "+7.06")}
+      ${row("Damian Lillard 2021-22", "+1.61", "+2.97")}
+      ${row("Dwyane Wade 2007-08", "+2.92", "+4.09")}
+      ${row("Chris Paul 2008-09", "+7.12", "+5.85")}
+      ${row("Rudy Gobert 2020-21", "+5.35", "+3.60")}
+      ${row("Dwight Howard 2007-08", "+3.63", "+2.16")}
     </tbody></table></div>
     <ul>
-      <li>The top three single seasons: LeBron James 2008-09 (+9.01), Stephen Curry 2016-17 (+8.59) and Nikola Jokić 2024-25 (+8.42).</li>
+      <li>The top three single seasons: LeBron James 2008-09 (+9.11), Stephen Curry 2016-17 (+8.75) and Nikola Jokić 2024-25 (+8.70).</li>
       ${(() => { const L = S.length - 1, top = ((DATA.rw || {rows: []}).rows).filter(v => v[2] === 1 && v[1] === L).sort((a, b) => b[5] - a[5])[0]; return top ? `<li>This season, ${esc(DATA.names[top[0]])} leads at about ${pm(top[5])}.</li>` : ""; })()}
     </ul>
   </div>
