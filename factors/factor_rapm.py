@@ -7,27 +7,35 @@ Points per factor come from a regression of team offensive rating on the four fa
 import sys, json, numpy as np, pandas as pd, scipy.sparse as sp
 from scipy.sparse.linalg import spsolve
 SEASONS = [f"{y}-{str(y + 1)[-2:]}" for y in range(2000, 2025)]
-FS = {s: pd.read_csv(f"fstints_{s}.csv") for s in SEASONS}
-# stint points (from the stints files) for the points regression
-for s in SEASONS:
-    st = pd.read_csv(f"../stints/stints_{s}_rs.csv", dtype={"game_id": str}); st["sid"] = np.arange(len(st))
-    f = FS[s].merge(st[["sid", "home_pts", "away_pts", "home_team", "away_team"]].rename(columns={"home_team": "hteam", "away_team": "ateam"}), on="sid")
-    f["team"] = np.where(f.side == "home", f.hteam, f.ateam); f["pts"] = np.where(f.side == "home", f.home_pts, f.away_pts)
-    FS[s] = f
 FACT = {"efg": (lambda f: (f.FGM + 0.5 * f.FG3M) / f.FGA.clip(lower=1), lambda f: f.FGA),
         "tov": (lambda f: f.TOV / f.P.clip(lower=1), lambda f: f.P),
         "orb": (lambda f: f.OREB / f.MISS.clip(lower=1), lambda f: f.MISS),
         "ftr": (lambda f: f.FTT / f.FGA.clip(lower=1), lambda f: f.FGA)}
-# ---- points per unit of each factor: team-season offense, season fixed effects ----
-rows = []
-for s in SEASONS:
-    g = FS[s].groupby("team")[["P", "FGA", "FGM", "FG3M", "MISS", "OREB", "TOV", "FTT", "pts"]].sum()
-    g["efg"] = (g.FGM + 0.5 * g.FG3M) / g.FGA; g["tov"] = g.TOV / g.P; g["orb"] = g.OREB / g.MISS; g["ftr"] = g.FTT / g.FGA; g["ortg"] = 100 * g.pts / g.P; g["s"] = s
-    rows.append(g)
-TT = pd.concat(rows); X = TT[["efg", "tov", "orb", "ftr"]]; X = X - X.groupby(TT.s).transform("mean"); y = TT.ortg - TT.groupby("s").ortg.transform("mean")
-B = np.linalg.lstsq(X.values, y.values, rcond=None)[0]; BW = dict(zip(["efg", "tov", "orb", "ftr"], B))
-r2 = 1 - ((y - X.values @ B) ** 2).sum() / (y ** 2).sum()
-print("points per 100 per unit factor:", {k: round(v, 1) for k, v in BW.items()}, "| R^2", round(r2, 3), flush=True)
+# usage: python factor_rapm.py                        full build from the pbpstats stints (2000-01..2024-25): lambdas, points, every fit
+#        python factor_rapm.py --season S fstints.csv  add or replace season S (single season) with the saved lambdas and points
+#                                                      (fstints from live_factors.py: 2025-26 on, and the season in progress)
+if len(sys.argv) > 1 and sys.argv[1] == "--season":
+    S1, SRC = sys.argv[2], sys.argv[3]; PRM = json.load(open("factor_params.json")); BW = PRM["points"]
+    FS = {S1: pd.read_csv(SRC)}
+else:
+    FS = {s: pd.read_csv(f"fstints_{s}.csv") for s in SEASONS}
+# stint points (from the stints files) for the points regression
+for s in (SEASONS if "S1" not in globals() else []):
+    st = pd.read_csv(f"../stints/stints_{s}_rs.csv", dtype={"game_id": str}); st["sid"] = np.arange(len(st))
+    f = FS[s].merge(st[["sid", "home_pts", "away_pts", "home_team", "away_team"]].rename(columns={"home_team": "hteam", "away_team": "ateam"}), on="sid")
+    f["team"] = np.where(f.side == "home", f.hteam, f.ateam); f["pts"] = np.where(f.side == "home", f.home_pts, f.away_pts)
+    FS[s] = f
+if "S1" not in globals():
+    # ---- points per unit of each factor: team-season offense, season fixed effects ----
+    rows = []
+    for s in SEASONS:
+        g = FS[s].groupby("team")[["P", "FGA", "FGM", "FG3M", "MISS", "OREB", "TOV", "FTT", "pts"]].sum()
+        g["efg"] = (g.FGM + 0.5 * g.FG3M) / g.FGA; g["tov"] = g.TOV / g.P; g["orb"] = g.OREB / g.MISS; g["ftr"] = g.FTT / g.FGA; g["ortg"] = 100 * g.pts / g.P; g["s"] = s
+        rows.append(g)
+    TT = pd.concat(rows); X = TT[["efg", "tov", "orb", "ftr"]]; X = X - X.groupby(TT.s).transform("mean"); y = TT.ortg - TT.groupby("s").ortg.transform("mean")
+    B = np.linalg.lstsq(X.values, y.values, rcond=None)[0]; BW = dict(zip(["efg", "tov", "orb", "ftr"], B))
+    r2 = 1 - ((y - X.values @ B) ** 2).sum() / (y ** 2).sum()
+    print("points per 100 per unit factor:", {k: round(v, 1) for k, v in BW.items()}, "| R^2", round(r2, 3), flush=True)
 def design(f):
     off = np.where(f.side == "home", f.home_players, f.away_players); de = np.where(f.side == "home", f.away_players, f.home_players)
     return [list(map(int, str(o).split("-"))) for o in off], [list(map(int, str(d).split("-"))) for d in de]
@@ -53,7 +61,12 @@ def fit(seasons, lam):
     R["f_off"] = sum(BW[k] * R[f"o_{k}"] for k in FACT); R["f_def"] = -sum(BW[k] * R[f"d_{k}"] for k in FACT)
     R["fcepm"] = R.f_off + R.f_def
     return R
-if __name__ == "__main__":
+if __name__ == "__main__" and "S1" in globals():
+    R = fit([S1], PRM["lambda"]); R["window_end"] = S1; R["w"] = 1
+    old = pd.read_csv("factor_cepm.csv"); old = old[~((old.window_end == S1) & (old.w == 1))]
+    pd.concat([old, R[old.columns]]).to_csv("factor_cepm.csv", index=False)
+    print(S1, "players", len(R), "| 1,000+ possessions", int((R.poss >= 1000).sum()), flush=True)
+elif __name__ == "__main__":
     # choose ridge strength per factor: hold out every 5th game of 2015-16 to 2017-18, pick lambda with best weighted error
     lam_grid = [500, 1000, 2000, 4000, 8000, 16000, 32000]
     f = pd.concat([FS[s] for s in ("2015-16", "2016-17", "2017-18")], ignore_index=True); f = f[f.P > 0]

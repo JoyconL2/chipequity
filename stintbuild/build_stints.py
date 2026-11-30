@@ -103,6 +103,27 @@ def event_points(ev):
     return 0
 
 
+FAC = ("FGA", "FGM", "FG3M", "OREB", "TOV", "FTT")   # four-factor counts per stint side (factors/live_factors.py)
+
+
+def factor_counts(ev):
+    """(FGA, FGM, FG3M, OREB, TOV, FTT) this event adds to its team's offense, or None. FTT = free-throw trips: the first
+    free throw of each trip, technicals left out (= shooting fouls drawn + non-shooting fouls that give free throws)."""
+    names = {c.__name__ for c in type(ev).__mro__}
+    try:
+        if "FieldGoal" in names:
+            m = bool(ev.is_made); return (1, int(m), int(m and ev.shot_value == 3), 0, 0, 0)
+        if "FreeThrow" in names:
+            return (0, 0, 0, 0, 0, 1) if ev.is_first_ft and not ev.is_technical_ft else None
+        if "Rebound" in names:
+            return (0, 0, 0, 1, 0, 0) if ev.is_real_rebound and ev.oreb else None
+        if "Turnover" in names:
+            return (0, 0, 0, 0, 1, 0) if not ev.is_no_turnover else None
+    except Exception:
+        return None
+    return None
+
+
 def lineup(ev, team):
     try:
         p = ev.current_players.get(team)
@@ -117,7 +138,7 @@ def game_stints(poss, gid, season, stype, date, H, A):
     for p in poss:
         if not p.events: continue
         off = getattr(p, "offense_team_id", None)
-        first = True
+        first = True; pcur = None       # pcur: the stint this possession is counted in (its four-factor counts go there too)
         for ev in p.events:
             per = int(ev.period)
             hl, al = lineup(ev, H), lineup(ev, A)
@@ -138,14 +159,20 @@ def game_stints(poss, gid, season, stype, date, H, A):
                     t = float(720 if per <= 4 else 300)
                 cur = dict(key=key, game_id=gid, season=season, season_type=stype, game_date=date, period=per,
                            start_sec=t, end_sec=0.0, home_team=H, away_team=A, home_players=hl, away_players=al,
-                           home_poss=0, away_poss=0, home_pts=0, away_pts=0, start_margin=hs - as_)
+                           home_poss=0, away_poss=0, home_pts=0, away_pts=0, start_margin=hs - as_,
+                           **{f"{sd}_{c}": 0 for sd in ("home", "away") for c in FAC})   # extra keys; COLS leaves them out of the stints file
             if first:
                 if off == H: cur["home_poss"] += 1
                 elif off == A: cur["away_poss"] += 1
-                first = False
+                first = False; pcur = cur
             if pts:
                 if ev.team_id == H: cur["home_pts"] += pts; hs += pts
                 elif ev.team_id == A: cur["away_pts"] += pts; as_ += pts
+            fc = factor_counts(ev)
+            if fc:
+                sd = "home" if ev.team_id == H else "away" if ev.team_id == A else None
+                if sd:                  # with the possession's own stint, so a stint's rates stay consistent with its possessions
+                    for c, v in zip(FAC, fc): (pcur or cur)[f"{sd}_{c}"] += v
     if cur is not None:
         cur["end_sec"] = 0.0; rows.append(cur)
     for r in rows: r.pop("key")

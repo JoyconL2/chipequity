@@ -28,6 +28,7 @@ BASE_FILES = {
     "features_rs.csv": "mymodel/features_rs.csv", "rw3.csv": "rapm_out/rw3.csv", "player_game_last.csv": "pomodel/player_game.csv",
     **{f"{n}.csv": f"cepm/{n}.csv" for n in ("disp1", "disp2", "disp3", "disp4", "disp5", "cepm3_rs", "ddec1990", "ddec2000", "ddec2010", "ddec2020")},
     **{f"{n}.csv": f"load/{n}.csv" for n in ("margin_attr_od", "po_lead", "tm_sums", "comp_share", "def_share", "po_def", "team_srs")},
+    "factor_cepm.csv": "factors/factor_cepm.csv",      # six factors: history (pbpstats, 2000-01..2024-25) + live seasons (live_factors.py)
 }
 WINDOW_FILES = ["disp1", "disp2", "disp3", "disp4", "disp5", "cepm3_rs"]
 LOAD_FILES = ["margin_attr_od", "po_lead", "tm_sums", "comp_share", "def_share", "po_def", "team_srs"]   # def_share / po_def: defensive credit to the best defender on the floor (1.1); team_srs: garbage-time-filtered team net and SRS
@@ -111,6 +112,12 @@ def main():
         run([PY, "box_from_live.py", src, CUR, st, os.path.join(wd, f"box_{CUR}_{st}.csv")], cwd="stintbuild", out=os.path.join(tmp, f"box_{st}.log"))
         shutil.copy(os.path.join(ROOT, f"stints/stints_{CUR}_{st}.csv"), os.path.join(wd, f"stints_{CUR}_{st}.csv"))
     log("stints and box totals done")
+    # 2b six factors for the season: four-factor counts per stint from the same live files, then a single-season fit
+    if glob.glob(os.path.join(wd, "pbp_rs", "*.json")):
+        fst = os.path.join(tmp, "fstints_cur.csv")
+        run([PY, "live_factors.py", os.path.join(wd, "pbp_rs"), CUR, f"../stints/stints_{CUR}_rs.csv", fst], cwd="factors", out=os.path.join(tmp, "live_factors.log"))
+        run([PY, "factor_rapm.py", "--season", CUR, fst], cwd="factors", out=os.path.join(tmp, "factor_rapm.log"))
+        log("six factors: " + open(os.path.join(tmp, "factor_rapm.log")).read().strip().splitlines()[-1])
 
     # 3  site rows
     run([PY, "update/add_season.py", "site/data_base.json", CUR, wd, "site/data.json"])
