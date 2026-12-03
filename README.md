@@ -1,4 +1,4 @@
-# Basketball Done Right: RAPM, CEPM and the playoff model
+# NBA Chip Equity: RAPM, CEPM and the playoff model
 
 [![tests](https://github.com/JoyconL2/basketball-done-right/actions/workflows/tests.yml/badge.svg)](https://github.com/JoyconL2/basketball-done-right/actions/workflows/tests.yml)
 

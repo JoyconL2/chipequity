@@ -16,27 +16,30 @@ for blk in ['/* games */','/* game center (live play-by-play) */','/* front page
     i=my_css.find(blk); j=my_css.find('/*', i+len(blk)); need.append(my_css[i:j])
 extra_css='<style>\n/* added: games tab + live play-by-play, compact header */\n'+'\n'.join(need)+'\n'+open('overrides.css').read()+'\n</style>'
 body_main=P[P.find('</style>')+8:]
-body_main=body_main.replace('<h1 class="brand">Courtside <span>Stats</span></h1>','<h1 class="brand">Basketball <span>Done Right</span></h1>')
-scene=scene.replace('<div class="ghost">COURTSIDE</div>','<div class="ghost">DONE RIGHT</div>').replace('Courtside // loadout bay 07 // 2000-01 → 2025-26','Basketball Done Right // 1996-97 → ' + json.load(open('../site/data.json'))['seasons'][-1])
-headmeta=headmeta.replace('<title>Courtside Stats — Loadout</title>','<title>Basketball Done Right</title>')
+body_main=body_main.replace('<h1 class="brand">Courtside <span>Stats</span></h1>','<h1 class="brand">NBA <span>Chip Equity</span></h1>')
+scene=scene.replace('<div class="ghost">COURTSIDE</div>','<div class="ghost"></div>').replace('Courtside // loadout bay 07 // 2000-01 → 2025-26','NBA Chip Equity // 1996-97 → ' + json.load(open('../site/data.json'))['seasons'][-1])
+headmeta=headmeta.replace('<title>Courtside Stats — Loadout</title>','<title>NBA Chip Equity</title>')
 # link preview (iMessage, Discord, X, LinkedIn...): pass your site address as the 2nd argument
 SITE = (sys.argv[2] if len(sys.argv) > 2 else "https://YOUR-SITE.netlify.app").rstrip("/")
 DESC = ("Every NBA player and team since 1996-97. Chip Equity impact ratings built from every possession, "
         "head-to-head comparisons, playoff series odds that pick 76% of winners, and live games with play-by-play.")
 OG = f"""<meta name="description" content="{DESC}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Basketball Done Right">
-<meta property="og:title" content="Basketball Done Right">
+<meta property="og:site_name" content="NBA Chip Equity">
+<meta property="og:title" content="NBA Chip Equity">
 <meta property="og:description" content="{DESC}">
 <meta property="og:url" content="{SITE}/">
 <meta property="og:image" content="{SITE}/preview.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Basketball Done Right">
+<meta name="twitter:title" content="NBA Chip Equity">
 <meta name="twitter:description" content="{DESC}">
 <meta name="twitter:image" content="{SITE}/preview.png">
-<meta name="theme-color" content="#3a0a0c">
+<meta name="theme-color" content="#050505">
 """
-headmeta=headmeta.replace('<title>Basketball Done Right</title>','<title>Basketball Done Right</title>\n'+OG)
-out=headmeta+fonts+theme+extra_css+'\n</head>\n<body>\n'+scene+body_main.strip()+'\n'+extra+'\n</body></html>\n'
+headmeta=headmeta.replace('<title>NBA Chip Equity</title>','<title>NBA Chip Equity</title>\n'+OG)
+# design layer (black / red, mobile first): design.css after the other styles, design.js after the other scripts
+design_css='<style>\n'+open('design.css').read()+'</style>'
+design_js=open('design.js').read().rstrip('\n')
+out=headmeta+fonts+theme+extra_css+'\n'+design_css+'\n</head>\n<body>\n'+scene+body_main.strip()+'\n'+extra+'\n'+design_js+'\n</body></html>\n'
 open(sys.argv[1],'w').write(out); print('wrote', len(out))
