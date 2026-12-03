@@ -453,7 +453,7 @@ td.sub{color:var(--ink-3);font-size:12px}
     <div id="lg-out"></div>
   </section>
 
-  <p class="note">Data: NBA.com, pbpstats.com and ESPN. <a href="#" data-method="src" style="color:var(--accent)">Method</a><br>Basketball Done Right is an independent, non-commercial fan project. It is not affiliated with or endorsed by the NBA, its teams, NBA.com, ESPN or pbpstats.com. Team names, logos and player photos are trademarks or property of their respective owners. Some photos of past players come from ESPN, or from Wikimedia Commons under free licenses (hover a Commons photo for its author and license). Some photos from past seasons are used under license.</p>
+  <p class="note">Data: NBA.com, pbpstats.com and ESPN. <a href="#" data-method="src" style="color:var(--accent)">Method</a><br>NBA Chip Equity is an independent, non-commercial fan project. It is not affiliated with or endorsed by the NBA, its teams, NBA.com, ESPN or pbpstats.com. Team names, logos and player photos are trademarks or property of their respective owners. Some photos of past players come from ESPN, or from Wikimedia Commons under free licenses (hover a Commons photo for its author and license). Some photos from past seasons are used under license.</p>
 </main>
 
 <script>
@@ -2677,7 +2677,7 @@ function renderHome(){
   const card = (tab, title, sub, body, cta) => `<div class="box hcard" tabindex="0" role="link" data-go="${tab}"><h2>${title} <small>${sub}</small></h2>${body}<div class="go">${cta} ›</div></div>`;
   hmOut.innerHTML = `<div class="home-hero">
       <div class="home-kicker">1996-97 → ${S[LATEST]} · Chip Equity · playoff odds · live games</div>
-      <h2 class="home-title">Basketball <span>Done Right</span></h2>
+      <h2 class="home-title">NBA <span>Chip Equity</span></h2>
       <p class="home-sub">Every player and team since 1996-97: real impact numbers, head-to-head comparisons, playoff series odds, and live games with play-by-play.</p>
       <div class="home-search"><input type="text" id="hm-q" placeholder="Search any player, e.g. Jokic" autocomplete="off"><button class="btn" id="hm-go">Go</button></div></div>
     <div class="home-grid">
@@ -3435,7 +3435,7 @@ async function renderClassic(){
     if (current !== "classic") return; }
   const sg = v => v == null ? "–" : (v >= 0 ? "+" : "") + v.toFixed(2), cls = v => v >= 0 ? "" : ' class="neg"';
   const who = (n) => { const k = nameIdx.get(norm(n)); return k != null ? pLink(k, esc(n)) : esc(n); };
-  const chg = (a, b) => { const d = a - b; return Math.abs(d) < 0.005 ? `<span class="muted">–</span>` : `<span class="muted">${sg(b)}</span> <span style="color:${d > 0 ? "var(--good,#3ecf8e)" : "var(--bad,#e05d5d)"}">${d > 0 ? "▲" : "▼"}${Math.abs(d).toFixed(2)}</span>`; };
+  const chg = (a, b) => { const d = a - b; return Math.abs(d) < 0.005 ? `<span class="muted">–</span>` : `<span class="muted">${sg(b)}</span> <span style="color:${d > 0 ? "var(--good,#f5f5f5)" : "var(--bad,#ff2a3d)"}">${d > 0 ? "▲" : "▼"}${Math.abs(d).toFixed(2)}</span>`; };
   const RS = CL.rs, PO = CL.po;   // rs: pid name season team mpg poss off def total before; po: pid name season team gp poss off def total
   const seasonTable = (rows, before) => `<div class="tscroll"><table><thead><tr><th>#</th><th class="l">Player</th><th class="l">Season</th><th class="l">Team</th><th>Total</th><th>Off</th><th>Def</th>${before ? `<th title="Before the light playoff weighting">Before</th>` : `<th>GP</th>`}</tr></thead><tbody>
     ${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="l">${who(r[1])}</td><td class="l">${r[2]}</td><td class="l">${esc(r[3])}</td><td${cls(r[8])}><b>${sg(r[8])}</b></td><td>${sg(r[6])}</td><td>${sg(r[7])}</td>${before ? `<td>${chg(r[8], r[9])}</td>` : `<td>${r[4]}</td>`}</tr>`).join("")}</tbody></table></div>`;
