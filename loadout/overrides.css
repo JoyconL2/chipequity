@@ -20,7 +20,7 @@ main{padding-block:16px 48px}
 .game{background:var(--panel-2)}
 .gc-score,.game .sc{font-family:var(--display)}
 /* front page in the Loadout look */
-.home-title{font-style:italic;text-shadow:0 0 28px rgba(242,255,61,.25)}
+.home-title{font-style:italic;text-shadow:0 0 28px rgba(255,42,61,.25)}
 .home-kicker{font-family:var(--mono)}
 .home-grid .hcard{margin-bottom:0}
 .hcard .go{font-family:var(--mono)}
@@ -36,7 +36,7 @@ main{padding-block:16px 48px}
   .scene .floor{transform:rotateX(78deg)!important}
   .scene{contain:strict;transform:translateZ(0)}
   header.top,.box{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-  header.top{background:rgba(26,1,4,.97)!important}
+  header.top{background:rgba(7,7,7,.97)!important}
   .box{transform:none!important}
   .pbp .pl.new{animation:none}
 }
@@ -100,13 +100,13 @@ a.n:hover{text-decoration:underline}
 .qbtn:hover,.qbtn:focus-visible{opacity:1;outline:none;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
 #qmodal{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
 #qmodal[hidden]{display:none}
-#qmodal .qpanel{position:relative;max-width:860px;width:100%;max-height:85vh;overflow:auto;background:var(--panel, #1a0608);color:var(--ink, #f3ece4);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:20px 22px}
+#qmodal .qpanel{position:relative;max-width:860px;width:100%;max-height:85vh;overflow:auto;background:var(--panel, #090909);color:var(--ink, #ff6b78);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:20px 22px}
 #qmodal .qpanel h2{margin:0 0 10px;font-size:18px}#qmodal .qpanel h3{margin:16px 0 6px;font-size:14px}
 #qmodal pre{white-space:pre-wrap;word-wrap:break-word;font:12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;margin:0;opacity:.95}
 #qmodal .qclose{position:absolute;top:8px;right:10px;background:transparent;border:0;color:inherit;font-size:24px;cursor:pointer;line-height:1}
 
 /* player name suggestions (custom, replaces the native datalist) */
-.sg-box{position:absolute;left:0;right:0;top:100%;z-index:50;margin-top:2px;background:var(--panel, #1a0608);border:1px solid rgba(255,255,255,.18);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.45);overflow:hidden;max-width:420px}
+.sg-box{position:absolute;left:0;right:0;top:100%;z-index:50;margin-top:2px;background:var(--panel, #090909);border:1px solid rgba(255,255,255,.18);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.45);overflow:hidden;max-width:420px}
 .sg-it{padding:9px 12px;cursor:pointer;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sg-it .sub{opacity:.65;font-size:12px}
 .sg-it:hover,.sg-it.on{background:rgba(255,255,255,.09)}
@@ -119,7 +119,7 @@ html:not(.ready) main.wrap > *:not(#boot){display:none!important}
 .boot p{background:rgba(0,0,0,.45);padding:6px 12px;border-radius:4px}
 html:not(.ready) #season-type{visibility:hidden!important}
 .boot p{margin:0;font-size:14px;letter-spacing:.06em;text-transform:uppercase}
-.boot-ball{width:46px;height:46px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:var(--accent, #e8e23a);animation:bootspin .9s linear infinite}
+.boot-ball{width:46px;height:46px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:var(--accent, #ff2a3d);animation:bootspin .9s linear infinite}
 @keyframes bootspin{to{transform:rotate(360deg)}}
 
 /* phones: names never run into the stat columns. Tables keep their natural width and scroll sideways instead of
@@ -139,7 +139,7 @@ td.l{white-space:nowrap}
 
 /* season in progress (weekly update) */
 .ip-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
-  background:rgba(255,196,64,.16);color:#ffcf5a;border:1px solid rgba(255,196,64,.45);vertical-align:middle;white-space:nowrap}
+  background:rgba(255,107,120,.16);color:#ff6b78;border:1px solid rgba(255,107,120,.45);vertical-align:middle;white-space:nowrap}
 .ip-banner{margin:10px auto 0;max-width:720px;font-size:13px;line-height:1.45;color:rgba(255,255,255,.82)}
 .ip-banner .ip-tag{margin:0 4px 0 0}
 
@@ -147,9 +147,9 @@ td.l{white-space:nowrap}
 .pctl{display:inline-block;margin-left:5px;padding:0 5px;border-radius:6px;font-size:10px;font-weight:600;line-height:15px;vertical-align:1px;
   background:rgba(255,255,255,.08);color:rgba(255,255,255,.72);font-variant-numeric:tabular-nums}
 /* green 90th+, yellow 70-89th, orange 50-69th, red under 50th */
-.pctl.p90{background:rgba(80,220,140,.17);color:#7fe0a8}
-.pctl.p70{background:rgba(255,220,70,.16);color:#ffe066}
-.pctl.p50{background:rgba(255,120,30,.24);color:#ff8f3d}
+.pctl.p90{background:rgba(245,245,245,.17);color:#f5f5f5}
+.pctl.p70{background:rgba(255,42,61,.16);color:#ff2a3d}
+.pctl.p50{background:rgba(255,120,30,.24);color:#ff6b78}
 .pctl.p0{background:rgba(255,100,100,.15);color:#ff9393}
 td.nw{white-space:nowrap}
 .tile .v .pctl{font-size:12px;line-height:18px;vertical-align:4px}
@@ -159,7 +159,7 @@ td .ip-tag{display:block;width:max-content;margin:3px 0 0;font-size:9px;padding:
 .wy-pick{display:flex;flex-direction:column;gap:8px;margin:0 0 12px}
 .wy-pick>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .wy-lab{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.6);min-width:96px}
-.wy-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:999px;background:rgba(56,232,255,.12);border:1px solid rgba(56,232,255,.4);font-size:13px;white-space:nowrap}
+.wy-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:999px;background:rgba(245,245,245,.12);border:1px solid rgba(245,245,245,.4);font-size:13px;white-space:nowrap}
 .wy-chip button{border:0;background:transparent;color:inherit;font-size:16px;line-height:1;cursor:pointer;padding:0 6px;opacity:.75}
 .wy-chip button:hover{opacity:1}
 .wy-pick>div:last-child .wy-chip{background:rgba(255,100,100,.12);border-color:rgba(255,120,120,.45)}
@@ -172,11 +172,11 @@ table.wy-t td.l{max-width:none!important;white-space:normal!important;overflow:v
 /* this season so far (live, ESPN) */
 #pl-live details{margin-top:14px}
 #pl-live .tiles{margin-top:6px}
-.stint.now{border-color:rgba(255,196,64,.55)}
+.stint.now{border-color:rgba(255,107,120,.55)}
 
 /* play types */
-.pt-tbl td.pt-bar{width:38%;min-width:90px}.pt-tbl td.pt-bar i{display:block;height:10px;border-radius:2px;background:var(--s1, #e8e23a);min-width:2px}
-.pt-tbl .pt-pps{white-space:nowrap}.pt-tbl .pos{color:var(--good, #3fbf7f)}.pt-tbl .neg{color:var(--bad, #e05a5a)}
+.pt-tbl td.pt-bar{width:38%;min-width:90px}.pt-tbl td.pt-bar i{display:block;height:10px;border-radius:2px;background:var(--s1, #ff2a3d);min-width:2px}
+.pt-tbl .pt-pps{white-space:nowrap}.pt-tbl .pos{color:var(--good, #f5f5f5)}.pt-tbl .neg{color:var(--bad, #e05a5a)}
 #pt-season{width:auto;display:inline-block;margin-left:6px}
 /* full box score */
 table.box-t td,table.box-t th{white-space:nowrap}
@@ -191,19 +191,19 @@ table.pt-tbl td.l{white-space:normal!important;max-width:none!important;overflow
 .wv-p{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.03);color:inherit;font:inherit;font-size:13px;cursor:pointer}
 .wv-p .face{width:28px;height:28px}
 .wv-p small{color:rgba(255,255,255,.5);font-size:11px}
-.wv-p.sel{background:rgba(56,232,255,.14);border-color:rgba(56,232,255,.6)}
+.wv-p.sel{background:rgba(245,245,245,.14);border-color:rgba(245,245,245,.6)}
 .wv-p:disabled{opacity:.4;cursor:default}
 .wv-l{display:flex;flex-wrap:wrap;gap:6px 10px}
 .wv-b{position:relative;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;white-space:nowrap}
 .wv-b .face{width:30px;height:30px}
 .wv-b em{font-style:normal}
 .wv-b i{position:absolute;left:19px;top:17px;width:15px;height:15px;border-radius:50%;font-style:normal;font-size:9px;line-height:15px;text-align:center;font-weight:700}
-.wv-b.on i{background:#22c55e;color:#04210f}
+.wv-b.on i{background:#f5f5f5;color:#f5f5f5}
 .wv-b.off i{background:#ef4444;color:#fff}
 .wv-b.off .face,.wv-b.off em{opacity:.38;filter:grayscale(1)}
 .wv-b.off em{text-decoration:line-through}
 .wv-d{display:block;font-size:10.5px;opacity:.85}
-.wv-pos{color:#3ddc84}.wv-neg{color:#ff6b6b}
+.wv-pos{color:#f5f5f5}.wv-neg{color:#ff6b6b}
 table.wv-t td.l{max-width:none!important;white-space:normal!important;overflow:visible!important;min-width:200px}
 table.wv-t tr.wv-tot td{border-top:2px solid rgba(255,255,255,.18);color:rgba(255,255,255,.75)}
 @media (max-width:600px){ .wv-pick{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px;scroll-snap-type:x proximity} .wv-p{flex:none;scroll-snap-align:start} .wv-p span{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} table.wv-t td.l{min-width:150px} .wv-b em{display:none} }
@@ -258,7 +258,7 @@ details.gl summary{font-size:15px;color:var(--ink)}details.gl summary small{font
 @media (max-width:640px){.sc-pcrow .pctl{font-size:9.5px;line-height:14px;padding:0 4px}}
 .st-ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:6px 0 12px}.st-pre{flex-wrap:wrap}
 .st-range{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--ink-3)}.st-range input{font:inherit;color:var(--ink);background:var(--panel-2,rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.18);border-radius:6px;padding:4px 6px;margin-left:4px;color-scheme:dark}
-#st-out .pos{color:#7fe0a8}#st-out .neg{color:#ff9393}#st-out .tile .k .pos,#st-out .tile .k .neg,#st-out .tile .k .muted{font-size:inherit}
+#st-out .pos{color:#f5f5f5}#st-out .neg{color:#ff9393}#st-out .tile .k .pos,#st-out .tile .k .neg,#st-out .tile .k .muted{font-size:inherit}
 .st-range .btn{padding:4px 12px}
 @media (max-width:640px){#st-out th,#st-out td{padding-left:4px;padding-right:4px;font-size:12px}}
 @media (max-width:640px){#st-out th{font-size:9.5px;letter-spacing:.02em;white-space:normal;line-height:1.2;vertical-align:bottom}}
