@@ -612,7 +612,7 @@ const rowsByPlayer = M.rowsByPlayer;
 const minutesOf = rowsByPlayer.map(r => r.reduce((a,i)=>a+P.sec[i],0));
 const spanOf = rowsByPlayer.map(r => { let lo=99,hi=0; r.forEach(i=>{lo=Math.min(lo,P.s[i]);hi=Math.max(hi,P.s[i]);}); return [lo,hi]; });
 const ONE_PK = (() => { const best = new Map();
-  for (const v of (DATA.rw || {rows:[]}).rows){ const [k,s,w,o,d,r,rank,poss] = v; if (w !== 1 || poss < 1500 || s === 0) continue; const b = best.get(k); if (!b || r > b.r) best.set(k, {o, d, r, s, ds:"Peak 1Y CEPM"}); }
+  for (const v of (DATA.rw || {rows:[]}).rows){ const [k,s,w,o,d,r,rank,poss] = v; if (w !== 1 || poss < 1500) continue; const b = best.get(k); if (!b || r > b.r) best.set(k, {o, d, r, s, ds:"Peak 1Y CEPM"}); }
   const list = [...best.values()]; M.tieRank(list).forEach(x => { x.n = list.length; }); M.tieRank(list, x => x.o, "orank"); M.tieRank(list, x => x.d, "drank"); return best; })();
 const peakGet = (k, name) => name === "Peak 1Y CEPM" ? (ONE_PK.get(k) || null) : M.peakOf(k, name);
 // single seasons, all-time: every player-season with 1,500+ possessions, ranked by total, offense and defense
@@ -3250,7 +3250,7 @@ function renderMethod(){
     <p>Every number splits into <b>offense</b> and <b>defense</b>, and the two always add up to the total.</p></div>
 
   <div class="box" id="m-data"><h2>2. Where the data comes from</h2>
-    <p>Every NBA.com play-by-play event since 1996-97, regular season and playoffs: about 1.1 million stretches of play with the same ten players on the floor. Garbage time (fourth-quarter blowouts with the starters on the bench) is removed. 1996-97, the first season with play-by-play, is the noisiest, so it's left off the single-season leaderboard.</p></div>
+    <p>Every NBA.com play-by-play event since 1996-97, regular season and playoffs: about 1.1 million stretches of play with the same ten players on the floor. Garbage time (fourth-quarter blowouts with the starters on the bench) is removed. 1996-97, the first season with play-by-play, is the noisiest: there are no earlier seasons to steady it with.</p></div>
 
   <div class="box" id="m-windows"><h2>3. Seasons, peaks and decades</h2>
     <ul><li><b>Single seasons</b> are steadied: 40% of each season comes from that player's three-year number, so one hot season can't outrank a sustained peak. A season with playoffs also blends in his playoff-only Chip Equity, up to 15% (20% inside multi-year windows) depending on how many playoff possessions he played. Both settings were chosen on next-season prediction.</li>
