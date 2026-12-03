@@ -327,7 +327,7 @@ td.sub{color:var(--ink-3);font-size:12px}
       <button role="tab" data-tab="compare" id="tab-compare">Compare</button>
       <button role="tab" data-tab="matchup" id="tab-matchup">Playoff Matchup</button>
       <button role="tab" data-tab="leaders" id="tab-leaders">Leaders</button>
-      <button role="tab" data-tab="classic" id="tab-classic" hidden>1980-96</button>
+      <button role="tab" data-tab="classic" id="tab-classic">1980-96</button>
       <button role="tab" data-tab="teams" id="tab-teams">Teams</button>
       <button role="tab" data-tab="wowy" id="tab-wowy">WOWY</button>
       <button role="tab" data-tab="league" id="tab-league">League</button>
@@ -1360,6 +1360,7 @@ function renderPlayer(){
       <p class="note">${stars}${po}</p></div>
     <div class="box"><h2>Peak &amp; decade impact <small>career-level · all-time ranks</small></h2>${peakTable(k)}
       <p class="mlink"><a href="#" data-method="what">What Chip Equity is and how it's calculated ›</a></p></div>
+    ${TYPE === 0 ? `<div id="v1-box" data-k="${k}"></div>` : ""}
     <div class="box"><h2>${esc(STATS[plStat.value].label)}</h2>${(st0 => st0 && st0.rw ? `<div class="pl-cectl"><div class="seg sm" role="group" aria-label="Side of the ball">${[["r","Total"],["o","Offense"],["d","Defense"]].map(([q,l])=>`<button data-ceside="${q}" aria-pressed="${(st0.part||"r")===q}">${l}</button>`).join("")}</div><div class="seg sm" role="group" aria-label="Window">${[1,2,3,4,5].map(w=>`<button data-cew="${w}" aria-pressed="${st0.rw===w}">${w}-yr</button>`).join("")}</div></div>` : "")(STATS[plStat.value])}<div id="pl-chart"></div></div>
     ${TYPE === 1 ? `<div class="box" style="margin-top:16px"><h2>Playoff Chip Equity by postseason <small>playoff possessions only · opponent-adjusted lead margin · on the regular-season scale</small></h2>${poTable(k)}</div>`
       : `<div class="box" style="margin-top:16px"><h2>Chip Equity by window <small>single-season (1-yr) and 2- to 5-year Chip Equity ending each season · click a season for its own page · regular season + playoffs · points per 100 possessions</small></h2>${rwTable(k)}</div>`}
@@ -1384,6 +1385,7 @@ function renderPlayer(){
     plOut.querySelectorAll("[data-ceside]").forEach(b => b.onclick = () => setCe(b.dataset.ceside, st0.rw));
     plOut.querySelectorAll("[data-cew]").forEach(b => b.onclick = () => setCe(st0.part || "r", +b.dataset.cew)); }
   const ptSel = document.getElementById("pt-season"); if (ptSel) ptSel.onchange = () => { document.getElementById("pt-out").innerHTML = ptBox(k, +ptSel.value, TYPE); };
+  v1CareerBox(k);
   const dSel = document.getElementById("dpt-season"); if (dSel) dSel.onchange = () => { document.getElementById("dpt-out").innerHTML = defBox(k, +dSel.value); };
   lineChart(document.getElementById("pl-chart"), [{name:DATA.names[k], pts: rows.map(i=>({x:P.s[i], y:rowVal(i,plStat.value), sub:playerTeams(k, P.s[i], AB(P.tm[i])).map(t=>t[0]).join("/")}))}], STATS[plStat.value], {bands});
 }
@@ -3376,6 +3378,7 @@ function renderPatch(){
       <li><b>Steadying.</b> Each single season, completed or in progress, still takes 40% from the player's three-year number. Steadying completed seasons 70% scored about the same on next-season prediction (2.989 vs 2.998 all seasons; 3.006 vs 3.007 from 2012-13 on), and 40% keeps more of each season's own games in its number.</li>
       <li><b>Window weighting.</b> 2- to 5-year windows were a possession-weighted average of their seasons. 4- and 5-year windows now weight seasons by how they rank inside the window: over 4 years about 46/28/16/10 from the strongest down, over 5 years about 61/24/10/4/2; 2- and 3-year windows stay weighted by possessions. Next-season miss from each window: 4 years 4.17 → 4.14, 5 years 4.40 → 4.31 (2012-13 on: 4.12 → 4.08, 4.54 → 4.27); 2 and 3 years unchanged at 3.66 and 3.91.</li>
       <li><b>Six factors through the current season.</b> The six-factor box on player pages ran 2000-01 to 2024-25, from possession logs that stop there. 2025-26 and the season in progress are now counted from the NBA's own play-by-play, with each possession's shots, rebounds, turnovers and free-throw trips kept in the stint it started in. On 2024-25, where both sources exist, the two agree closely: team rates correlate 0.996 to 0.9997 and player factor ratings 0.965 to 0.991 (0.989 for the total).</li>
+      <li><b>1980-96.</b> The box-score estimate for 1979-80 to 1995-96 (Chip Equity v1) has its own tab and player pages again, and a 1980-96 box on the pages of players whose careers cross 1996-97. It takes the parts of 1.1 that don't need play-by-play (40% steadying toward the 3-season number, the playoff blend, rank-weighted 5-year stretches) and is scaled so its best season matches the best since 1996-97. It is ranked only among 1980-96 seasons.</li>
       <li><b>Who counts as the lead.</b> Lead margin credits the best player on the floor by 3-year rating; near-ties are now broken by shot creation for himself and his teammates (play types) and usage together, at half weight each, instead of usage alone. Usage alone handed the lead to finishers who use a lot of possessions but create little.</li>
       <li><b>Play-type scoring.</b> Each season adds a small credit for scoring above league average on transition, putback, rim, mid-range and three attempts per 100 possessions, standardized within the season: 0.10 per standard deviation.</li>
       <li><b>Playoffs blended in.</b> A season with playoffs blends in the player's playoff-only Chip Equity, up to 15% (20% inside multi-year windows), scaled by how many playoff possessions he played. Its own playoff stretches count three times in its lead margin; earlier postseasons count six times when they steady later seasons, and seasons inside 2-5 year windows count playoff stretches once.</li>
@@ -3429,29 +3432,73 @@ let CL = null, CL_P = null, CL_VIEW = "rs", CL_PL = "Michael Jordan";
 const clOut = document.getElementById("cl-out");
 function loadClassic(){ if (!CL_P) CL_P = fetch("pre97.json", {cache: "force-cache"}).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
   .then(j => (CL = j)).catch(e => { CL_P = null; throw e; }); return CL_P; }
+// a player's 1980-96 page: Chip Equity v1 (1.1 treatment), ranked only among 1980-96 seasons
+function openClassicPlayer(name){ CL_VIEW = "pl"; CL_PL = name; if (current !== "classic") show("classic"); else { renderClassic(); pushNav(); } window.scrollTo({top: 0}); }
+function v1Ranks(){       // 1980-96 only: best season per player (1,500+ poss.), best 5-year stretch, best playoff run
+  if (CL.__rk) return CL.__rk;
+  const best = new Map(); for (const r of CL.rs) if (r[5] >= 1500 && (!best.has(r[1]) || r[8] > best.get(r[1])[8])) best.set(r[1], r);
+  const pk = [...best.values()].sort((a, b) => b[8] - a[8]), pkr = new Map(pk.map((r, i) => [r[1], i + 1]));
+  const by = new Map(); for (const r of CL.rs) { if (r[5] < 1500) continue; const m = by.get(r[1]) || new Map(); m.set(+r[2].slice(0, 4), r[8]); by.set(r[1], m); }
+  const st = []; for (const [n, m] of by) { let bst = null; for (const y0 of m.keys()) { const v = [...m].filter(([y]) => y >= y0 && y < y0 + 5); if (v.length < 4) continue;
+      const vs = v.map(x => x[1]).sort((a, b) => b - a), w = vs.map((_, i) => Math.pow(0.4, i)), a = vs.reduce((s, x, i) => s + x * w[i], 0) / w.reduce((s, x) => s + x, 0);
+      if (!bst || a > bst.v) bst = {v: a, span: `${Math.min(...v.map(x => x[0]))}-${String(Math.max(...v.map(x => x[0])) + 1).slice(2)}`}; }
+    if (bst) st.push([n, bst]); }
+  st.sort((a, b) => b[1].v - a[1].v); const str = new Map(st.map(([n, b], i) => [n, {...b, rank: i + 1}]));
+  const pb = new Map(); for (const r of CL.po) if (!pb.has(r[1]) || r[8] > pb.get(r[1])[8]) pb.set(r[1], r);
+  const pbr = new Map([...pb.values()].sort((a, b) => b[8] - a[8]).map((r, i) => [r[1], i + 1]));
+  return (CL.__rk = {best, pkr, npk: pk.length, str, nst: st.length, pb, pbr, npb: pb.size});
+}
+function v1PlayerBox(name, k, compact){
+  const sg = v => v == null ? "–" : (v >= 0 ? "+" : "") + v.toFixed(2), R = v1Ranks();
+  const mine = CL.rs.filter(r => r[1] === name).sort((a, b) => a[2] < b[2] ? -1 : 1), pom = new Map(CL.po.filter(r => r[1] === name).map(r => [r[2], r]));
+  if (!mine.length && !pom.size) return "";
+  const allS = [...new Set(mine.map(r => r[2]).concat([...pom.keys()]))].sort();
+  const b = R.best.get(name), st = R.str.get(name), pb = R.pb.get(name);
+  const tile = (v, k_, cls = "") => `<div class="tile ${cls}"><div class="v">${v}</div><div class="k">${k_}</div></div>`;
+  const tiles = (b ? tile(sg(b[8]), `Best 1980-96 season · ${b[2]} · ${ord(R.pkr.get(name))} of ${R.npk}`, "hero") : "")
+    + (st ? tile(sg(st.v), `Best 5-year stretch · ${st.span} · ${ord(st.rank)} of ${R.nst}`) : "")
+    + (pb ? tile(sg(pb[8]), `Best playoff run · ${pb[2]} · ${ord(R.pbr.get(name))} of ${R.npb}`) : "");
+  const head = compact ? `<h2>1980-96 <small>Chip Equity v1 · estimated from the box score · ranked only among 1980-96 seasons</small></h2>`
+    : `<div class="profile">${k != null ? faceImg(k) : `<div class="face initials">${esc(initialsOf(name))}</div>`}<div style="min-width:0"><h2 class="pname">${esc(name)}</h2>
+       <p class="sub" style="margin:4px 0 0">1980-96 · Chip Equity v1, estimated from the box score · ranked only among 1980-96 seasons${k != null ? ` · ${pLink(k, "1996-97 on: player page ›")}` : ""}</p></div></div>`;
+  return `<div class="box">${head}<div class="tiles">${tiles}</div>
+    <div class="tscroll" style="margin-top:12px"><table><thead><tr><th class="l">Season</th><th class="l">Team</th><th>MPG</th><th>Off</th><th>Def</th><th>Chip Equity</th><th title="The original v1 rating (same scale), before the 1.1 treatment">v1</th><th title="Playoff-only Chip Equity v1, on the regular-season scale">Playoffs</th></tr></thead><tbody>
+    ${allS.map(s => { const r = mine.find(x => x[2] === s), q = pom.get(s);
+      return `<tr><td class="l">${s}</td><td class="l">${esc((r || q)[3])}</td><td>${r ? r[4] : "–"}</td><td>${r ? sg(r[6]) : "–"}</td><td>${r ? sg(r[7]) : "–"}</td><td>${r ? `<b>${sg(r[8])}</b>` : `<span class="muted">–</span>`}</td><td class="muted">${r ? sg(r[9]) : ""}</td><td>${q ? sg(q[8]) : "–"}</td></tr>`; }).join("")}</tbody></table></div>
+    ${compact ? `<p class="mlink"><a href="#" data-clpl="${esc(name)}">All of his 1980-96 seasons and the 1980-96 leaderboards ›</a></p>` : ""}</div>`;
+}
+// the 1980-96 box on a 1996-97+ player page (career view, regular season), filled once pre97.json has loaded
+function v1CareerBox(k){
+  const el = document.getElementById("v1-box"); if (!el) return;
+  const id = +DATA.ids[k];
+  loadClassic().then(() => { const el2 = document.getElementById("v1-box"); if (!el2 || el2.dataset.k !== String(k)) return;
+    const r = CL.rs.find(x => x[0] === id) || CL.po.find(x => x[0] === id); if (!r) return;
+    el2.innerHTML = v1PlayerBox(r[1], k, true);
+    el2.querySelectorAll("[data-clpl]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); openClassicPlayer(a.dataset.clpl); })); }).catch(() => {});
+}
 async function renderClassic(){
   if (!CL) { clOut.innerHTML = `<div class="msg">Loading 1980-96…</div>`;
     try { await loadClassic(); } catch (e) { clOut.innerHTML = `<div class="msg">Couldn't load pre97.json (${esc(e.message)}). It must be deployed next to index.html.</div>`; return; }
     if (current !== "classic") return; }
   const sg = v => v == null ? "–" : (v >= 0 ? "+" : "") + v.toFixed(2), cls = v => v >= 0 ? "" : ' class="neg"';
-  const who = (n) => { const k = nameIdx.get(norm(n)); return k != null ? pLink(k, esc(n)) : esc(n); };
+  const who = (n) => `<a href="#" class="plink" data-clpl="${esc(n)}">${esc(n)}</a>`;   // every name opens his 1980-96 page
   const chg = (a, b) => { const d = a - b; return Math.abs(d) < 0.005 ? `<span class="muted">–</span>` : `<span class="muted">${sg(b)}</span> <span style="color:${d > 0 ? "var(--good,#3ecf8e)" : "var(--bad,#ff2a3d)"}">${d > 0 ? "▲" : "▼"}${Math.abs(d).toFixed(2)}</span>`; };
   const RS = CL.rs, PO = CL.po;   // rs: pid name season team mpg poss off def total before; po: pid name season team gp poss off def total
-  const seasonTable = (rows, before) => `<div class="tscroll"><table><thead><tr><th>#</th><th class="l">Player</th><th class="l">Season</th><th class="l">Team</th><th>Total</th><th>Off</th><th>Def</th>${before ? `<th title="Before the light playoff weighting">Before</th>` : `<th>GP</th>`}</tr></thead><tbody>
+  const seasonTable = (rows, before) => `<div class="tscroll"><table><thead><tr><th>#</th><th class="l">Player</th><th class="l">Season</th><th class="l">Team</th><th>Total</th><th>Off</th><th>Def</th>${before ? `<th title="The original v1 rating (same scale), before the 1.1 treatment">v1</th>` : `<th>GP</th>`}</tr></thead><tbody>
     ${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="l">${who(r[1])}</td><td class="l">${r[2]}</td><td class="l">${esc(r[3])}</td><td${cls(r[8])}><b>${sg(r[8])}</b></td><td>${sg(r[6])}</td><td>${sg(r[7])}</td>${before ? `<td>${chg(r[8], r[9])}</td>` : `<td>${r[4]}</td>`}</tr>`).join("")}</tbody></table></div>`;
-  const stretch = (rows, need) => { const by = new Map(); for (const r of rows) { const y = +r[2].slice(0, 4), m = by.get(r[1]) || new Map(); m.set(y, Math.max(m.get(y) ?? -99, r[8])); by.set(r[1], m); }
+  const stretch = (rows, need, ranked) => { const by = new Map(); for (const r of rows) { const y = +r[2].slice(0, 4), m = by.get(r[1]) || new Map(); m.set(y, Math.max(m.get(y) ?? -99, r[8])); by.set(r[1], m); }
     const out = []; for (const [n, m] of by) { let best = null; for (const y0 of m.keys()) { const v = [...m].filter(([y]) => y >= y0 && y < y0 + 5);
-      if (v.length >= need) { const a = v.reduce((s, x) => s + x[1], 0) / v.length; if (!best || a > best[2]) best = [n, `${Math.min(...v.map(x => x[0]))}-${String(Math.max(...v.map(x => x[0])) + 1).slice(2)}`, a, v.length]; } }
+      if (v.length >= need) { const vs = v.map(x => x[1]).sort((p, q) => q - p), w = vs.map((_, i) => ranked ? Math.pow(0.4, i) : 1), a = vs.reduce((s, x, i) => s + x * w[i], 0) / w.reduce((s, x) => s + x, 0); if (!best || a > best[2]) best = [n, `${Math.min(...v.map(x => x[0]))}-${String(Math.max(...v.map(x => x[0])) + 1).slice(2)}`, a, v.length]; } }
       if (best) out.push(best); }
     return out.sort((a, b) => b[2] - a[2]).slice(0, 30); };
-  const stretchTable = rows => `<div class="tscroll"><table><thead><tr><th>#</th><th class="l">Player</th><th class="l">Years</th><th>Seasons</th><th>Average</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="l">${who(r[0])}</td><td class="l">${r[1]}</td><td>${r[3]}</td><td><b>${sg(r[2])}</b></td></tr>`).join("")}</tbody></table></div>`;
+  const stretchTable = rows => `<div class="tscroll"><table><thead><tr><th>#</th><th class="l">Player</th><th class="l">Years</th><th>Seasons</th><th>Chip Equity</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="l">${who(r[0])}</td><td class="l">${r[1]}</td><td>${r[3]}</td><td><b>${sg(r[2])}</b></td></tr>`).join("")}</tbody></table></div>`;
   const seg = `<div class="seg" role="group" aria-label="View">${[["rs","Regular season"],["po","Playoffs"],["pl","By player"]].map(([k, l]) => `<button data-clv="${k}" aria-pressed="${CL_VIEW === k}">${l}</button>`).join("")}</div>`;
   let body = "";
   if (CL_VIEW === "rs") {
     const peaks = []; const seen = new Set(); for (const r of RS) if (!seen.has(r[1])) { seen.add(r[1]); peaks.push(r); }
-    body = `<div class="box"><h2>Best player peaks <small>each player's best season · regular season with light playoff weighting · 1,500+ possessions</small></h2>${seasonTable(peaks.slice(0, 30), true)}</div>
+    body = `<div class="box"><h2>Best player peaks <small>each player's best season · regular season with playoffs blended in · 1,500+ possessions</small></h2>${seasonTable(peaks.slice(0, 30), true)}</div>
       <div class="box"><h2>Best single seasons <small>a player can appear more than once</small></h2>${seasonTable(RS.slice(0, 50), true)}</div>
-      <div class="box"><h2>Best 5-year stretches <small>average of the best 5-year window, 4+ qualifying seasons</small></h2>${stretchTable(stretch(RS, 4))}</div>`;
+      <div class="box"><h2>Best 5-year stretches <small>best 5-year window, 4+ qualifying seasons · stronger seasons count more (about 61/24/10/4/2, best first), as in 1.1</small></h2>${stretchTable(stretch(RS, 4, true))}</div>`;
   } else if (CL_VIEW === "po") {
     const car = new Map(); for (const r of PO) { const c = car.get(r[1]) || [0, 0, -99]; c[0] += Math.max(0, r[8]); c[1]++; c[2] = Math.max(c[2], r[8]); car.set(r[1], c); }
     const carRows = [...car].sort((a, b) => b[1][0] - a[1][0]).slice(0, 30);
@@ -3462,18 +3509,13 @@ async function renderClassic(){
   } else {
     const names = [...new Set(RS.map(r => r[1]).concat(PO.map(r => r[1])))].sort((a, b) => a.split(" ").slice(-1)[0].localeCompare(b.split(" ").slice(-1)[0]) || a.localeCompare(b));
     if (!names.includes(CL_PL)) CL_PL = names[0];
-    const mine = RS.filter(r => r[1] === CL_PL).sort((a, b) => a[2] < b[2] ? -1 : 1), pom = new Map(PO.filter(r => r[1] === CL_PL).map(r => [r[2], r]));
-    const allS = [...new Set(mine.map(r => r[2]).concat([...pom.keys()]))].sort();
     const k = nameIdx.get(norm(CL_PL));
-    body = `<div class="box"><div class="field" style="max-width:320px"><label for="cl-pl">Player</label><select id="cl-pl">${names.map(n => `<option ${n === CL_PL ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
-      <h2 style="margin-top:12px">${esc(CL_PL)} <small>1980-96 · regular season with light playoff weighting${k != null ? ` · ${pLink(k, "1996-97 on: player page ›")}` : ""}</small></h2>
-      <div class="tscroll"><table><thead><tr><th class="l">Season</th><th class="l">Team</th><th>MPG</th><th>Off</th><th>Def</th><th>Total</th><th>Before</th><th>Playoffs</th></tr></thead><tbody>
-      ${allS.map(s => { const r = mine.find(x => x[2] === s), q = pom.get(s);
-        return `<tr><td class="l">${s}</td><td class="l">${esc((r || q)[3])}</td><td>${r ? r[4] : "–"}</td><td>${r ? sg(r[6]) : "–"}</td><td>${r ? sg(r[7]) : "–"}</td><td>${r ? `<b>${sg(r[8])}</b>` : `<span class="muted">under 1,500 poss.</span>`}</td><td>${r ? chg(r[8], r[9]) : ""}</td><td>${q ? sg(q[8]) : "–"}</td></tr>`; }).join("")}</tbody></table></div></div>`;
+    body = `<div class="box"><div class="field" style="max-width:320px"><label for="cl-pl">Player</label><select id="cl-pl">${names.map(n => `<option ${n === CL_PL ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div></div>` + v1PlayerBox(CL_PL, k);
   }
   clOut.innerHTML = `<div class="box"><h2>1980-96 <small>Chip Equity v1 · estimated from the box score</small></h2>
-    <p class="note" style="margin:0 0 10px">Play-by-play only exists from 1996-97, so these seasons are <b>estimated</b>: a model trained on real Chip Equity (1996-97 on) predicts it from each player's box score and his team's results. Same scale as the rest of the site (points per 100 possessions). In the regular season, a playoff run better or worse than his season predicts moves the number by half the difference, scaled by the playoff sample. The estimate reads offense better than defense and squeezes the very top, so treat close calls as ties.</p>${seg}</div>${body}`;
+    <p class="note" style="margin:0 0 10px">Play-by-play only exists from 1996-97, so these seasons are <b>estimated</b>: a model trained on real Chip Equity (1996-97 on) predicts it from each player's box score and his team's results. They get the parts of 1.1 that don't need play-by-play: each season takes 40% from the player's 3-season number, a season with playoffs blends in up to 15% of his playoff-only rating, and 5-year stretches count stronger seasons more. Everything is then scaled so the best season here (Michael Jordan 1990-91) matches the best since 1996-97 (LeBron James 2008-09), which puts both eras on one scale of points per 100 possessions. These ratings are kept separate: they never enter the all-time ranks of 1996-97 on. The estimate reads offense better than defense, so treat close calls as ties.</p>${seg}</div>${body}`;
   clOut.querySelectorAll("[data-clv]").forEach(b => b.addEventListener("click", () => { CL_VIEW = b.dataset.clv; renderClassic(); }));
+  clOut.querySelectorAll("[data-clpl]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); openClassicPlayer(a.dataset.clpl); }));
   const sel = document.getElementById("cl-pl"); if (sel) sel.addEventListener("change", () => { CL_PL = sel.value; renderClassic(); });
 }
 function show(tab){
