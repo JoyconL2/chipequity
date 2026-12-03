@@ -2380,7 +2380,7 @@ async function renderGames(){
     if (p){ const fav = p.pHome >= 0.5 ? g.home : g.away, pf = Math.max(p.pHome, 1-p.pHome), mg = Math.abs(p.margin);
       const right = done ? ((p.pHome >= 0.5) === (win==="home")) : null;
       const lab = sp != null ? "Pick before tip-off" : hind ? "Today's model" : "Model";
-      const tag = hind ? `<span class="muted" title="${baseThrough && isoDay(g.start) <= baseThrough ? "Games through " + baseThrough + " count in the season record as one total; each pick wasn't saved separately" : "The pick before tip-off wasn't saved for this game"}, so this is today's model looking back. It isn't what the season record counts.">${right ? "✓" : "✗"} in hindsight</span>` : `<span class="${right?"ok":"miss"}">${right ? "✓ Model was right" : "✗ Upset"}</span>`;
+      const tag = hind ? "" : `<span class="${right?"ok":"miss"}">${right ? "✓ Model was right" : "✗ Upset"}</span>`;
       pred = `<div class="pred"><span>${lab}: <b>${esc(fav.name)} ${pctTxt(pf)}</b>${p.margin == null ? "" : ` · by ${mg.toFixed(1)}`}</span>${done ? tag : `<a href="#" data-mu="${g.away.ab}|${g.home.ab}">Full matchup ›</a>`}</div>`; }
     else pred = `<div class="pred"><span class="muted">${live ? "Live" : done ? "Final" : "Upcoming"}</span><span>Play-by-play ›</span></div>`;
     return `<div class="game" tabindex="0" role="button" data-gid="${esc(g.id)}" aria-label="${esc(g.away.name)} at ${esc(g.home.name)}: open play-by-play"><div class="gh"><span class="${live?"live":""}">${live ? "LIVE · " + esc(g.status) : done ? esc(g.status) : esc(tip)}</span><span>${esc(g.away.ab)} @ ${esc(g.home.ab)}</span></div>${row(g.away,"away")}${row(g.home,"home")}${pred}</div>`;
