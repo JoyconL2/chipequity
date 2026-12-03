@@ -80,8 +80,8 @@ a{color:var(--accent)} a:hover{color:#fff}
 .game{aspect-ratio:1/1;display:flex;flex-direction:column;padding:10px 12px!important;border-radius:12px!important;min-height:0}
 .game .gh{font-size:10.5px;margin-bottom:4px;white-space:nowrap;overflow:hidden}
 .game .gh>*{overflow:hidden;text-overflow:ellipsis}
-.game .tr{grid-template-columns:24px minmax(0,1fr) auto!important;gap:7px!important;padding:3px 0!important}
-.game .tr img,.game .tr .logo{width:24px!important;height:24px!important}
+.game .tr{grid-template-columns:32px minmax(0,1fr) auto!important;gap:8px!important;padding:3px 0!important}
+.game .tr img,.game .tr .logo{width:32px!important;height:32px!important}
 .game .tn{font-size:13px}
 .game .tn small{font-size:10px}
 .game .sc{font-size:20px!important}
@@ -123,8 +123,9 @@ a{color:var(--accent)} a:hover{color:#fff}
   .controls label{margin-bottom:2px}
   input,select{min-height:40px}
   .btn{min-height:40px}
-  .profile{grid-template-columns:84px minmax(0,1fr)!important;gap:12px!important;align-items:start!important}
-  .profile>img.face,.profile>.face,.profile>.logo{width:84px!important;max-width:84px!important}
+  .profile{grid-template-columns:110px minmax(0,1fr)!important;gap:12px!important;align-items:start!important}
+  .profile>img.face,.profile>.face,.profile>.logo{width:110px!important;max-width:110px!important;height:auto}
+  .profile>.logo{height:110px!important}
   .profile::before{display:none!important}
   .pname{font-size:clamp(18px,5.4vw,24px)!important;line-height:1.1}
   .tiles{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px!important;margin-top:10px!important}
@@ -143,7 +144,7 @@ a{color:var(--accent)} a:hover{color:#fff}
   #ld-out .lx,#ld-out th[data-ldsort="p"],#ld-out th[data-ldsort="n"]{display:none}
   #ld-out th,#ld-out td{padding-left:5px!important;padding-right:5px!important}
   #ld-out .who{gap:6px!important}
-  #ld-out .who .face,#ld-out .who .face img{width:26px!important;height:26px!important;min-width:26px!important}
+  #ld-out .who .face,#ld-out .who .face img{width:40px!important;min-width:40px!important}
   #ld-out th{white-space:normal!important;line-height:1.25;vertical-align:bottom}
   #ld-out .tscroll > table{width:auto!important}
   #ld-out td.nw,#ld-out td .pctl{white-space:nowrap}
@@ -178,3 +179,6 @@ a{color:var(--accent)} a:hover{color:#fff}
   .box{transition:none!important}
 }
 
+
+/* team logos in the player header (team, teams played for) a bit larger */
+.stints .logo{width:22px!important;height:22px!important}
