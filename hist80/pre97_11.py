@@ -1,0 +1,40 @@
+"""1980-96 Chip Equity with the 1.1 treatment -> dist/pre97.json (the site's 1980-96 page and the 1980-96 box on player pages).
+
+Input: hist80/pre97_v1.json, the original v1 file (box-score estimate; 'before' = v1 before any playoff weighting).
+What 1.1 changes here (the play-by-play parts of 1.1 can't apply before 1996-97):
+  steadying  each season takes 40% from the player's 3-season number (possession-weighted v1 of that season and the two
+             before it; 1.1 uses a 3-year regression, which doesn't exist for these years)
+  playoffs   up to 15% x n / (n + 500) of his playoff-only v1 (n = playoff possessions), on the regular-season scale
+             (x the regular-season spread over the playoff spread for the same player-seasons), replacing v1's light weighting
+  scale      every number x K, so the best 1980-96 season matches the best since 1996-97 (LeBron James 2008-09, REF)
+  stretches  5-year stretches weight seasons by rank (site/template.html, renderClassic), as 1.1 does for 4-5 years
+Offense and defense take the change in proportion to their size, so they still add up to the total.
+usage: python pre97_11.py [REF]   (REF: LeBron James 2008-09 Chip Equity on the site, default 9.38)"""
+import json, os, sys
+import numpy as np, pandas as pd
+H = os.path.dirname(os.path.abspath(__file__)); REF = float(sys.argv[1]) if len(sys.argv) > 1 else 9.38
+d = json.load(open(os.path.join(H, "pre97_v1.json")))
+rs = pd.DataFrame(d["rs"], columns=d["cols"]); po = pd.DataFrame(d["po"], columns=d["pcols"])
+rs["y"] = rs.season.str[:4].astype(int); po["y"] = po.season.str[:4].astype(int)
+V = {(p, y): (b, n) for p, y, b, n in zip(rs.pid, rs.y, rs.before, rs.poss)}
+def w3(p, y):
+    xs = [V[(p, t)] for t in (y - 2, y - 1, y) if (p, t) in V]; return sum(a * n for a, n in xs) / sum(n for _, n in xs)
+rs["st"] = [0.6 * b + 0.4 * w3(p, y) for p, y, b in zip(rs.pid, rs.y, rs.before)]
+m = rs.merge(po[["pid", "y", "poss", "total"]].rename(columns={"poss": "pn", "total": "pr"}), on=["pid", "y"], how="left")
+both = m.pr.notna() & (m.poss >= 1500) & (m.pn >= 300); SC = m[both].before.std() / m[both].pr.std()
+a = 0.15 * m.pn.fillna(0) / (m.pn.fillna(0) + 500); m["new"] = (1 - a) * m.st + a * m.pr.fillna(0) * SC
+K = REF / m[m.poss >= 1500].new.max()
+# offense / defense: the change from v1's weighted total is shared in proportion to |off| and |def|
+dl = m.new - m.total; ab = m["off"].abs() + m["def"].abs(); fo = np.where(ab > 0, m["off"].abs() / ab, 0.5)
+m["o2"] = (m["off"] + dl * fo) * K; m["d2"] = (m["def"] + dl * (1 - fo)) * K; m["t2"] = m.new * K; m["v1"] = m.total * K
+r2 = lambda x: round(float(x), 2)
+out = {"note": "Chip Equity v1 (box-score estimate), 1979-80..1995-96, with the 1.1 treatment (steadying 40%, playoff blend up to 15%) "
+               "and scaled so the best season here matches LeBron James 2008-09",
+       "fit": {"K": r2(K), "po_scale": r2(SC), "ref": REF, "v1": d.get("fit")},
+       "cols": ["pid", "name", "season", "team", "mpg", "poss", "off", "def", "total", "v1"],
+       "rs": [[int(x.pid), x.name, x.season, x.team, x.mpg, int(x.poss), r2(x.o2), r2(x.d2), r2(x.t2), r2(x.v1)] for x in m.sort_values("t2", ascending=False).itertuples()],
+       "pcols": d["pcols"],
+       "po": [[int(x.pid), x.name, x.season, x.team, int(x.gp), int(x.poss), r2(x.off * SC * K), r2(x.total * SC * K - r2(x.off * SC * K)), r2(x.total * SC * K)]
+              for x in po.sort_values("total", ascending=False).itertuples()]}
+json.dump(out, open(os.path.join(H, "..", "dist", "pre97.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+print(f"K {K:.3f}  playoff scale {SC:.2f}  top:", [(r[1], r[2], r[8]) for r in out["rs"][:5]])
