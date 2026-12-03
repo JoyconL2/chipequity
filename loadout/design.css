@@ -7,7 +7,7 @@
   --line:#242424; --line-2:#3a3a3a;
   --ink:#f5f5f5; --ink-2:#cfcfcf; --ink-3:#9a9a9a;
   --accent:#ff2a3d; --accent-ink:#000000; --red-soft:rgba(255,42,61,.16);
-  --hot:#ffffff; --cy:#ffffff; --good:#f5f5f5; --warn:#ff8a94; --bad:#ff6b78;
+  --hot:#ffffff; --cy:#ffffff; --good:#3ecf8e; --warn:#ff8a94; --bad:#ff6b78;
   --s1:#ff2a3d; --s2:#f5f5f5; --s3:#8f8f8f; --s4:#ff8a94;
   --radius:14px;
 }
@@ -57,14 +57,8 @@ a{color:var(--accent)} a:hover{color:#fff}
 .home-title span{color:#ffffff!important;text-shadow:0 0 28px rgba(255,42,61,.75),0 2px 0 #7a0612!important}
 .home-kicker{color:#ffc2c8!important;text-shadow:0 1px 10px #000}
 
-/* percentile badges: a red ramp instead of traffic lights */
+/* percentile badges and good / bad numbers keep their traffic-light colours (green / yellow / orange / red) */
 .pctl{border-radius:6px}
-.pctl.p90{background:var(--accent);color:#000}
-.pctl.p70{background:rgba(255,42,61,.22);color:#ff8a94}
-.pctl.p50{background:rgba(255,255,255,.10);color:#e6e6e6}
-.pctl.p0{background:rgba(255,255,255,.04);color:#9a9a9a}
-#st-out .pos,.pt-tbl .pos,.wv-pos{color:#ffffff}
-#st-out .neg,.pt-tbl .neg,.wv-neg{color:#ff6b78}
 
 /* ---------- 3D arena, recoloured (shown on desktop only, see below) ---------- */
 .scene .sky{background:radial-gradient(70% 42% at 50% 56%,rgba(255,42,61,.30),transparent 70%),linear-gradient(180deg,#000 0%,#080001 42%,#3d0009 55%,#090001 61%,#000 100%)!important}
@@ -88,16 +82,13 @@ a{color:var(--accent)} a:hover{color:#fff}
   .scene{display:none!important}
   .wrap{padding-left:max(16px,env(safe-area-inset-left,0px))!important;padding-right:max(16px,env(safe-area-inset-right,0px))!important}
 
-  /* header: brand + season toggle on one line, tabs as one swipeable row */
+  /* header: brand + season toggle on one line, every tab visible below it (wrapping rows) */
   header.top .wrap{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:8px;padding-block:10px 8px!important}
   .brand{grid-column:1;grid-row:1;font-size:clamp(14px,4.1vw,20px)!important;letter-spacing:.03em!important;gap:8px!important;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #season-type,#st-both{grid-column:2;grid-row:1;margin:0!important}
   #season-type button,#st-both button{padding:7px 8px!important;font-size:9.5px!important;letter-spacing:.02em!important}
-  nav.tabs{grid-column:1/-1;grid-row:2;order:0!important;display:flex;flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;
-    margin:0 -16px;padding:2px 16px 4px;scroll-padding-inline:16px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;
-    -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
-  nav.tabs::-webkit-scrollbar{display:none}
-  nav.tabs button{flex:none;white-space:nowrap;min-height:40px;padding:0 14px!important;font-size:12px!important;letter-spacing:.06em!important;background:#121212;border-color:var(--line)}
+  nav.tabs{grid-column:1/-1;grid-row:2;order:0!important;display:flex;flex-wrap:wrap!important;gap:6px!important;overflow:visible!important;margin:0;padding:2px 0 4px}
+  nav.tabs button{flex:1 1 auto;white-space:nowrap;min-height:36px;padding:0 10px!important;font-size:11px!important;letter-spacing:.05em!important;background:#121212;border-color:var(--line)}
 
   main{padding-block:16px 56px!important}
   .box{padding:16px 14px!important;margin-bottom:14px;transform:none!important}
@@ -111,6 +102,16 @@ a{color:var(--accent)} a:hover{color:#fff}
   .controls .seg{display:flex;width:100%}
   .controls .seg button{flex:1}
   table{font-size:13px}
+  /* leaders: drop team, games and possessions columns so Chip Equity fits without sideways scrolling */
+  #ld-out .lx,#ld-out th[data-ldsort="p"],#ld-out th[data-ldsort="n"]{display:none}
+  #ld-out th,#ld-out td{padding-left:5px!important;padding-right:5px!important}
+  #ld-out .who{gap:6px!important}
+  #ld-out .who .face,#ld-out .who .face img{width:26px!important;height:26px!important;min-width:26px!important}
+  #ld-out th{white-space:normal!important;line-height:1.25;vertical-align:bottom}
+  #ld-out .tscroll > table{width:auto!important}
+  #ld-out td.nw,#ld-out td .pctl{white-space:nowrap}
+  #ld-out .who .n{max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle}
+  #ld-out .pctl{margin-left:3px;padding:1px 4px;font-size:9.5px}
 }
 
 /* phones */
