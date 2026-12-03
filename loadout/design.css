@@ -135,7 +135,11 @@ a{color:var(--accent)} a:hover{color:#fff}
   .game{padding:9px 10px!important}
   .game .tn{font-size:12px}
   .game .sc{font-size:18px!important}
-  /* leaders: drop team, games and possessions columns so Chip Equity fits without sideways scrolling */
+}
+
+/* leaders on narrow screens only: drop team, games and possessions columns and shrink the player column so Chip Equity fits
+   without sideways scrolling (wider touch screens, e.g. a zoomed-out tablet, keep every column and full names) */
+@media (max-width:599px){
   #ld-out .lx,#ld-out th[data-ldsort="p"],#ld-out th[data-ldsort="n"]{display:none}
   #ld-out th,#ld-out td{padding-left:5px!important;padding-right:5px!important}
   #ld-out .who{gap:6px!important}
@@ -143,7 +147,7 @@ a{color:var(--accent)} a:hover{color:#fff}
   #ld-out th{white-space:normal!important;line-height:1.25;vertical-align:bottom}
   #ld-out .tscroll > table{width:auto!important}
   #ld-out td.nw,#ld-out td .pctl{white-space:nowrap}
-  #ld-out .who .n{max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle}
+  #ld-out .who .n{max-width:min(27vw,112px);white-space:normal;line-height:1.15;display:inline-block;vertical-align:middle;overflow-wrap:break-word}   /* full name, on two lines when long */
   #ld-out .pctl{margin-left:3px;padding:1px 4px;font-size:9.5px}
 }
 
