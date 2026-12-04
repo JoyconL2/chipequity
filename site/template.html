@@ -2146,9 +2146,16 @@ function renderWowy(){
       const n = WV.sel.length, rows = [];
       for (let m = (1 << n) - 1; m >= 0; m--){ const on = WV.sel.filter((_, j) => m & (1 << (n - 1 - j))), v = luSum(L, on, WV.sel.filter(k => !on.includes(k))); if (v[0] > 0) rows.push({on, v}); }
       rows.sort((a, b) => (key(b.v) - key(a.v)) || 0);
+      // the swing: all picked on vs. all picked off (one player: on vs. off)
+      const swing = () => { const a = av(luSum(L, WV.sel, [])), b = av(luSum(L, [], WV.sel));
+        const lab = `<td class="l"><strong>Swing</strong> <small class="muted">${n > 1 ? "all on vs. all off" : "on vs. off"}</small></td>`;
+        if (!(a[0] > 0 && b[0] > 0)) return `<tr class="wv-tot">${lab}<td colspan="4" class="muted">${a[0] > 0 ? "Never all off the floor" : "Never all on the floor"} together</td></tr>`;
+        const dO = rtg(a[0], a[1]) - rtg(b[0], b[1]), dD = rtg(a[0], a[2]) - rtg(b[0], b[2]), dN = netOf(a) - netOf(b);
+        const sp = (v, good) => `<span class="${!Number.isFinite(v) || Math.abs(v) < 0.05 ? "" : good ? "wv-pos" : "wv-neg"}">${sgnf(v)}</span>`;
+        return `<tr class="wv-tot">${lab}<td class="nw">${Math.round(a[0]).toLocaleString()} / ${Math.round(b[0]).toLocaleString()}</td><td>${sp(dO, dO > 0)}</td><td>${sp(dD, dD < 0)}</td><td><strong>${sp(dN, dN > 0)}</strong></td></tr>`; };
       body = `<div class="tscroll"><table class="wv-t">${head}<tbody>${rows.map(r => `<tr><td class="l"><div class="wv-l">${WV.sel.map(k => badge(k, r.on.includes(k))).join("")}</div></td>${cells(r.v)}</tr>`).join("")}
-        <tr class="wv-tot"><td class="l">${tn}, every possession${multi ? `, ${span}` : ""}</td>${cells(tot)}</tr></tbody></table></div>
-        <p class="note">Every on/off combination of the players picked (✓ on the floor, ✕ off); the rest of the roster as it played. Off and Def are per 100 possessions; the small number is the difference from the ${span} regular-season league average (${fmt(lg, 1)} per 100; green = better than average).${ADJ ? ` Playoff possessions are opponent-adjusted: each opponent's regular-season offense and defense vs. league that season is taken out${T_ === 2 ? " (regular-season possessions as played)" : ""}.` : ""} Garbage time out.</p>`;
+        ${swing()}</tbody></table></div>
+        <p class="note">Every on/off combination of the players picked (✓ on the floor, ✕ off); the rest of the roster as it played. The swing row is ${n > 1 ? "all of them on together minus all of them off" : "on minus off"}: possessions on / off, then the change in points scored, points allowed (green = fewer) and net per 100. Off and Def are per 100 possessions; the small number is the difference from the ${span} regular-season league average (${fmt(lg, 1)} per 100; green = better than average).${ADJ ? ` Playoff possessions are opponent-adjusted: each opponent's regular-season offense and defense vs. league that season is taken out${T_ === 2 ? " (regular-season possessions as played)" : ""}.` : ""} Garbage time out.</p>`;
     }
   } else {
     const early = SR.reduce((t, x) => t + (x === LATEST && INPROG ? Math.min(1, INPROG.team_games / 82) : 1), 0);   // seasons' worth of games
