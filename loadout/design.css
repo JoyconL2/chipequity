@@ -150,6 +150,14 @@ a{color:var(--accent)} a:hover{color:#fff}
   #ld-out td.nw,#ld-out td .pctl{white-space:nowrap}
   #ld-out .who .n{max-width:min(27vw,112px);white-space:normal;line-height:1.15;display:inline-block;vertical-align:middle;overflow-wrap:break-word}   /* full name, on two lines when long */
   #ld-out .pctl{margin-left:3px;padding:1px 4px;font-size:9.5px}
+  #ld-out td.pkteam .tab{display:none}      /* team logo only, so Chip Equity still fits */
+  #ld-out td.pkteam .who{gap:3px!important}
+  /* peak board carries a team column too: a little tighter so Total and its percentile stay on screen */
+  #ld-out table:has(td.pkteam) .who .n{max-width:min(21vw,82px)}
+  #ld-out table:has(td.pkteam) .who .face,#ld-out table:has(td.pkteam) .who .face img{width:30px!important;min-width:30px!important}
+  #ld-out table:has(td.pkteam) td.l.nw{font-size:12px}
+  #ld-out table:has(td.pkteam) th,#ld-out table:has(td.pkteam) td{padding-left:3px!important;padding-right:3px!important}
+  #ld-out td.pkteam .logo{width:20px!important;height:20px!important}
 }
 
 /* phones */
@@ -182,3 +190,12 @@ a{color:var(--accent)} a:hover{color:#fff}
 
 /* team logos in the player header (team, teams played for) a bit larger */
 .stints .logo{width:22px!important;height:22px!important}
+
+/* title trophies never shrink or clip (the ellipsis rule for names in a .who row must skip them) */
+td .who > .trophy{overflow:visible!important;min-width:auto!important;flex:none!important;text-overflow:clip!important}
+/* title trophies: smaller on phones */
+@media (max-width:899px), (hover:none) and (pointer:coarse){
+  .trophy{margin-left:4px;vertical-align:-2px}
+  .trophy img{height:15px!important}
+  .who{overflow:visible}
+}
