@@ -3354,13 +3354,30 @@ function openMethod(sec){ show("method"); setTimeout(()=>{ const t = document.ge
 document.addEventListener("click", e => { const a = e.target.closest("[data-method]"); if (!a) return; e.preventDefault(); openMethod(a.dataset.method); });
 
 /* ---------------- patch notes ---------------- */
-const PATCH_VERSION = "1.1";
+const PATCH_VERSION = "1.2";
 function renderPatch(){
   const out = document.getElementById("pn-out"); if (out.dataset.done) return; out.dataset.done = 1;
   const row = (a, b, c) => `<tr><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;
   out.innerHTML = `<div class="method">
   <div class="box"><h2>Patch notes <small>what changed in Chip Equity, version by version</small></h2>
     <p>Current version: <b>${PATCH_VERSION}</b>. Every change is tested on seasons the model didn't see before it ships, and the results are listed with it.</p></div>
+  <div class="box" id="pn-1-2"><h2>1.2 <small>December 4, 2026</small></h2>
+    <h3>1980-96: Chip Equity v1</h3>
+    <ul>
+      <li><b>Its own section.</b> Play-by-play starts in 1996-97, so 1979-80 to 1995-96 use the box-score estimate (Chip Equity v1): a model trained on real Chip Equity from 1996-97 on predicts it from each player's box score and his team's results. It has its own tab with regular-season, playoff and 5-year-stretch leaderboards, a page for every 1980-96 player, and a 1980-96 box on the pages of players whose careers cross 1996-97.</li>
+      <li><b>The 1.1 treatment where it applies.</b> Each season takes 40% from the player's 3-season number (the possession-weighted v1 of that season and the two before it), and a season with playoffs blends in up to 15% of his playoff-only v1, by playoff possessions (0.15 × n / (n + 500)), on the regular-season scale. This replaces v1's earlier playoff weighting. 5-year stretches weight seasons by rank, about 61/24/10/4/2 from the best down, as 1.1 does for 4- and 5-year windows. Lead margin, defensive credit, the lineup regression and play-type scoring need play-by-play and don't apply.</li>
+      <li><b>One scale.</b> Every 1980-96 number is multiplied by 1.38, so the best season here (Michael Jordan 1990-91) matches the best since 1996-97 (LeBron James 2008-09, +9.38). Playoff-only numbers get the same factor on top of the regular-season scale, so they run high.</li>
+      <li><b>Kept separate.</b> 1980-96 seasons are ranked only among themselves and never enter the all-time ranks of 1996-97 on. There is no next-season test for these years, so these changes keep 1980-96 consistent with 1.1 rather than being chosen on prediction.</li>
+    </ul>
+    <h3>Top of 1980-96</h3>
+    <div class="mscroll"><table><thead><tr><th>Season</th><th>Chip Equity</th><th>v1 before</th></tr></thead><tbody>
+      ${row("Michael Jordan 1990-91", "+9.38", "+7.14")}
+      ${row("David Robinson 1993-94", "+8.68", "+6.87")}
+      ${row("Larry Bird 1987-88", "+7.99", "+5.91")}
+      ${row("Magic Johnson 1989-90", "+7.76", "+6.12")}
+      ${row("Hakeem Olajuwon 1992-93", "+6.85", "+5.79")}
+    </tbody></table></div>
+  </div>
   <div class="box" id="pn-1-1"><h2>1.1 <small>November 30, 2026</small></h2>
     <h3>What's new in the box-score part</h3>
     <ul>
@@ -3378,7 +3395,6 @@ function renderPatch(){
       <li><b>Steadying.</b> Each single season, completed or in progress, still takes 40% from the player's three-year number. Steadying completed seasons 70% scored about the same on next-season prediction (2.989 vs 2.998 all seasons; 3.006 vs 3.007 from 2012-13 on), and 40% keeps more of each season's own games in its number.</li>
       <li><b>Window weighting.</b> 2- to 5-year windows were a possession-weighted average of their seasons. 4- and 5-year windows now weight seasons by how they rank inside the window: over 4 years about 46/28/16/10 from the strongest down, over 5 years about 61/24/10/4/2; 2- and 3-year windows stay weighted by possessions. Next-season miss from each window: 4 years 4.17 → 4.14, 5 years 4.40 → 4.31 (2012-13 on: 4.12 → 4.08, 4.54 → 4.27); 2 and 3 years unchanged at 3.66 and 3.91.</li>
       <li><b>Six factors through the current season.</b> The six-factor box on player pages ran 2000-01 to 2024-25, from possession logs that stop there. 2025-26 and the season in progress are now counted from the NBA's own play-by-play, with each possession's shots, rebounds, turnovers and free-throw trips kept in the stint it started in. On 2024-25, where both sources exist, the two agree closely: team rates correlate 0.996 to 0.9997 and player factor ratings 0.965 to 0.991 (0.989 for the total).</li>
-      <li><b>1980-96.</b> The box-score estimate for 1979-80 to 1995-96 (Chip Equity v1) has its own tab and player pages again, and a 1980-96 box on the pages of players whose careers cross 1996-97. It takes the parts of 1.1 that don't need play-by-play (40% steadying toward the 3-season number, the playoff blend, rank-weighted 5-year stretches) and is scaled so its best season matches the best since 1996-97. It is ranked only among 1980-96 seasons.</li>
       <li><b>Who counts as the lead.</b> Lead margin credits the best player on the floor by 3-year rating; near-ties are now broken by shot creation for himself and his teammates (play types) and usage together, at half weight each, instead of usage alone. Usage alone handed the lead to finishers who use a lot of possessions but create little.</li>
       <li><b>Play-type scoring.</b> Each season adds a small credit for scoring above league average on transition, putback, rim, mid-range and three attempts per 100 possessions, standardized within the season: 0.10 per standard deviation.</li>
       <li><b>Playoffs blended in.</b> A season with playoffs blends in the player's playoff-only Chip Equity, up to 15% (20% inside multi-year windows), scaled by how many playoff possessions he played. Its own playoff stretches count three times in its lead margin; earlier postseasons count six times when they steady later seasons, and seasons inside 2-5 year windows count playoff stretches once.</li>
