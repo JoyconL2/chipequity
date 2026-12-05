@@ -118,11 +118,23 @@ def main():
         if not games:
             bad = sorted({str(v) for v in STATUS.values()})
             note(f"no finished {season} games found by id either (NBA.com answers seen: {', '.join(bad)})"); sys.exit("could not download games")
+    # the schedule file's statuses can lag for hours after a game ends: for games dated up to today (US Eastern)
+    # that it doesn't mark final yet, ask the game's own box score
+    today = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 5 * 3600))
+    late = [g["gameId"] for day in ([] if sch is None else L["gameDates"]) for g in day["games"]
+            if g.get("gameStatus") != 3 and g["gameId"][:3] in ("002", "004") and (g.get("gameDateEst") or "9")[:10] <= today]
+    if late:
+        with ThreadPoolExecutor(6) as ex: lb = dict(zip(late, ex.map(lambda x: get(f"{CDN}/liveData/boxscore/boxscore_{x}.json", tries=1), late)))
+        fin = {x for x, B in lb.items() if B and B.get("game", {}).get("gameStatus") == 3}
+        if fin: print(f"{len(fin)} game(s) final by box score but not yet in the schedule file", flush=True)
+    else: fin = set()
     for day in ([] if sch is None else L["gameDates"]):
         for g in day["games"]:
             gid = g["gameId"]
-            if g.get("gameStatus") != 3 or gid[:3] not in ("002", "004"): continue
+            if (g.get("gameStatus") != 3 and gid not in fin) or gid[:3] not in ("002", "004"): continue
             ht, at = g["homeTeam"], g["awayTeam"]
+            if gid in fin:                               # scores from the box score
+                G = lb[gid]["game"]; ht, at = G["homeTeam"], G["awayTeam"]
             games.append(dict(gid=gid, stype="rs" if gid[:3] == "002" else "po", date=(g.get("gameDateEst") or "")[:10],
                               home=ht["teamId"], away=at["teamId"], home_ab=ht["teamTricode"], away_ab=at["teamTricode"],
                               hp=int(ht.get("score") or 0), ap=int(at.get("score") or 0)))
