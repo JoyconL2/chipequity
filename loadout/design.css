@@ -193,6 +193,7 @@ a{color:var(--accent)} a:hover{color:#fff}
 
 /* title trophies never shrink or clip (the ellipsis rule for names in a .who row must skip them) */
 td .who > .trophy{overflow:visible!important;min-width:auto!important;flex:none!important;text-overflow:clip!important}
+.trophy img,img.sc-tr{width:auto!important;min-width:0!important;max-width:none!important;aspect-ratio:65/112;object-fit:contain!important;flex:none!important}
 /* title trophies: smaller on phones */
 @media (max-width:899px), (hover:none) and (pointer:coarse){
   .trophy{margin-left:4px;vertical-align:-2px}
