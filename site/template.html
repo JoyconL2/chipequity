@@ -103,6 +103,8 @@ input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visi
 .pname{font-family:var(--display);font-weight:800;font-size:40px;line-height:1;text-transform:uppercase;letter-spacing:.01em;margin:0;text-wrap:balance}
 .teamline{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:var(--ink-2);margin-top:6px;font-weight:500}
 .tiles{display:flex;flex-wrap:wrap;gap:24px;margin-top:14px}
+a.wv-b{color:inherit;text-decoration:none}
+.wv-pn:hover,a.wv-b:hover em{text-decoration:underline;cursor:pointer}
 details.wv-help{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
 details.wv-help > summary{cursor:pointer;list-style:revert;padding:4px 0}
 .tile .v{font-family:var(--display);font-weight:700;font-size:32px;line-height:1;font-variant-numeric:tabular-nums}
@@ -2132,11 +2134,13 @@ function renderWowy(){
   const dlt = v => Number.isFinite(v) ? `<span class="wv-d ${cls(v)}">${sgnf(v)}</span>` : "";
   const cells = v0 => { const v = av(v0), o = rtg(v[0], v[1]), d = rtg(v[0], v[2]), n = netOf(v);
     return `<td>${Math.round(v[0]).toLocaleString()}</td><td>${fmt(o, 1)}${dlt(o - tO)}</td><td>${fmt(d, 1)}${dlt(tD - d)}</td><td><strong class="${cls(n)}">${sgnf(n)}</strong></td>`; };
-  const badge = (k, on) => `<span class="wv-b ${on ? "on" : "off"}" title="${nm(k)} ${on ? "on" : "off"} the floor">${faceImg(k, "sm")}<i>${on ? "✓" : "✕"}</i><em>${last(k)}</em></span>`;
+  // faces from that season (the latest one in a range); a name or face opens his player page at that season
+  const fS = (k, cls = "sm") => faceImgSeason(k, s, ab, cls);
+  const badge = (k, on) => `<a href="#" class="wv-b ${on ? "on" : "off"}" data-player="${k}" data-season="${s}" title="${nm(k)} ${on ? "on" : "off"} the floor · open his ${S[s]} card">${fS(k)}<i>${on ? "✓" : "✕"}</i><em>${last(k)}</em></a>`;
   const isW = WV.mode === "wowy", size = isW ? 0 : +WV.mode;
   const cap = isW ? 5 : size;
   const picker = pl.filter(x => x[1] >= 10).map(x => { const k = x[0], on = WV.sel.includes(k);
-    return `<button class="wv-p${on ? " sel" : ""}" data-wvp="${k}" ${!on && WV.sel.length >= cap ? "disabled" : ""}>${faceImg(k, "sm")}<span>${nm(k)}</span><small>${Math.round(x[1]).toLocaleString()} poss</small></button>`; }).join("");
+    return `<button class="wv-p${on ? " sel" : ""}" data-wvp="${k}" ${!on && WV.sel.length >= cap ? "disabled" : ""}>${fS(k)}<span class="wv-pn" data-player="${k}" data-season="${s}" title="Open his ${S[s]} card">${nm(k)}</span><small>${Math.round(x[1]).toLocaleString()} poss</small></button>`; }).join("");
   const modes = [["wowy", "WOWY"], ["2", "2 Man"], ["3", "3 Man"], ["4", "4 Man"], ["5", "5 Man"]].map(([v, l]) => `<button data-wvm="${v}" aria-pressed="${WV.mode === v}">${l}</button>`).join("");
   const th = (k, l, t) => `<th data-wvs="${k}" class="sortable${WV.sort === k ? " sorted" : ""}" title="${t}">${l}</th>`;
   const head = `<thead><tr><th class="l">${isW ? "On / off" : size === 5 ? "Lineup" : size + "-man unit"}</th>${th("p", "Poss", "Possessions")}${th("o", "Off", "Points scored per 100 possessions (small: vs. league average)")}${th("d", "Def", "Points allowed per 100 possessions (small: vs. league average; green = fewer allowed)")}${th("n", "Net", "Net rating per 100 possessions")}${isW ? "" : th("w", "Swing", "Net with this group on together minus net on every other possession")}</tr></thead>`;
@@ -2185,7 +2189,7 @@ function renderWowy(){
     C.sort((a, b) => (key(b.v) - key(a.v)) || 0);
     const shown = C.slice(0, 10 * (1 + WV.more));
     body = `<div class="controls" style="margin:0 0 10px"><div class="field"><label for="wv-min">Min. possessions</label><input type="number" id="wv-min" min="0" step="10" value="${minP}"></div></div>
-      ${C.length ? `<div class="tscroll"><table class="wv-t">${head}<tbody>${shown.map(c => `<tr><td class="l"><div class="wv-l">${c.ks.map(k => `<span class="wv-b on">${faceImg(k, "sm")}<em>${last(k)}</em></span>`).join("")}</div></td>${cells(c.v)}<td><strong class="${cls(swOf(c.v))}">${sgnf(swOf(c.v))}</strong></td></tr>`).join("")}</tbody></table></div>
+      ${C.length ? `<div class="tscroll"><table class="wv-t">${head}<tbody>${shown.map(c => `<tr><td class="l"><div class="wv-l">${c.ks.map(k => `<a href="#" class="wv-b on" data-player="${k}" data-season="${s}" title="${nm(k)} · open his ${S[s]} card">${fS(k)}<em>${last(k)}</em></a>`).join("")}</div></td>${cells(c.v)}<td><strong class="${cls(swOf(c.v))}">${sgnf(swOf(c.v))}</strong></td></tr>`).join("")}</tbody></table></div>
         ${C.length > shown.length ? `<p style="margin:8px 0 0"><button class="btn" id="wv-more">Show ${Math.min(10, C.length - shown.length)} more</button></p>` : ""}
         <p class="note">${C.length.toLocaleString()} ${size === 5 ? "lineups" : size + "-man units"} with ${minP.toLocaleString()}+ possessions${WV.sel.length ? ` that include ${WV.sel.map(nm).join(", ")}` : ""}. Swing: the unit's net together minus the team's net on every other possession. Small numbers under Off and Def: vs. the ${span} regular-season league average (${fmt(lg, 1)} per 100).${ADJ ? ` Playoff possessions are opponent-adjusted: each opponent's regular-season offense and defense vs. league that season is taken out${T_ === 2 ? " (regular-season possessions as played)" : ""}.` : ""} Pick players above to narrow it down.</p>`
         : `<div class="msg">No ${size === 5 ? "lineup" : size + "-man unit"} ${WV.sel.length ? "with those players " : ""}reached ${minP.toLocaleString()} possessions. Try a lower minimum.</div>`}`;
@@ -2197,7 +2201,7 @@ function renderWowy(){
     <div class="box">${body}</div>`;
   bindT();
   wvOut.querySelectorAll("[data-wvr]").forEach(b => b.onclick = () => { WV.raw = b.dataset.wvr === "1"; renderWowy(); });
-  wvOut.querySelectorAll("[data-wvp]").forEach(b => b.onclick = () => { const k = +b.dataset.wvp; WV.sel = WV.sel.includes(k) ? WV.sel.filter(x => x !== k) : WV.sel.concat([k]); WV.more = 0; renderWowy(); });
+  wvOut.querySelectorAll("[data-wvp]").forEach(b => b.onclick = ev => { if (ev.target.closest("[data-player]")) return; const k = +b.dataset.wvp; WV.sel = WV.sel.includes(k) ? WV.sel.filter(x => x !== k) : WV.sel.concat([k]); WV.more = 0; renderWowy(); });
   wvOut.querySelectorAll("[data-wvm]").forEach(b => b.onclick = () => { WV.mode = b.dataset.wvm; WV.min = null; WV.more = 0; const c = WV.mode === "wowy" ? 5 : +WV.mode; WV.sel = WV.sel.slice(0, c); renderWowy(); });
   wvOut.querySelectorAll("[data-wvs]").forEach(t => t.onclick = () => { WV.sort = t.dataset.wvs; renderWowy(); });
   const cl = document.getElementById("wv-clear"); if (cl) cl.onclick = ev => { ev.preventDefault(); WV.sel = []; renderWowy(); };
@@ -3499,14 +3503,31 @@ function v1Stats(pid){
   const car = rows.length ? add(rows, "Career", "") : null;
   const f1 = v => Number.isFinite(v) ? v.toFixed(1) : "–", pc = v => Number.isFinite(v) ? (v * 100).toFixed(1) : "–", n0 = v => Number.isFinite(v) ? Math.round(v).toLocaleString() : "–";
   const dv = (a, b) => b > 0 ? a / b : NaN, ts = o => dv(o.pts, 2 * (o.fga + 0.44 * o.fta));
+  // [label, value, format, percentile: 1 higher is better / -1 lower is better / 0 none, attempts needed for a shooting %]
+  const PO = CLB.t === 1, A = (rs, po) => PO ? po : rs;
+  const pg = c => o => dv(typeof c === "function" ? c(o) : o[c], o.gp), p1 = c => o => 100 * dv(typeof c === "function" ? c(o) : o[c], o.poss), reb = o => o.oreb + o.dreb;
   const M = {
-    pg: [["GP", o => o.gp], ["MPG", o => f1(dv(o.min, o.gp))], ["PTS", o => f1(dv(o.pts, o.gp))], ["REB", o => f1(dv(o.oreb + o.dreb, o.gp))], ["AST", o => f1(dv(o.ast, o.gp))], ["STL", o => f1(dv(o.stl, o.gp))], ["BLK", o => f1(dv(o.blk, o.gp))], ["TOV", o => f1(dv(o.tov, o.gp))],
-      ["FG%", o => pc(dv(o.fgm, o.fga))], ["3P%", o => pc(dv(o.fg3m, o.fg3a))], ["FT%", o => pc(dv(o.ftm, o.fta))], ["TS%", o => pc(ts(o))]],
-    p100: [["GP", o => o.gp], ["Poss", o => n0(o.poss)], ...[["PTS","pts"],["OREB","oreb"],["DREB","dreb"],["AST","ast"],["STL","stl"],["BLK","blk"],["TOV","tov"],["PF","pf"],["FGA","fga"],["3PA","fg3a"],["FTA","fta"]].map(([l, c]) => [l, o => f1(100 * dv(o[c], o.poss))]), ["REB", o => f1(100 * dv(o.oreb + o.dreb, o.poss))]],
-    tot: [["GP", o => o.gp], ["MIN", o => n0(o.min)], ["PTS", o => n0(o.pts)], ["FG", o => `${o.fgm}-${o.fga}`], ["3P", o => `${o.fg3m}-${o.fg3a}`], ["FT", o => `${o.ftm}-${o.fta}`], ["OREB", o => o.oreb], ["DREB", o => o.dreb], ["REB", o => o.oreb + o.dreb], ["AST", o => o.ast], ["STL", o => o.stl], ["BLK", o => o.blk], ["TOV", o => o.tov], ["PF", o => o.pf]],
-    adv: [["GP", o => o.gp], ["TS%", o => pc(ts(o))], ["eFG%", o => pc(dv(o.fgm + 0.5 * o.fg3m, o.fga))], ["3PA rate", o => pc(dv(o.fg3a, o.fga))], ["FT rate", o => pc(dv(o.fta, o.fga))], ["USG%", o => f1(o.usg)], ["AST%", o => f1(o.astp)], ["AST/TO", o => f1(dv(o.ast, o.tov))], ["TOV%", o => pc(dv(o.tov, o.fga + 0.44 * o.fta + o.tov))], ["OREB share", o => f1(100 * dv(o.oreb, o.oreb + o.dreb))], ["STL / 100", o => f1(100 * dv(o.stl, o.poss))], ["BLK / 100", o => f1(100 * dv(o.blk, o.poss))]]
+    pg: [["GP", o => o.gp, String, 0], ["MPG", pg("min"), f1, 1], ["PTS", pg("pts"), f1, 1], ["REB", pg(reb), f1, 1], ["AST", pg("ast"), f1, 1], ["STL", pg("stl"), f1, 1], ["BLK", pg("blk"), f1, 1], ["TOV", pg("tov"), f1, 0],
+      ["FG%", o => dv(o.fgm, o.fga), pc, 1, o => o.fga >= A(300, 50)], ["3P%", o => dv(o.fg3m, o.fg3a), pc, 1, o => o.fg3a >= A(50, 10)], ["FT%", o => dv(o.ftm, o.fta), pc, 1, o => o.fta >= A(100, 20)], ["TS%", ts, pc, 1]],
+    p100: [["GP", o => o.gp, String, 0], ["Poss", o => o.poss, n0, 0], ...[["PTS","pts",1],["OREB","oreb",1],["DREB","dreb",1],["AST","ast",1],["STL","stl",1],["BLK","blk",1],["TOV","tov",0],["PF","pf",0],["FGA","fga",1],["3PA","fg3a",1],["FTA","fta",1]].map(([l, c, d]) => [l, p1(c), f1, d]), ["REB", p1(reb), f1, 1]],
+    tot: [["GP", o => o.gp, String, 0], ["MIN", o => o.min, n0, 0], ["PTS", o => o.pts, n0, 0], ["FG", o => `${o.fgm}-${o.fga}`, String, 0], ["3P", o => `${o.fg3m}-${o.fg3a}`, String, 0], ["FT", o => `${o.ftm}-${o.fta}`, String, 0], ["OREB", o => o.oreb, String, 0], ["DREB", o => o.dreb, String, 0], ["REB", reb, String, 0], ["AST", o => o.ast, String, 0], ["STL", o => o.stl, String, 0], ["BLK", o => o.blk, String, 0], ["TOV", o => o.tov, String, 0], ["PF", o => o.pf, String, 0]],
+    adv: [["GP", o => o.gp, String, 0], ["TS%", ts, pc, 1], ["eFG%", o => dv(o.fgm + 0.5 * o.fg3m, o.fga), pc, 1], ["3PA rate", o => dv(o.fg3a, o.fga), pc, 1], ["FT rate", o => dv(o.fta, o.fga), pc, 1], ["USG%", o => o.usg, f1, 1], ["AST%", o => o.astp, f1, 1], ["AST/TO", o => dv(o.ast, o.tov), f1, 1], ["TOV%", o => dv(o.tov, o.fga + 0.44 * o.fta + o.tov), pc, -1], ["OREB share", o => 100 * dv(o.oreb, o.oreb + o.dreb), f1, 0], ["STL / 100", p1("stl"), f1, 1], ["BLK / 100", p1("blk"), f1, 1]]
   }[CLB.m];
-  const tr = (o, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td class="l">${o.sub ? `<span class="muted">${o.season}</span>` : o.season}</td><td class="l">${esc(o.team)}</td>${M.map(([, f]) => `<td>${f(o)}</td>`).join("")}</tr>`;
+  // percentiles: against every player's line that season (teams combined) with 1,000+ minutes (playoffs 150+)
+  const QMIN = A(1000, 150), poolKey = CLB.t + "|" + CLB.m;
+  B80.pool = B80.pool || {};
+  if (!B80.pool[poolKey]){ const seas = new Map();
+    for (const [p_, rs_] of B80.by){ const bs = new Map(); for (const r of rs_) if (r[3] === CLB.t){ const a = bs.get(r[1]) || []; a.push(r); bs.set(r[1], a); }
+      for (const [se, list] of bs){ const o = add(list, se, ""); if (o.min < QMIN) continue; (seas.get(se) || seas.set(se, []).get(se)).push(o); } }
+    const P_ = {}; for (const [se, list] of seas) P_[se] = M.map(([, f, , d, need]) => d ? list.filter(o => !need || need(o)).map(f).filter(Number.isFinite).sort((x, y) => x - y) : null);
+    B80.pool[poolKey] = P_; }
+  const POOL = B80.pool[poolKey];
+  const qOf = (arr, v, d) => { if (!arr || !arr.length || !Number.isFinite(v)) return null; let lo = 0, hi = 0; for (const x of arr){ if (x < v) lo++; else if (x === v) hi++; }
+    const q = Math.round(100 * (lo + hi / 2) / arr.length); return Math.max(0, Math.min(99, d < 0 ? 100 - q : q)); };
+  const cell = (o, j) => { const [, f, fm, d, need] = M[j], v = f(o), txt = fm === String ? String(v) : fm(v);
+    if (!d || o.sub || o.season === "Career" || o.min < QMIN || (need && !need(o))) return `<td>${txt}</td>`;
+    const q = qOf((POOL[o.season] || [])[j], v, d); return `<td class="nw">${txt}${q == null ? "" : pctlQ(q, `among ${(POOL[o.season][j] || []).length} players with ${QMIN.toLocaleString()}+ ${PO ? "playoff " : ""}minutes in ${o.season}`)}</td>`; };
+  const tr = (o, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td class="l">${o.sub ? `<span class="muted">${o.season}</span>` : o.season}</td><td class="l">${esc(o.team)}</td>${M.map((_, j) => cell(o, j)).join("")}</tr>`;
   const tile = (v, k_, cls = "") => `<div class="tile ${cls}"><div class="v">${v}</div><div class="k">${k_}</div></div>`;
   const best = (f) => lines.filter(o => !o.sub && o.gp >= (CLB.t ? 5 : 40)).reduce((b, o) => !b || f(o) > f(b) ? o : b, null);
   const bp = best(o => dv(o.pts, o.gp));
@@ -3518,7 +3539,7 @@ function v1Stats(pid){
     ${rows.length ? `<div class="tiles">${tiles}</div>
     <div class="tscroll" style="margin-top:12px"><table><thead><tr><th class="l">Season</th><th class="l">Team</th>${M.map(([l]) => `<th>${l}</th>`).join("")}</tr></thead><tbody>
       ${lines.map(o => tr(o)).join("")}${tr(car, "wv-tot")}</tbody></table></div>
-    <p class="note">Per 100 possessions uses the possessions he was on the floor for (his team's possessions times his share of its minutes). USG% and AST% are estimated from team totals the same way. Steals, blocks and turnovers are all recorded for these seasons.</p>`
+    <p class="note">Per 100 possessions uses the possessions he was on the floor for (his team's possessions times his share of its minutes). USG% and AST% are estimated from team totals the same way. Percentiles compare each season with every player who logged ${QMIN.toLocaleString()}+ ${PO ? "playoff " : ""}minutes that season${M.some(m => m[4]) ? " (shooting percentages: 300+ FGA, 50+ 3PA, 100+ FTA; playoffs 50, 10, 20)" : ""}; lower is better for turnover rate.</p>`
     : `<div class="msg">No ${CLB.t ? "playoff" : "regular-season"} games for him in 1979-80 to 1995-96.</div>`}</div>`;
 }
 // a player's 1980-96 page: Chip Equity v1 (1.1 treatment), ranked only among 1980-96 seasons
@@ -3537,6 +3558,9 @@ function v1Ranks(){       // 1980-96 only: best season per player (1,500+ poss.)
   const pbr = new Map([...pb.values()].sort((a, b) => b[8] - a[8]).map((r, i) => [r[1], i + 1]));
   return (CL.__rk = {best, pkr, npk: pk.length, str, nst: st.length, pb, pbr, npb: pb.size});
 }
+// one season's values of a column among 1980-96 player-seasons with enough possessions (percentiles on the player cards)
+function v1Pool(rows, season, j, min){ const key = (rows === CL.po ? "po" : "rs") + season + "|" + j + "|" + min; CL.__pool = CL.__pool || {};
+  return CL.__pool[key] || (CL.__pool[key] = rows.filter(r => r[2] === season && r[5] >= min).map(r => r[j])); }
 function v1PlayerBox(name, k, compact){
   const sg = v => v == null ? "–" : (v >= 0 ? "+" : "") + v.toFixed(2), R = v1Ranks();
   const mine = CL.rs.filter(r => r[1] === name).sort((a, b) => a[2] < b[2] ? -1 : 1), pom = new Map(CL.po.filter(r => r[1] === name).map(r => [r[2], r]));
@@ -3552,8 +3576,10 @@ function v1PlayerBox(name, k, compact){
        <p class="sub" style="margin:4px 0 0">1980-96 · Chip Equity v1, estimated from the box score · ranked only among 1980-96 seasons${k != null ? ` · ${pLink(k, "1996-97 on: player page ›")}` : ""}</p></div></div>`;
   return `<div class="box">${head}<div class="tiles">${tiles}</div>
     <div class="tscroll" style="margin-top:12px"><table><thead><tr><th class="l">Season</th><th class="l">Team</th><th>MPG</th><th>Off</th><th>Def</th><th>Chip Equity</th><th title="The original v1 rating (same scale), before the 1.1 treatment">v1</th><th title="Playoff-only Chip Equity v1, on the regular-season scale">Playoffs</th></tr></thead><tbody>
-    ${allS.map(s => { const r = mine.find(x => x[2] === s), q = pom.get(s);
-      return `<tr><td class="l">${s}</td><td class="l">${esc((r || q)[3])}</td><td>${r ? r[4] : "–"}</td><td>${r ? sg(r[6]) : "–"}</td><td>${r ? sg(r[7]) : "–"}</td><td>${r ? `<b>${sg(r[8])}</b>` : `<span class="muted">–</span>`}</td><td class="muted">${r ? sg(r[9]) : ""}</td><td>${q ? sg(q[8]) : "–"}</td></tr>`; }).join("")}</tbody></table></div>
+    ${allS.map(s => { const r = mine.find(x => x[2] === s), q = pom.get(s), pq = (j, rows, min) => { const r_ = rows === CL.po ? q : r; if (!r_ || r_[5] < min) return "";
+        const arr = v1Pool(rows, s, j, min), v = r_[j]; let lo = 0, eq = 0; for (const x of arr){ if (x < v) lo++; else if (x === v) eq++; }
+        return pctlQ(Math.min(99, Math.round(100 * (lo + eq / 2) / arr.length)), `among ${arr.length} players with ${min.toLocaleString()}+ ${rows === CL.po ? "playoff " : ""}possessions in ${s}`); };
+      return `<tr><td class="l">${s}</td><td class="l">${esc((r || q)[3])}</td><td>${r ? r[4] : "–"}</td><td class="nw">${r ? sg(r[6]) + pq(6, CL.rs, 1000) : "–"}</td><td class="nw">${r ? sg(r[7]) + pq(7, CL.rs, 1000) : "–"}</td><td class="nw">${r ? `<b>${sg(r[8])}</b>${pq(8, CL.rs, 1000)}` : `<span class="muted">–</span>`}</td><td class="muted">${r ? sg(r[9]) : ""}</td><td class="nw">${q ? sg(q[8]) + pq(8, CL.po, 300) : "–"}</td></tr>`; }).join("")}</tbody></table></div>
     ${compact ? `<p class="mlink"><a href="#" data-clpl="${esc(name)}">All of his 1980-96 seasons, his 1980-96 box scores and the leaderboards ›</a></p>` : ""}</div>${compact ? "" : `<div id="v1-stats" data-pid="${(mine[0] || [...pom.values()][0])[0]}"></div>`}`;
 }
 function fillV1Stats(){
