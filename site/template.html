@@ -103,6 +103,8 @@ input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visi
 .pname{font-family:var(--display);font-weight:800;font-size:40px;line-height:1;text-transform:uppercase;letter-spacing:.01em;margin:0;text-wrap:balance}
 .teamline{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:var(--ink-2);margin-top:6px;font-weight:500}
 .tiles{display:flex;flex-wrap:wrap;gap:24px;margin-top:14px}
+details.wv-help{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+details.wv-help > summary{cursor:pointer;list-style:revert;padding:4px 0}
 .tile .v{font-family:var(--display);font-weight:700;font-size:32px;line-height:1;font-variant-numeric:tabular-nums}
 .tile .k{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-3);margin-top:4px}
 .tile.hero .v{color:var(--accent)}
@@ -2115,7 +2117,7 @@ function renderWowy(){
   if (!e){ wvOut.innerHTML = `<div class="box">${tSeg}<div class="msg">No ${tLab} play-by-play for ${tn} in ${span}${T_ === 1 ? ` (they didn't make the playoffs${multi ? " in those seasons" : ", or the playoffs haven't started"})` : ""}.</div></div>`; bindT(); return; }
   const need = SR.filter(x => !LU.has(x) && !LU_ERR.has(x));
   if (need.length){ wvOut.innerHTML = `<div class="msg">Loading ${need.length > 1 ? need.length + " seasons of" : S[need[0]]} lineups…</div>`; Promise.all(need.map(loadLineups)).then(() => { if (current === "wowy") renderWowy(); }); return; }
-  const L = []; for (const x of SR){ const Lx = LU.get(x) || {}; for (const i of aisOf(x)) for (const ty of (T_ === 2 ? [0, 1] : [T_])){ const r = Lx[`${i}|${ty}`]; if (r) for (const q of r) L.push(q); } }
+  const L = [], LS = new WeakMap(); for (const x of SR){ const Lx = LU.get(x) || {}; for (const i of aisOf(x)) for (const ty of (T_ === 2 ? [0, 1] : [T_])){ const r = Lx[`${i}|${ty}`]; if (r) for (const q of r){ L.push(q); LS.set(q, x); } } }
   const bad = SR.find(x => LU_ERR.has(x));
   if (!L.length){ wvOut.innerHTML = `<div class="msg">Couldn't load lineups/${S[bad != null ? bad : s]}.json${bad != null ? ` (${esc(LU_ERR.get(bad))})` : ""}. It must be deployed next to index.html.</div>`; return; }
   // playoff possessions, opponent-adjusted (default): + each opponent's regular-season defense vs league to our points,
@@ -2147,7 +2149,25 @@ function renderWowy(){
       const n = WV.sel.length, rows = [];
       for (let m = (1 << n) - 1; m >= 0; m--){ const on = WV.sel.filter((_, j) => m & (1 << (n - 1 - j))), v = luSum(L, on, WV.sel.filter(k => !on.includes(k))); if (v[0] > 0) rows.push({on, v}); }
       rows.sort((a, b) => (key(b.v) - key(a.v)) || 0);
-      // the swing: all picked on vs. all picked off (one player: on vs. off)
+      // estimated team help: the Chip Equity (that season, regular season) of whoever else was on the floor, weighted by
+      // possessions; a player with too few possessions for a single-season number takes his 2- or 3-year one, and
+      // with none of those counts as -1 offense, -1 defense, as in the series simulator
+      const ceOf = (k, x) => M.rwOf(k, x, 1) || M.rwOf(k, x, 2) || M.rwOf(k, x, 3) || {o: -1, d: -1, r: -2, miss: true};
+      const helpOf = on => { const off = WV.sel.filter(k => !on.includes(k)); let P0 = 0, ho = 0, hd = 0, po = 0, pd = 0, miss = 0, slots = 0;
+        for (const r of L){ let ok = true; for (const k of on) if (!r.slice(0, 5).includes(k)){ ok = false; break; }
+          if (ok) for (const k of off) if (r.slice(0, 5).includes(k)){ ok = false; break; }
+          if (!ok) continue; const w = r[5], x = LS.get(r); P0 += w;
+          for (let j = 0; j < 5; j++){ const c = ceOf(r[j], x); if (WV.sel.includes(r[j])){ po += w * c.o; pd += w * c.d; } else { ho += w * c.o; hd += w * c.d; slots += w; if (c.miss) miss += w; } } }
+        return P0 > 0 ? {p: P0, ho: ho / P0, hd: hd / P0, po: po / P0, pd: pd / P0, miss: slots > 0 ? miss / slots : 0} : null; };
+      const H = rows.map(r => ({on: r.on, h: helpOf(r.on)})).filter(x => x.h);
+      const s2 = v => Number.isFinite(v) ? (v >= 0 ? "+" : "") + v.toFixed(1) : "–";
+      const hc = v => `<td><span class="${cls(v)}">${s2(v)}</span></td>`;
+      const hA = helpOf(WV.sel), hB = helpOf([]);
+      const helpTbl = H.length ? `<details class="wv-help" ${WV.help ? "open" : ""}><summary><b>Estimated team help</b> <small class="muted">Chip Equity of everyone else on the floor</small></summary>
+        <div class="tscroll" style="margin-top:8px"><table class="wv-t"><thead><tr><th class="l">On / off</th><th>Poss</th><th title="Teammates' offensive Chip Equity, summed over the floor">Help off</th><th title="Teammates' defensive Chip Equity, summed over the floor">Help def</th><th title="Teammates' total Chip Equity">Help all</th><th title="The picked players' own Chip Equity on the floor">Picked</th><th title="All five on the floor: what Chip Equity expects the lineup's net to be">All five</th></tr></thead><tbody>
+        ${H.map(({on, h}) => `<tr><td class="l"><div class="wv-l">${WV.sel.map(k => badge(k, on.includes(k))).join("")}</div></td><td>${Math.round(h.p).toLocaleString()}</td>${hc(h.ho)}${hc(h.hd)}<td><strong class="${cls(h.ho + h.hd)}">${s2(h.ho + h.hd)}</strong></td>${hc(h.po + h.pd)}${hc(h.ho + h.hd + h.po + h.pd)}</tr>`).join("")}
+        ${hA && hB ? `<tr class="wv-tot"><td class="l"><strong>Swing</strong> <small class="muted">${n > 1 ? "all on vs. all off" : "on vs. off"}</small></td><td></td>${hc(hA.ho - hB.ho)}${hc(hA.hd - hB.hd)}<td><strong class="${cls(hA.ho + hA.hd - hB.ho - hB.hd)}">${s2(hA.ho + hA.hd - hB.ho - hB.hd)}</strong></td>${hc(hA.po + hA.pd - hB.po - hB.pd)}${hc(hA.ho + hA.hd + hA.po + hA.pd - hB.ho - hB.hd - hB.po - hB.pd)}</tr>` : ""}</tbody></table></div>
+        <p class="note">Each player's ${multi ? "own-season " : ""}single-season Chip Equity (regular season), in points per 100 above average, summed over the players on the floor and averaged over the possessions. Help is everyone except the players picked; Picked is the picked players who were on. A positive help swing means the players picked shared the floor with better teammates than the lineups without them had, so part of their on/off swing came from the help. A player with too few possessions for a single-season number takes his 2- or 3-year one; with none, he counts as −2 (−1 offense, −1 defense)${H.some(x => x.h.miss > 0.01) ? `: ${Math.round(100 * Math.max(...H.map(x => x.h.miss)))}% of teammate minutes here at most` : ""}.</p></details>` : "";
       const swing = () => { const a = av(luSum(L, WV.sel, [])), b = av(luSum(L, [], WV.sel));
         const lab = `<td class="l"><strong>Swing</strong> <small class="muted">${n > 1 ? "all on vs. all off" : "on vs. off"}</small></td>`;
         if (!(a[0] > 0 && b[0] > 0)) return `<tr class="wv-tot">${lab}<td colspan="4" class="muted">${a[0] > 0 ? "Never all off the floor" : "Never all on the floor"} together</td></tr>`;
@@ -2155,7 +2175,7 @@ function renderWowy(){
         const sp = (v, good) => `<span class="${!Number.isFinite(v) || Math.abs(v) < 0.05 ? "" : good ? "wv-pos" : "wv-neg"}">${sgnf(v)}</span>`;
         return `<tr class="wv-tot">${lab}<td class="nw">${Math.round(a[0]).toLocaleString()} / ${Math.round(b[0]).toLocaleString()}</td><td>${sp(dO, dO > 0)}</td><td>${sp(dD, dD < 0)}</td><td><strong>${sp(dN, dN > 0)}</strong></td></tr>`; };
       body = `<div class="tscroll"><table class="wv-t">${head}<tbody>${rows.map(r => `<tr><td class="l"><div class="wv-l">${WV.sel.map(k => badge(k, r.on.includes(k))).join("")}</div></td>${cells(r.v)}</tr>`).join("")}
-        ${swing()}</tbody></table></div>
+        ${swing()}</tbody></table></div>${helpTbl}
         <p class="note">Every on/off combination of the players picked (✓ on the floor, ✕ off); the rest of the roster as it played. The swing row is ${n > 1 ? "all of them on together minus all of them off" : "on minus off"}: possessions on / off, then the change in points scored, points allowed (green = fewer) and net per 100. Off and Def are per 100 possessions; the small number is the difference from the ${span} regular-season league average (${fmt(lg, 1)} per 100; green = better than average).${ADJ ? ` Playoff possessions are opponent-adjusted: each opponent's regular-season offense and defense vs. league that season is taken out${T_ === 2 ? " (regular-season possessions as played)" : ""}.` : ""} Garbage time out.</p>`;
     }
   } else {
@@ -2181,6 +2201,7 @@ function renderWowy(){
   wvOut.querySelectorAll("[data-wvm]").forEach(b => b.onclick = () => { WV.mode = b.dataset.wvm; WV.min = null; WV.more = 0; const c = WV.mode === "wowy" ? 5 : +WV.mode; WV.sel = WV.sel.slice(0, c); renderWowy(); });
   wvOut.querySelectorAll("[data-wvs]").forEach(t => t.onclick = () => { WV.sort = t.dataset.wvs; renderWowy(); });
   const cl = document.getElementById("wv-clear"); if (cl) cl.onclick = ev => { ev.preventDefault(); WV.sel = []; renderWowy(); };
+  const hd = wvOut.querySelector("details.wv-help"); if (hd) hd.addEventListener("toggle", () => { WV.help = hd.open; });
   const mo = document.getElementById("wv-more"); if (mo) mo.onclick = () => { WV.more++; renderWowy(); };
   const mn = document.getElementById("wv-min"); if (mn) mn.onchange = ev => { WV.min = Math.max(0, +ev.target.value || 0); WV.more = 0; renderWowy(); };
 }
@@ -3455,6 +3476,51 @@ let CL = null, CL_P = null, CL_VIEW = "rs", CL_PL = "Michael Jordan";
 const clOut = document.getElementById("cl-out");
 function loadClassic(){ if (!CL_P) CL_P = fetch("pre97.json", {cache: "force-cache"}).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
   .then(j => (CL = j)).catch(e => { CL_P = null; throw e; }); return CL_P; }
+// a 1980-96 player's face by NBA.com id: a licensed era photo if one is on file (that season, else his latest one on
+// file), else NBA.com's headshot (it has them for many retired players), else his initials
+function faceByPid(pid, name, season, cls=""){
+  const k = nameIdx.get(norm(name)); if (k != null && +DATA.ids[k] === +pid && !ERA_FACE[pid]) return faceImg(k, cls);
+  const E = ERA_FACE[pid] || {}, ek = Object.keys(E).sort(), e = (season && E[season]) || (ek.length ? E[ek[ek.length - 1]] : null);
+  if (e && !e.startsWith("nba:")) return `<img class="face era ${cls}" src="${esc(e)}" data-fb="${esc(initialsOf(name))}" alt="${esc(name)}" loading="lazy" decoding="async" onerror="__imgFail(this)">`;
+  return `<img class="face ${cls}" src="https://cdn.nba.com/headshots/nba/latest/1040x760/${pid}.png" data-alt="https://cdn.nba.com/headshots/nba/latest/260x190/${pid}.png" data-fb="${esc(initialsOf(name))}" alt="${esc(name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="__imgFail(this)">`;
+}
+// 1980-96 box scores for the player cards (box80.json, loaded when a card opens)
+let B80 = null, B80_P = null, CLB = {m: "pg", t: 0};
+function loadBox80(){ if (!B80_P) B80_P = fetch("box80.json", {cache: "force-cache"}).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(j => { const by = new Map(); for (const r of j.rows){ const a = by.get(r[0]) || []; a.push(r); by.set(r[0], a); } return (B80 = {cols: j.cols, by}); }).catch(e => { B80_P = null; throw e; }); return B80_P; }
+function v1Stats(pid){
+  const rows = (B80.by.get(pid) || []).filter(r => r[3] === CLB.t); if (!rows.length && !(B80.by.get(pid) || []).length) return "";
+  const C = B80.cols, ix = Object.fromEntries(C.map((c, i) => [c, i])), SUM = ["gp","min","pts","fgm","fga","fg3m","fg3a","ftm","fta","oreb","dreb","ast","stl","blk","tov","pf","poss"];
+  const add = (list, season, team) => { const o = {season, team}; for (const c of SUM) o[c] = list.reduce((a, r) => a + (r[ix[c]] || 0), 0);
+    for (const c of ["usg", "astp"]) { const w = list.filter(r => r[ix[c]] != null); o[c] = w.length ? w.reduce((a, r) => a + r[ix[c]] * r[ix.min], 0) / w.reduce((a, r) => a + r[ix.min], 0) : null; } return o; };
+  const bySeason = new Map(); for (const r of rows){ const a = bySeason.get(r[1]) || []; a.push(r); bySeason.set(r[1], a); }
+  const lines = []; for (const [se, list] of [...bySeason].sort((a, b) => a[0] < b[0] ? -1 : 1)){
+    if (list.length > 1){ for (const r of list) lines.push({...add([r], se, r[2]), sub: true}); lines.push(add(list, se, "Total")); } else lines.push(add(list, se, list[0][2])); }
+  const car = rows.length ? add(rows, "Career", "") : null;
+  const f1 = v => Number.isFinite(v) ? v.toFixed(1) : "–", pc = v => Number.isFinite(v) ? (v * 100).toFixed(1) : "–", n0 = v => Number.isFinite(v) ? Math.round(v).toLocaleString() : "–";
+  const dv = (a, b) => b > 0 ? a / b : NaN, ts = o => dv(o.pts, 2 * (o.fga + 0.44 * o.fta));
+  const M = {
+    pg: [["GP", o => o.gp], ["MPG", o => f1(dv(o.min, o.gp))], ["PTS", o => f1(dv(o.pts, o.gp))], ["REB", o => f1(dv(o.oreb + o.dreb, o.gp))], ["AST", o => f1(dv(o.ast, o.gp))], ["STL", o => f1(dv(o.stl, o.gp))], ["BLK", o => f1(dv(o.blk, o.gp))], ["TOV", o => f1(dv(o.tov, o.gp))],
+      ["FG%", o => pc(dv(o.fgm, o.fga))], ["3P%", o => pc(dv(o.fg3m, o.fg3a))], ["FT%", o => pc(dv(o.ftm, o.fta))], ["TS%", o => pc(ts(o))]],
+    p100: [["GP", o => o.gp], ["Poss", o => n0(o.poss)], ...[["PTS","pts"],["OREB","oreb"],["DREB","dreb"],["AST","ast"],["STL","stl"],["BLK","blk"],["TOV","tov"],["PF","pf"],["FGA","fga"],["3PA","fg3a"],["FTA","fta"]].map(([l, c]) => [l, o => f1(100 * dv(o[c], o.poss))]), ["REB", o => f1(100 * dv(o.oreb + o.dreb, o.poss))]],
+    tot: [["GP", o => o.gp], ["MIN", o => n0(o.min)], ["PTS", o => n0(o.pts)], ["FG", o => `${o.fgm}-${o.fga}`], ["3P", o => `${o.fg3m}-${o.fg3a}`], ["FT", o => `${o.ftm}-${o.fta}`], ["OREB", o => o.oreb], ["DREB", o => o.dreb], ["REB", o => o.oreb + o.dreb], ["AST", o => o.ast], ["STL", o => o.stl], ["BLK", o => o.blk], ["TOV", o => o.tov], ["PF", o => o.pf]],
+    adv: [["GP", o => o.gp], ["TS%", o => pc(ts(o))], ["eFG%", o => pc(dv(o.fgm + 0.5 * o.fg3m, o.fga))], ["3PA rate", o => pc(dv(o.fg3a, o.fga))], ["FT rate", o => pc(dv(o.fta, o.fga))], ["USG%", o => f1(o.usg)], ["AST%", o => f1(o.astp)], ["AST/TO", o => f1(dv(o.ast, o.tov))], ["TOV%", o => pc(dv(o.tov, o.fga + 0.44 * o.fta + o.tov))], ["OREB share", o => f1(100 * dv(o.oreb, o.oreb + o.dreb))], ["STL / 100", o => f1(100 * dv(o.stl, o.poss))], ["BLK / 100", o => f1(100 * dv(o.blk, o.poss))]]
+  }[CLB.m];
+  const tr = (o, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td class="l">${o.sub ? `<span class="muted">${o.season}</span>` : o.season}</td><td class="l">${esc(o.team)}</td>${M.map(([, f]) => `<td>${f(o)}</td>`).join("")}</tr>`;
+  const tile = (v, k_, cls = "") => `<div class="tile ${cls}"><div class="v">${v}</div><div class="k">${k_}</div></div>`;
+  const best = (f) => lines.filter(o => !o.sub && o.gp >= (CLB.t ? 5 : 40)).reduce((b, o) => !b || f(o) > f(b) ? o : b, null);
+  const bp = best(o => dv(o.pts, o.gp));
+  const tiles = car ? tile(f1(dv(car.pts, car.gp)), `Points per game · ${car.gp.toLocaleString()} games`, "hero") + tile(f1(dv(car.oreb + car.dreb, car.gp)), "Rebounds per game") + tile(f1(dv(car.ast, car.gp)), "Assists per game")
+    + tile(pc(ts(car)), "True shooting %") + (bp ? tile(f1(dv(bp.pts, bp.gp)), `Best scoring season · ${bp.season}`) : "") : "";
+  const seg = (k, opts, cur) => `<div class="seg sm" role="group" style="margin:0 8px 8px 0">${opts.map(([v, l]) => `<button data-clb${k}="${v}" aria-pressed="${cur === v}">${l}</button>`).join("")}</div>`;
+  return `<div class="box"><h2>Box score <small>${CLB.t ? "playoffs" : "regular season"} · NBA.com · 1979-80 to 1995-96 only</small></h2>
+    ${seg("t", [[0, "Regular season"], [1, "Playoffs"]], CLB.t)}${seg("m", [["pg", "Per game"], ["p100", "Per 100 poss."], ["tot", "Totals"], ["adv", "Advanced"]], CLB.m)}
+    ${rows.length ? `<div class="tiles">${tiles}</div>
+    <div class="tscroll" style="margin-top:12px"><table><thead><tr><th class="l">Season</th><th class="l">Team</th>${M.map(([l]) => `<th>${l}</th>`).join("")}</tr></thead><tbody>
+      ${lines.map(o => tr(o)).join("")}${tr(car, "wv-tot")}</tbody></table></div>
+    <p class="note">Per 100 possessions uses the possessions he was on the floor for (his team's possessions times his share of its minutes). USG% and AST% are estimated from team totals the same way. Steals, blocks and turnovers are all recorded for these seasons.</p>`
+    : `<div class="msg">No ${CLB.t ? "playoff" : "regular-season"} games for him in 1979-80 to 1995-96.</div>`}</div>`;
+}
 // a player's 1980-96 page: Chip Equity v1 (1.1 treatment), ranked only among 1980-96 seasons
 function openClassicPlayer(name){ CL_VIEW = "pl"; CL_PL = name; if (current !== "classic") show("classic"); else { renderClassic(); pushNav(); } window.scrollTo({top: 0}); }
 function v1Ranks(){       // 1980-96 only: best season per player (1,500+ poss.), best 5-year stretch, best playoff run
@@ -3482,13 +3548,21 @@ function v1PlayerBox(name, k, compact){
     + (st ? tile(sg(st.v), `Best 5-year stretch · ${st.span} · ${ord(st.rank)} of ${R.nst}`) : "")
     + (pb ? tile(sg(pb[8]), `Best playoff run · ${pb[2]} · ${ord(R.pbr.get(name))} of ${R.npb}`) : "");
   const head = compact ? `<h2>1980-96 <small>Chip Equity v1 · estimated from the box score · ranked only among 1980-96 seasons</small></h2>`
-    : `<div class="profile">${k != null ? faceImg(k) : `<div class="face initials">${esc(initialsOf(name))}</div>`}<div style="min-width:0"><h2 class="pname">${esc(name)}</h2>
+    : `<div class="profile">${faceByPid((mine[0] || [...pom.values()][0])[0], name, b ? b[2] : null)}<div style="min-width:0"><h2 class="pname">${esc(name)}</h2>
        <p class="sub" style="margin:4px 0 0">1980-96 · Chip Equity v1, estimated from the box score · ranked only among 1980-96 seasons${k != null ? ` · ${pLink(k, "1996-97 on: player page ›")}` : ""}</p></div></div>`;
   return `<div class="box">${head}<div class="tiles">${tiles}</div>
     <div class="tscroll" style="margin-top:12px"><table><thead><tr><th class="l">Season</th><th class="l">Team</th><th>MPG</th><th>Off</th><th>Def</th><th>Chip Equity</th><th title="The original v1 rating (same scale), before the 1.1 treatment">v1</th><th title="Playoff-only Chip Equity v1, on the regular-season scale">Playoffs</th></tr></thead><tbody>
     ${allS.map(s => { const r = mine.find(x => x[2] === s), q = pom.get(s);
       return `<tr><td class="l">${s}</td><td class="l">${esc((r || q)[3])}</td><td>${r ? r[4] : "–"}</td><td>${r ? sg(r[6]) : "–"}</td><td>${r ? sg(r[7]) : "–"}</td><td>${r ? `<b>${sg(r[8])}</b>` : `<span class="muted">–</span>`}</td><td class="muted">${r ? sg(r[9]) : ""}</td><td>${q ? sg(q[8]) : "–"}</td></tr>`; }).join("")}</tbody></table></div>
-    ${compact ? `<p class="mlink"><a href="#" data-clpl="${esc(name)}">All of his 1980-96 seasons and the 1980-96 leaderboards ›</a></p>` : ""}</div>`;
+    ${compact ? `<p class="mlink"><a href="#" data-clpl="${esc(name)}">All of his 1980-96 seasons, his 1980-96 box scores and the leaderboards ›</a></p>` : ""}</div>${compact ? "" : `<div id="v1-stats" data-pid="${(mine[0] || [...pom.values()][0])[0]}"></div>`}`;
+}
+function fillV1Stats(){
+  const el = document.getElementById("v1-stats"); if (!el) return; const pid = +el.dataset.pid;
+  const draw = () => { const e2 = document.getElementById("v1-stats"); if (!e2 || +e2.dataset.pid !== pid) return; e2.innerHTML = v1Stats(pid);
+    e2.querySelectorAll("[data-clbt]").forEach(b => b.onclick = () => { CLB.t = +b.dataset.clbt; draw(); });
+    e2.querySelectorAll("[data-clbm]").forEach(b => b.onclick = () => { CLB.m = b.dataset.clbm; draw(); }); };
+  if (B80) return draw(); el.innerHTML = `<div class="box"><div class="msg">Loading box scores…</div></div>`;
+  loadBox80().then(draw).catch(e => { const e2 = document.getElementById("v1-stats"); if (e2) e2.innerHTML = `<div class="box"><div class="msg">Couldn't load box80.json (${esc(e.message)}).</div></div>`; });
 }
 // the 1980-96 box on a 1996-97+ player page (career view, regular season), filled once pre97.json has loaded
 function v1CareerBox(k){
@@ -3504,7 +3578,8 @@ async function renderClassic(){
     try { await loadClassic(); } catch (e) { clOut.innerHTML = `<div class="msg">Couldn't load pre97.json (${esc(e.message)}). It must be deployed next to index.html.</div>`; return; }
     if (current !== "classic") return; }
   const sg = v => v == null ? "–" : (v >= 0 ? "+" : "") + v.toFixed(2), cls = v => v >= 0 ? "" : ' class="neg"';
-  const who = (n) => `<a href="#" class="plink" data-clpl="${esc(n)}">${esc(n)}</a>`;   // every name opens his 1980-96 page
+  const PID = new Map(); for (const r of CL.rs.concat(CL.po)) if (!PID.has(r[1])) PID.set(r[1], r[0]);
+  const who = (n) => `<div class="who">${faceByPid(PID.get(n), n, null, "sm")}<a href="#" class="plink n" data-clpl="${esc(n)}">${esc(n)}</a></div>`;   // every name opens his 1980-96 page
   const chg = (a, b) => { const d = a - b; return Math.abs(d) < 0.005 ? `<span class="muted">–</span>` : `<span class="muted">${sg(b)}</span> <span style="color:${d > 0 ? "var(--good,#3ecf8e)" : "var(--bad,#ff2a3d)"}">${d > 0 ? "▲" : "▼"}${Math.abs(d).toFixed(2)}</span>`; };
   const RS = CL.rs, PO = CL.po;   // rs: pid name season team mpg poss off def total before; po: pid name season team gp poss off def total
   const seasonTable = (rows, before) => `<div class="tscroll"><table><thead><tr><th>#</th><th class="l">Player</th><th class="l">Season</th><th class="l">Team</th><th>Total</th><th>Off</th><th>Def</th>${before ? `<th title="The original v1 rating (same scale), before the 1.1 treatment">v1</th>` : `<th>GP</th>`}</tr></thead><tbody>
@@ -3540,6 +3615,7 @@ async function renderClassic(){
   clOut.querySelectorAll("[data-clv]").forEach(b => b.addEventListener("click", () => { CL_VIEW = b.dataset.clv; renderClassic(); }));
   clOut.querySelectorAll("[data-clpl]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); openClassicPlayer(a.dataset.clpl); }));
   const sel = document.getElementById("cl-pl"); if (sel) sel.addEventListener("change", () => { CL_PL = sel.value; renderClassic(); });
+  fillV1Stats();
 }
 function show(tab){
   current = tab;
