@@ -3476,7 +3476,7 @@ document.addEventListener("click", e => {          // any player link opens his 
   e.preventDefault(); openPlayer(+a.dataset.player, a.dataset.season != null ? +a.dataset.season : null);
 });
 /* ---------------- 1980-96 (Chip Equity v1, box-score estimate; pre97.json, loaded when the page opens) ---------------- */
-let CL = null, CL_P = null, CL_VIEW = "rs", CL_PL = "Michael Jordan";
+let CL = null, CL_P = null, CL_VIEW = "rs", CL_PL = "Michael Jordan", CL_SE = "1990-91", CL_SORT = "r", CL_MIN = 1000;
 const clOut = document.getElementById("cl-out");
 function loadClassic(){ if (!CL_P) CL_P = fetch("pre97.json", {cache: "force-cache"}).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
   .then(j => (CL = j)).catch(e => { CL_P = null; throw e; }); return CL_P; }
@@ -3609,20 +3609,45 @@ async function renderClassic(){
   const chg = (a, b) => { const d = a - b; return Math.abs(d) < 0.005 ? `<span class="muted">–</span>` : `<span class="muted">${sg(b)}</span> <span style="color:${d > 0 ? "var(--good,#3ecf8e)" : "var(--bad,#ff2a3d)"}">${d > 0 ? "▲" : "▼"}${Math.abs(d).toFixed(2)}</span>`; };
   const RS = CL.rs, PO = CL.po;   // rs: pid name season team mpg poss off def total before; po: pid name season team gp poss off def total
   const seasonTable = (rows, before) => `<div class="tscroll"><table><thead><tr><th>#</th><th class="l">Player</th><th class="l">Season</th><th class="l">Team</th><th>Total</th><th>Off</th><th>Def</th>${before ? `<th>MPG</th>` : `<th>GP</th>`}</tr></thead><tbody>
-    ${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="l">${who(r[1])}</td><td class="l">${r[2]}</td><td class="l">${esc(r[3])}</td><td${cls(r[8])}><b>${sg(r[8])}</b></td><td>${sg(r[6])}</td><td>${sg(r[7])}</td><td>${r[4]}</td></tr>`).join("")}</tbody></table></div>`;
+    ${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="l">${who(r[1])}</td><td class="l"><a href="#" class="plink" data-clse="${r[2]}">${r[2]}</a></td><td class="l">${esc(r[3])}</td><td${cls(r[8])}><b>${sg(r[8])}</b></td><td>${sg(r[6])}</td><td>${sg(r[7])}</td><td>${r[4]}</td></tr>`).join("")}</tbody></table></div>`;
   const stretch = (rows, need, ranked) => { const by = new Map(); for (const r of rows) { const y = +r[2].slice(0, 4), m = by.get(r[1]) || new Map(); m.set(y, Math.max(m.get(y) ?? -99, r[8])); by.set(r[1], m); }
     const out = []; for (const [n, m] of by) { let best = null; for (const y0 of m.keys()) { const v = [...m].filter(([y]) => y >= y0 && y < y0 + 5);
       if (v.length >= need) { const vs = v.map(x => x[1]).sort((p, q) => q - p), w = vs.map((_, i) => ranked ? Math.pow(0.4, i) : 1), a = vs.reduce((s, x, i) => s + x * w[i], 0) / w.reduce((s, x) => s + x, 0); if (!best || a > best[2]) best = [n, `${Math.min(...v.map(x => x[0]))}-${String(Math.max(...v.map(x => x[0])) + 1).slice(2)}`, a, v.length]; } }
       if (best) out.push(best); }
     return out.sort((a, b) => b[2] - a[2]).slice(0, 30); };
   const stretchTable = rows => `<div class="tscroll"><table><thead><tr><th>#</th><th class="l">Player</th><th class="l">Years</th><th>Seasons</th><th>Chip Equity</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="l">${who(r[0])}</td><td class="l">${r[1]}</td><td>${r[3]}</td><td><b>${sg(r[2])}</b></td></tr>`).join("")}</tbody></table></div>`;
-  const seg = `<div class="seg" role="group" aria-label="View">${[["rs","Regular season"],["po","Playoffs"],["pl","By player"]].map(([k, l]) => `<button data-clv="${k}" aria-pressed="${CL_VIEW === k}">${l}</button>`).join("")}</div>`;
+  const seg = `<div class="seg" role="group" aria-label="View">${[["rs","Best ever"],["se","By season"],["po","Playoffs"],["pl","By player"]].map(([k, l]) => `<button data-clv="${k}" aria-pressed="${CL_VIEW === k}">${l}</button>`).join("")}</div>`;
   let body = "";
   if (CL_VIEW === "rs") {
     const peaks = []; const seen = new Set(); for (const r of RS) if (!seen.has(r[1])) { seen.add(r[1]); peaks.push(r); }
     body = `<div class="box"><h2>Best player peaks <small>each player's best season · regular season with playoffs blended in · 1,500+ possessions</small></h2>${seasonTable(peaks.slice(0, 30), true)}</div>
       <div class="box"><h2>Best single seasons <small>a player can appear more than once</small></h2>${seasonTable(RS.slice(0, 50), true)}</div>
       <div class="box"><h2>Best 5-year stretches <small>best 5-year window, 4+ qualifying seasons · stronger seasons count more (about 61/24/10/4/2, best first), as in 1.1</small></h2>${stretchTable(stretch(RS, 4, true))}</div>`;
+  } else if (CL_VIEW === "se") {
+    // one season: every player with enough possessions, Chip Equity with that season's percentiles, his playoffs, box line
+    const seasons = [...new Set(RS.map(r => r[2]))].sort().reverse(); if (!seasons.includes(CL_SE)) CL_SE = seasons[0];
+    const pool = RS.filter(r => r[2] === CL_SE && r[5] >= CL_MIN), poM = new Map(PO.filter(r => r[2] === CL_SE).map(r => [r[0], r]));
+    const qa = j => pool.map(r => r[j]).sort((a, b) => a - b), Q = {6: qa(6), 7: qa(7), 8: qa(8)};
+    const pq = (j, v) => { const arr = Q[j]; let lo = 0, eq = 0; for (const x of arr){ if (x < v) lo++; else if (x === v) eq++; } return pctlQ(Math.min(99, Math.round(100 * (lo + eq / 2) / arr.length)), `among the ${arr.length} players with ${CL_MIN.toLocaleString()}+ possessions in ${CL_SE}`); };
+    const bx = new Map(); if (B80) for (const r of pool){ const L = (B80.by.get(r[0]) || []).filter(x => x[1] === CL_SE && x[3] === 0); if (L.length){ const a = {gp: 0, pts: 0, reb: 0, ast: 0, fga: 0, fta: 0};
+      for (const x of L){ a.gp += x[4]; a.pts += x[6]; a.reb += x[13] + x[14]; a.ast += x[15]; a.fga += x[8]; a.fta += x[12]; } bx.set(r[0], a); } }
+    const K = {r: r => r[8], o: r => r[6], d: r => r[7], m: r => r[4], p: r => r[5], q: r => (poM.get(r[0]) || [])[8] ?? -99,
+      pts: r => { const a = bx.get(r[0]); return a ? a.pts / a.gp : -1; }, reb: r => { const a = bx.get(r[0]); return a ? a.reb / a.gp : -1; }, ast: r => { const a = bx.get(r[0]); return a ? a.ast / a.gp : -1; },
+      ts: r => { const a = bx.get(r[0]); return a ? a.pts / (2 * (a.fga + 0.44 * a.fta)) : -1; }};
+    const rows = pool.slice().sort((a, b) => (K[CL_SORT] || K.r)(b) - (K[CL_SORT] || K.r)(a));
+    const QB = {}; for (const c of ["pts", "reb", "ast", "ts", "q"]) QB[c] = pool.map(K[c]).filter(v => v > -1).sort((a, b) => a - b);
+    const pb = (c, v) => { const arr = QB[c]; if (!arr.length) return ""; let lo = 0, eq = 0; for (const x of arr){ if (x < v) lo++; else if (x === v) eq++; }
+      return pctlQ(Math.min(99, Math.round(100 * (lo + eq / 2) / arr.length)), `among the ${arr.length} players listed${c === "q" ? " who played 300+ playoff possessions" : ""} in ${CL_SE}`); };
+    const ce = RS.filter(r => r[2] === CL_SE && r[5] >= CL_MIN).sort((a, b) => b[8] - a[8]), rk = new Map(ce.map((r, i) => [r[0], i + 1]));
+    const th = (k, l, t) => `<th data-cls="${k}" class="sortable${CL_SORT === k ? " sorted" : ""}"${t ? ` title="${t}"` : ""}>${l}</th>`, f1 = v => v.toFixed(1);
+    body = `<div class="box"><h2>${CL_SE} <small>Chip Equity v1 · regular season with playoffs blended in · ${CL_MIN.toLocaleString()}+ possessions · ${pool.length} players</small></h2>
+      <div class="controls" style="margin:0 0 10px"><div class="field"><label for="cl-se">Season</label><select id="cl-se">${seasons.map(x => `<option ${x === CL_SE ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+        <div class="field"><label for="cl-min">Min. possessions</label><select id="cl-min">${[500, 1000, 1500, 2500].map(v => `<option value="${v}" ${v === CL_MIN ? "selected" : ""}>${v.toLocaleString()}</option>`).join("")}</select></div></div>
+      <div class="tscroll"><table><thead><tr><th>#</th><th class="l">Player</th><th class="l">Team</th>${th("m", "MPG")}${th("p", "Poss", "Possessions he was on the floor for (estimated)")}${th("r", "Chip Equity")}${th("o", "Off")}${th("d", "Def")}${th("q", "Playoffs", "Playoff-only Chip Equity v1 (300+ playoff possessions)")}${B80 ? th("pts", "PTS") + th("reb", "REB") + th("ast", "AST") + th("ts", "TS%") : ""}</tr></thead><tbody>
+      ${rows.map(r => { const q = poM.get(r[0]), a = bx.get(r[0]);
+        return `<tr><td>${rk.get(r[0])}</td><td class="l">${who(r[1])}</td><td class="l">${esc(r[3])}</td><td>${r[4]}</td><td>${r[5].toLocaleString()}</td><td class="nw"><b>${sg(r[8])}</b>${pq(8, r[8])}</td><td class="nw">${sg(r[6])}${pq(6, r[6])}</td><td class="nw">${sg(r[7])}${pq(7, r[7])}</td><td class="nw">${q ? sg(q[8]) + pb("q", q[8]) : "–"}</td>${B80 ? (a ? `<td class="nw">${f1(a.pts / a.gp)}${pb("pts", K.pts(r))}</td><td class="nw">${f1(a.reb / a.gp)}${pb("reb", K.reb(r))}</td><td class="nw">${f1(a.ast / a.gp)}${pb("ast", K.ast(r))}</td><td class="nw">${(100 * K.ts(r)).toFixed(1)}${pb("ts", K.ts(r))}</td>` : `<td>–</td><td>–</td><td>–</td><td>–</td>`) : ""}</tr>`; }).join("")}</tbody></table></div>
+      <p class="note"># is the rank by Chip Equity that season; click a column to sort by it. Percentiles are against the players listed. Box numbers per game, from NBA.com.</p></div>`;
+    if (!B80) loadBox80().then(() => { if (current === "classic" && CL_VIEW === "se") renderClassic(); }).catch(() => {});
   } else if (CL_VIEW === "po") {
     const car = new Map(); for (const r of PO) { const c = car.get(r[1]) || [0, 0, -99]; c[0] += Math.max(0, r[8]); c[1]++; c[2] = Math.max(c[2], r[8]); car.set(r[1], c); }
     const carRows = [...car].sort((a, b) => b[1][0] - a[1][0]).slice(0, 30);
@@ -3639,8 +3664,12 @@ async function renderClassic(){
   clOut.innerHTML = `<div class="box"><h2>1980-96 <small>Chip Equity v1 · estimated from the box score</small></h2>
     <p class="note" style="margin:0 0 10px">Play-by-play only exists from 1996-97, so these seasons are <b>estimated</b>: a model trained on real Chip Equity (1996-97 on) predicts it from each player's box score and his team's results. They get the parts of 1.1 that don't need play-by-play: each season takes 40% from the player's 3-season number, a season with playoffs blends in up to 15% of his playoff-only rating, and 5-year stretches count stronger seasons more. Everything is then scaled so the best season here (Michael Jordan 1990-91) matches the best since 1996-97 (LeBron James 2008-09), which puts both eras on one scale of points per 100 possessions. These ratings are kept separate: they never enter the all-time ranks of 1996-97 on. The estimate reads offense better than defense, so treat close calls as ties.</p>${seg}</div>${body}`;
   clOut.querySelectorAll("[data-clv]").forEach(b => b.addEventListener("click", () => { CL_VIEW = b.dataset.clv; renderClassic(); }));
+  clOut.querySelectorAll("[data-clse]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); CL_SE = a.dataset.clse; CL_VIEW = "se"; renderClassic(); window.scrollTo({top: 0}); }));
   clOut.querySelectorAll("[data-clpl]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); openClassicPlayer(a.dataset.clpl); }));
   const sel = document.getElementById("cl-pl"); if (sel) sel.addEventListener("change", () => { CL_PL = sel.value; renderClassic(); });
+  const sse = document.getElementById("cl-se"); if (sse) sse.addEventListener("change", () => { CL_SE = sse.value; renderClassic(); });
+  const smn = document.getElementById("cl-min"); if (smn) smn.addEventListener("change", () => { CL_MIN = +smn.value; renderClassic(); });
+  clOut.querySelectorAll("[data-cls]").forEach(t => t.addEventListener("click", () => { CL_SORT = t.dataset.cls; renderClassic(); }));
   fillV1Stats();
 }
 function show(tab){
