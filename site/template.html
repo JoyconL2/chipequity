@@ -1403,7 +1403,8 @@ const seasonLink = (k, s, html) => `<a href="#" class="plink" data-player="${k}"
 const SC_STATS = [["G","gp"],["PTS","pts"],["REB","reb"],["AST","ast"],["STL","stl"],["BLK","blk"],["TOV","tov"],["AST/TO","ato"],["MIN","min"],
   ["FG%","fgp"],["3P%","tpp"],["3PA","tpa"],["FT%","ftp"],["FTA","fta"],["TS%","ts"],["rTS","rts"],["USG%","usg"],["Rim rate","rim"],["3PA rate","tpr"],["FT rate","ftr"]];
 // shot diet: rim rate = shots at the rim (0-4 ft, putbacks included) / half-court + putback shots (transition shots have no
-// zone in the play-type data, so they're left out); 3PA rate = 3PA / FGA; FT rate = FTA / FGA
+// zone in the play-type data, so they're left out); 3PA rate = 3PA / FGA; FT rate = made free throws per 100 FGA
+// (makes, so 9 of 10 at the line counts for more than 3 of 3)
 const SC_STYLE = new Set(["rim", "tpr", "ftr"]), SC_NEUTRAL = new Set(["tov", "rim", "tpr"]);
 const PT_RIM = new Map();
 for (const [key, src] of [[0, DATA.pt], [1, DATA.ptpo]]) if (src && src.rows){ const ci = Object.fromEntries(src.cols.map((c, i) => [c, i]));
@@ -1417,7 +1418,7 @@ function scLine(rows){
   return {gp: g, min: a.sec / 60 / g, pts: a.pts / dv, reb: a.reb / dv, ast: a.ast / dv, stl: a.stl / dv, blk: a.blk / dv, tov: a.tov / dv,
     fgp: fga >= 5 * g ? 100 * (a.fg2m + a.fg3m) / fga : null, tpp: a.fg3a >= 2 * g ? 100 * a.fg3m / a.fg3a : null, tpa: a.fg3a / dv,
     ftp: a.fta >= 1.5 * g ? 100 * a.ftm / a.fta : null, fta: a.fta / dv,
-    rim: rm && rm[1] >= 50 ? 100 * rm[0] / rm[1] : null, tpr: fga >= 50 ? 100 * a.fg3a / fga : null, ftr: fga >= 50 ? 100 * a.fta / fga : null, ts: ta ? 100 * a.pts / (2 * ta) : null, rts: ta ? 100 * (a.pts / (2 * ta) - M.lgTS(P.s[rows[0]])) : null, ato: a.tov ? a.ast / a.tov : null, usg: a.sec ? a.uw / a.sec : null, pos: a.pos,
+    rim: rm && rm[1] >= 50 ? 100 * rm[0] / rm[1] : null, tpr: fga >= 50 ? 100 * a.fg3a / fga : null, ftr: fga >= 50 ? 100 * a.ftm / fga : null, ts: ta ? 100 * a.pts / (2 * ta) : null, rts: ta ? 100 * (a.pts / (2 * ta) - M.lgTS(P.s[rows[0]])) : null, ato: a.tov ? a.ast / a.tov : null, usg: a.sec ? a.uw / a.sec : null, pos: a.pos,
     fgpRaw: fga ? 100 * (a.fg2m + a.fg3m) / fga : null, tppRaw: a.fg3a ? 100 * a.fg3m / a.fg3a : null, ftpRaw: a.fta ? 100 * a.ftm / a.fta : null};
 }
 const SC_POOL = new Map();
@@ -1635,7 +1636,7 @@ function seasonCard(k, s, tl, rsR, poR, myRank){
       <tbody><tr><td class="l">${plMode === "p75" ? "/75" : "Avg"}</td>${cols.map(([, c]) => `<td>${fmtS(c)}</td>`).join("")}</tr>
       <tr class="sc-rkrow"><td class="l">Rank</td>${cols.map(([, c]) => `<td>${rkS(c)}</td>`).join("")}</tr>
       <tr class="sc-pcrow"><td class="l">Pctl</td>${cols.map(([, c]) => `<td>${pcS(c)}</td>`).join("")}</tr></tbody></table>`).join("")}
-    <p class="sc-note">${t ? "Playoffs" : "Regular season"} · ${plMode === "p75" ? "per 75 poss." : "per game"} · ranks of ${pool.n} players with ${(t ? 150 : s === LATEST && INPROG ? ipFloor() : 1000).toLocaleString()}+ poss. · Chip Equity in pts per 100 · rim rate: shots at the rim (0-4 ft, putbacks in) of half-court and putback shots; 3PA and FT rate: per field-goal attempt; grey percentiles are style, not better or worse</p>
+    <p class="sc-note">${t ? "Playoffs" : "Regular season"} · ${plMode === "p75" ? "per 75 poss." : "per game"} · ranks of ${pool.n} players with ${(t ? 150 : s === LATEST && INPROG ? ipFloor() : 1000).toLocaleString()}+ poss. · Chip Equity in pts per 100 · rim rate: shots at the rim (0-4 ft, putbacks in) of half-court and putback shots; 3PA rate: per field-goal attempt; FT rate: made free throws per 100 shots; grey percentiles are style, not better or worse</p>
   </div>`;
 }
 function renderPlayerSeason(k, s){
