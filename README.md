@@ -1,10 +1,59 @@
-# NBA Chip Equity: RAPM, CEPM and the playoff model
+# NBA Chip Equity
 
-[![tests](https://github.com/JoyconL2/basketball-done-right/actions/workflows/tests.yml/badge.svg)](https://github.com/JoyconL2/basketball-done-right/actions/workflows/tests.yml)
+**A single player-impact number for every NBA season since 1996-97, built from raw NBA.com play-by-play, plus the site
+that shows it: leaderboards, player and team pages, playoff odds, team projections, and on/off / WOWY tools.**
 
-Everything behind the site's numbers, built from raw play-by-play. No outside impact metric is used.
+[![tests](https://github.com/JoyconL2/chipequity/actions/workflows/tests.yml/badge.svg)](https://github.com/JoyconL2/chipequity/actions/workflows/tests.yml)
 
-## What's here
+## In short
+
+- **What Chip Equity is.** Points a player adds per 100 possessions compared with an average player:
+  `(0.60 x Regression + 0.40 x LeadMargin) x (0.5 + 0.5 x CompShare)`.
+  - *Regression* (CEPM in the code) is a ridge-regression adjusted plus-minus on every stint, shrunk toward a box-score estimate.
+  - *LeadMargin* is his team's margin when he is the best player on the floor. On defense it goes to the best defender on the floor.
+  - *CompShare* is his share of his team's competitive (non-garbage) minutes.
+- **Data.** NBA.com play-by-play and box scores only, parsed here into about 1.2 million stints. No outside impact metric
+  is used as an input.
+- **Tested before it ships.** Every change is kept only if it predicts better on seasons the model didn't see. The tests
+  are next-season team net rating and 450 playoff series, leave one season out. Results are in the patch notes on the
+  site, in `METHOD.txt` and below.
+- **Updates itself.** A daily GitHub Action adds last night's games and rebuilds the site into `dist/`. History
+  (1996-97 to the last finished season) is frozen in `base/` and never refit.
+- **Also on the site:**
+  - a box-score Chip Equity for 1979-80 to 1995-96, ranked separately (`hist80/`)
+  - playoff series odds (`pomodel/`)
+  - preseason and in-season team projections (`cur/`)
+  - each player's effect on the four factors at both ends (`factors/`)
+  - on/off and lineup tools (`wowy/`)
+- **Current version:** 1.2. See the Patch Notes tab on the site.
+
+## Repository map
+
+| Path | What it holds | Used by |
+|---|---|---|
+| `update/` | The daily update: download games (`fetch_season.py`), add the season (`add_season.py`, `features_season.py`), run every step (`run.py`), commit (`commit.py`); model-picks snapshots (`snap_picks.mjs`, `bets_snap.py`) | daily / hourly Actions |
+| `stintbuild/` | Play-by-play to stints (same 10 players on the floor) and box totals | daily + history |
+| `rapm_engine.py` | The ridge regression (offense/defense, priors, garbage time, controls) | daily + history |
+| `rapm_engine_lw.py` | Same engine with lighter shrinkage for high-minute players (frozen single-season history) | history |
+| `mymodel/`, `cepm/` | Box-score features, the box prior, regression windows (1-5 years, decades), playoff-only fit | daily + history |
+| `load/` | Lead margin (`lead_map.py`, `margin_attr_od.py`), defensive credit (`def_share.py`, `po_def.py`), competitive minutes (`comp_share.py`), teammate sums, playoff lead, team SRS, and **Chip Equity itself (`chip_build.py`)** | daily |
+| `factors/` | Factor ratings: each player's effect on shooting, turnovers, rebounding and free-throw rate at both ends, in points per 100 | daily |
+| `playtypes/`, `clockbuild/` | Play-type rates; shot-clock relief input for the box prior | daily |
+| `pomodel/` | Playoff series model (fit, features, availability) | history; `team_feats.py` daily |
+| `cur/` | Current season: projections (`proj_final.py`, which loads code from `proj_lab.py`, `proj_lab5/7/9-12.py`), rosters, export to the site | daily |
+| `wowy/` | On/off, WOWY and every five-man lineup | daily |
+| `hist80/` | 1979-80 to 1995-96: NBA.com game logs to box totals (`build80.py`), the v1 box-score model (`v1_model.py`, `run80.py`, `allv1.py`), the site files (`pre97_11.py` writes `dist/pre97.json`, `export_box80.py` writes `dist/box80.json`) | one-time build |
+| `site/` | Page template, in-browser model (`model.js`), site-data builders, method text | daily |
+| `loadout/` | Theme and design layer; `assemble.py` writes `dist/index.html` | daily |
+| `base/` | Frozen history (xz-compressed) | daily (read) |
+| `dist/` | The built site, deployed as is | output |
+| `bets/` | Log of the model's game picks | hourly Action |
+| `tests/` | Unit tests (synthetic data, no downloads) | every push |
+| `archive/` | Superseded versions, experiments and one-off migrations, each at its original path, with an index (`archive/README.md`) | nothing |
+
+`run_pipeline.sh` rebuilds the full history from scratch, in order, with comments.
+
+## Pipeline in detail
 
 | Step | Folder / file | What it does |
 |---|---|---|
@@ -46,22 +95,22 @@ plus-minus itself. Built to avoid the usual issues with EPM-style metrics:
 The numbers on the site count regular season + playoffs. The playoff odds use a regular-season-only
 version, so they never see the series they predict.
 
-## Chip Equity (v3: the site's single impact stat)
+## Chip Equity (the site's single impact stat)
 
 The site now shows one impact number, **Chip Equity**. The ridge regression described above (CEPM in the scripts) is its core:
 
-`Chip Equity = (0.65 x Regression + 0.35 x LeadMargin) x CompShare` (`load/chip_build.py`).
+`Chip Equity = (0.60 x Regression + 0.40 x LeadMargin) x (0.5 + 0.5 x CompShare)` (`load/chip_build.py`, version 1.1 on).
 
-- LeadMargin: team margin per 100 when he is the best player on the floor (highest 3-year regression + 2 x (usage / league usage - 1) on the floor, `load/lead_map.py`; picking by the 1-year number let hot role players take stars' credit, e.g. Odom over Kobe in 2008-09, and the usage tiebreak keeps a lagging co-star from taking the lead from the player running the offense, e.g. Kyrie over Luka in 2023-24), garbage time out, shrunk n/(n+3000), split offense/defense vs league (`load/margin_attr_od.py`).
-- CompShare: share of the team's non-garbage minutes in games he played (`load/comp_share.py`).
-- Playoffs: his playoff lead stints count too (each playoff possession = 2 regular-season ones), with the margin adjusted for the opponent team's regular-season offense/defense vs league (`load/po_lead.py`; playoff opponents average +4.8). Playoff-only Chip Equity uses the same recipe on the playoff-only fit: (0.65 x fit + 0.35 x opp-adjusted playoff lead x n/(n+1000)) x playoff competitive share. The playoff model only sees earlier postseasons (`load/po_cerm.py`).
+- LeadMargin: team margin per 100 when he is the best player on the floor (highest 3-year regression + 2 x (usage / league usage - 1) on the floor, `load/lead_map.py`; picking by the 1-year number let hot role players take stars' credit, e.g. Odom over Kobe in 2008-09, and the usage tiebreak keeps a lagging co-star from taking the lead from the player running the offense, e.g. Kyrie over Luka in 2023-24), garbage time out, split offense/defense vs league (`load/margin_attr_od.py`). Since 1.1 the defensive half goes to the best defender on the floor by 3-year defensive rating (`load/def_share.py`; playoffs: half to the lead, half to the best defender, `load/po_def.py`), and each end is shrunk separately.
+- CompShare: share of the team's non-garbage minutes in games he played (`load/comp_share.py`). Only half of its gap from 1 counts (tested: better next-season player and team prediction than the full share).
+- Playoffs: his playoff lead stints count too (each playoff possession = 3 regular-season ones in his own season since 1.1), with the margin adjusted for the opponent team's regular-season offense/defense vs league (`load/po_lead.py`; playoff opponents average +4.8). Playoff-only Chip Equity uses the same recipe on the playoff-only fit: (0.65 x fit + 0.35 x opp-adjusted playoff lead x n/(n+1000)) x playoff competitive share. The playoff model only sees earlier postseasons (`cerm` rows in `load/chip_build.py`).
 - Teammate adjustment: in his lead stints, 0.5 x his four teammates' 3-year o and d (centred on the season's average lead lineup) is taken out of lead margin, so stars on stacked teams don't get their teammates' credit and stars on thin rosters aren't marked down (`load/tm_sums.py`; strengths 0 / 0.25 / 0.5 / 0.75 / 1 tested, 0.5 kept).
 - Single seasons are steadied 40% toward the 3-season window (first full window for 1996-98) and use lighter shrinkage below 3,000 possessions (`rapm_engine_lw.py`). Windows of 2-5 years and decades pool the inputs. The single-season board starts at 1997-98.
-- Tests: playoff series 76.2%, log loss 0.4941, weights Net 0.66, Top3 0.41, Avail 0.38, Luck 0.31 (75.1% / 0.4937 before); next-season team wins MAE 6.91 (6.94 before, `cur/proj_lab26.py`). On-ball bonus, usage/stint-length load, plain on-court margin, teammate-adjusted margin, opponent adjustment, era minutes, season normalization and a lighter minutes exponent were tested and dropped (`load/big_search.py`).
+- Tests: playoff series 76.2%, log loss 0.4941, weights Net 0.66, Top3 0.41, Avail 0.38, Luck 0.31 (75.1% / 0.4937 before); next-season team wins MAE 6.91 (6.94 before, `archive/cur/proj_lab26.py`). On-ball bonus, usage/stint-length load, plain on-court margin, teammate-adjusted margin, opponent adjustment, era minutes, season normalization and a lighter minutes exponent were tested and dropped (`archive/load/big_search.py`).
 
 ## Projected net rating and record (Live Feed)
 
-Built iteratively in `cur/proj_lab*.py`: every season from 1998-99 to 2025-26 is predicted using only what was known before it started (roster = players in the team's first 10 games), every coefficient is fit on the other seasons, and a change is kept only if it predicts better.
+Built iteratively in `cur/proj_lab*.py` (the steps the final model still loads) and `archive/cur/proj_lab*.py` (the rest): every season from 1998-99 to 2025-26 is predicted using only what was known before it started (roster = players in the team's first 10 games), every coefficient is fit on the other seasons, and a change is kept only if it predicts better.
 
 | Version (held-out) | Net rating RMSE | Avg wins miss (per 82) |
 |---|---|---|
@@ -75,7 +124,7 @@ Standings-first form: `Net_0 = a + 0.46 x Net_last + 0.34 x (V_now − V_last) +
 
 Shipped form: the site-priors version (core continuity, star + support bonus, returning stars at full value and judged on their team's record with them, top 5 keep their usual minutes, stretch x1.3), model only. The betting-market blend was removed; ESPN BPI projected wins are shown beside it for comparison (top 10 built in, all 30 loaded live when ESPN's feed answers). BPI's accuracy isn't tested: no archive of past preseason BPI projections.
 
-Tried and dropped (no gain): concentrating minutes on stars, experience splits, roster continuity, a second CEPM window, returning-player minutes, playoff experience, experience on winning rosters (a newcomer's past team success adds ~0 beyond his CEPM; `cur/proj_lab5.py`, `proj_lab6.py`). In season the projection blends with the real net rating, `(n x actual + 20 x projection) / (n + 20)` (k = 20 learned); the projected final-wins miss drops from 6.9 (preseason) to 5.1 after 20 games, 3.6 at 41 and 2.3 at 60. `cur/proj_final.py` writes `proj_params.json`. Spread: plain regression bunched teams toward the middle (projection SD 8.2 wins vs market 10.2 vs actual 12.3), so centered projections are stretched: x1.15 is the most accurate (every held-out fold; wins MAE 6.84), and x1.3 is used so projected standings spread like real seasons (SD ~12.1 vs 12.3 actual; wins MAE 6.97). Healthy form: players with 5-49 games last season are rated on the 3-year window before that short season (`proj_lab9.py`; neutral on accuracy, 6.89 vs 6.92 wins). Two-way players (Yardbarker tracker) stay on rosters but get no projected minutes. Returning stars (missed last season; 28+ min and +2 CEPM the season before) count at 50% of their CEPM with their last healthy minutes (`proj_lab7.py`; best on the 16 past cases). Compared with preseason market win totals on 180 team-seasons (`cur/market/`, `proj_lab8.py`): market 7.1 wins MAE, model 7.4, held-out blend 7.2, so the market (Kalshi, 2026-07-29) is shown beside the projection rather than blended in. Single-game and series odds for the current season stay off until tested the same way.
+Tried and dropped (no gain): concentrating minutes on stars, experience splits, roster continuity, a second CEPM window, returning-player minutes, playoff experience, experience on winning rosters (a newcomer's past team success adds ~0 beyond his CEPM; `cur/proj_lab5.py`, `archive/cur/proj_lab6.py`). In season the projection blends with the real net rating, `(n x actual + 20 x projection) / (n + 20)` (k = 20 learned); the projected final-wins miss drops from 6.9 (preseason) to 5.1 after 20 games, 3.6 at 41 and 2.3 at 60. `cur/proj_final.py` writes `proj_params.json`. Spread: plain regression bunched teams toward the middle (projection SD 8.2 wins vs market 10.2 vs actual 12.3), so centered projections are stretched: x1.15 is the most accurate (every held-out fold; wins MAE 6.84), and x1.3 is used so projected standings spread like real seasons (SD ~12.1 vs 12.3 actual; wins MAE 6.97). Healthy form: players with 5-49 games last season are rated on the 3-year window before that short season (`proj_lab9.py`; neutral on accuracy, 6.89 vs 6.92 wins). Two-way players (Yardbarker tracker) stay on rosters but get no projected minutes. Returning stars (missed last season; 28+ min and +2 CEPM the season before) count at 50% of their CEPM with their last healthy minutes (`proj_lab7.py`; best on the 16 past cases). Compared with preseason market win totals on 180 team-seasons (`cur/market/`, `archive/cur/proj_lab8.py`): market 7.1 wins MAE, model 7.4, held-out blend 7.2, so the market (Kalshi, 2026-07-29) is shown beside the projection rather than blended in. Single-game and series odds for the current season stay off until tested the same way.
 
 ## Tests
 
@@ -106,11 +155,21 @@ Independent, non-commercial fan project. Not affiliated with or endorsed by the 
 
 `build_playtypes.py` sorts every regular-season shot since 1996-97 into play types using only signals present in every season (descriptive tags like "pullup" are too sparse before ~2010): transition / early offense (shot within 7 s of a defensive rebound or turnover), putbacks (within 3 s of an offensive rebound), and half-court shots by shot-chart zone (rim 0-4 ft, mid-range, three), each split into self-created vs set up by the unassisted share of his makes there (shrunk to the league rate). Assists are split by the shot they created. `pt_features.py` turns these into per-75 rates and points per shot vs league; (Not shown on the site.)
 
-`pt_test.py`: added to this season's regression and box prior, play types improve the out-of-sample forecast of next-season offensive impact slightly (RMSE 1.356 to 1.340; total 1.829 to 1.819). Added to the box-score prior they made it slightly worse out of sample (error 3.278 to 3.285-3.340 depending on the set; `cepm/box_prior_pt.py`), so they are not used and were removed from the site. A creation-based lead tiebreak (`load/lead_map.py`, tags c1/c2) and proportional lead credit (`load/lead_prop.py`) were tested and not adopted (no gain on the playoff / next-season tests).
+`archive/playtypes/pt_test.py`: added to this season's regression and box prior, play types improve the out-of-sample forecast of next-season offensive impact slightly (RMSE 1.356 to 1.340; total 1.829 to 1.819). Added to the box-score prior they made it slightly worse out of sample (error 3.278 to 3.285-3.340 depending on the set; `archive/cepm/box_prior_pt.py`), so they are not used and were removed from the site. A creation-based lead tiebreak (`load/lead_map.py`, tags c1/c2) and proportional lead credit (`archive/load/lead_prop.py`) were tested and not adopted (no gain on the playoff / next-season tests).
 
-## Style matchups (`pomodel/style_test.py`)
+## Style matchups (`archive/pomodel/style_test.py`)
 
 Tested clash terms in the playoff series model (A's tendency vs league x B's matching weakness, antisymmetric): offensive vs defensive rebounding, turnover rate vs steal rate, rim share vs block rate, free-throw rate vs shooting fouls, plus tempo and three-point reliance. None improved the leave-one-season-out test (base 76.2% / log loss 0.4941; every addition 0.4954-0.5074), so none are used. Real style effects likely need defensive matchup data (2016-17 on).
+
+## 1980-96 (`hist80/`)
+
+NBA.com has no play-by-play before 1996-97, so 1979-80 to 1995-96 get a box-score estimate, shown in its own section and
+never ranked with the play-by-play seasons. `build80.py` turns NBA.com game logs (season totals for 1979-83) into player
+and team totals. `v1_model.py` learns how box stats map to Chip Equity on 1997-98 to 2011-12; on 2012-13 to 2025-26 its
+correlation with the real numbers is 0.87 (offense 0.90, defense 0.74). `pre97_11.py` applies the 1.1 treatment and the
+scale and writes `dist/pre97.json`. `export_box80.py` writes the box-score profiles for the player cards (`dist/box80.json`).
+On next-season team net rating over 400 team-seasons (1980-81 to 1995-96) the shown numbers reach r = 0.793. The raw NBA.com
+files are not kept in the working tree (the fetch commit holds them).
 
 ## Method text
 
