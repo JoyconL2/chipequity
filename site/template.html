@@ -1401,15 +1401,23 @@ function openPlayer(k, s = null){ plQ.value = optLabel(k); PL_SEASON = s; if (cu
 const seasonLink = (k, s, html) => `<a href="#" class="plink" data-player="${k}" data-season="${s}" title="${esc(DATA.names[k])}, ${S[s]} season">${html}</a>`;
 /* ---- season card: a compact, screenshot-ready summary at the top of a season page ---- */
 const SC_STATS = [["G","gp"],["PTS","pts"],["REB","reb"],["AST","ast"],["STL","stl"],["BLK","blk"],["TOV","tov"],["AST/TO","ato"],["MIN","min"],
-  ["FG%","fgp"],["3P%","tpp"],["3PA","tpa"],["FT%","ftp"],["FTA","fta"],["TS%","ts"],["rTS","rts"],["USG%","usg"]];
+  ["FG%","fgp"],["3P%","tpp"],["3PA","tpa"],["FT%","ftp"],["FTA","fta"],["TS%","ts"],["rTS","rts"],["USG%","usg"],["Rim rate","rim"],["3PA rate","tpr"],["FT rate","ftr"]];
+// shot diet: rim rate = shots at the rim (0-4 ft, putbacks included) / half-court + putback shots (transition shots have no
+// zone in the play-type data, so they're left out); 3PA rate = 3PA / FGA; FT rate = FTA / FGA
+const SC_STYLE = new Set(["rim", "tpr", "ftr"]), SC_NEUTRAL = new Set(["tov", "rim", "tpr"]);
+const PT_RIM = new Map();
+for (const [key, src] of [[0, DATA.pt], [1, DATA.ptpo]]) if (src && src.rows){ const ci = Object.fromEntries(src.cols.map((c, i) => [c, i]));
+  for (const r of src.rows) PT_RIM.set((r[ci.k] * 64 + r[ci.s]) * 2 + key, [r[ci.rim_fga] + r[ci.putback_fga], r[ci.rim_fga] + r[ci.putback_fga] + r[ci.mid_fga] + r[ci.three_fga]]); }
 function scLine(rows){
   const a = {gp:0, sec:0, pts:0, reb:0, ast:0, stl:0, blk:0, tov:0, fg2m:0, fg2a:0, fg3m:0, fg3a:0, ftm:0, fta:0, pos:0, uw:0};
   for (const i of rows){ for (const c of ["gp","sec","pts","reb","ast","stl","blk","tov","fg2m","fg2a","fg3m","fg3a","ftm","fta","pos"]) a[c] += P[c][i] || 0; a.uw += (P.usg[i] || 0) * P.sec[i]; }
   if (!a.gp) return null; const g = a.gp, fga = a.fg2a + a.fg3a, ta = fga + 0.44 * a.fta;
+  const rm = rows.length ? PT_RIM.get((P.p[rows[0]] * 64 + P.s[rows[0]]) * 2 + P.t[rows[0]]) : null;
   const dv = plMode === "p75" ? (a.pos ? a.pos / 75 : NaN) : g;          // counting stats per game, or per 75 possessions when that's switched on
   return {gp: g, min: a.sec / 60 / g, pts: a.pts / dv, reb: a.reb / dv, ast: a.ast / dv, stl: a.stl / dv, blk: a.blk / dv, tov: a.tov / dv,
     fgp: fga >= 5 * g ? 100 * (a.fg2m + a.fg3m) / fga : null, tpp: a.fg3a >= 2 * g ? 100 * a.fg3m / a.fg3a : null, tpa: a.fg3a / dv,
-    ftp: a.fta >= 1.5 * g ? 100 * a.ftm / a.fta : null, fta: a.fta / dv, ts: ta ? 100 * a.pts / (2 * ta) : null, rts: ta ? 100 * (a.pts / (2 * ta) - M.lgTS(P.s[rows[0]])) : null, ato: a.tov ? a.ast / a.tov : null, usg: a.sec ? a.uw / a.sec : null, pos: a.pos,
+    ftp: a.fta >= 1.5 * g ? 100 * a.ftm / a.fta : null, fta: a.fta / dv,
+    rim: rm && rm[1] >= 50 ? 100 * rm[0] / rm[1] : null, tpr: fga >= 50 ? 100 * a.fg3a / fga : null, ftr: fga >= 50 ? 100 * a.fta / fga : null, ts: ta ? 100 * a.pts / (2 * ta) : null, rts: ta ? 100 * (a.pts / (2 * ta) - M.lgTS(P.s[rows[0]])) : null, ato: a.tov ? a.ast / a.tov : null, usg: a.sec ? a.uw / a.sec : null, pos: a.pos,
     fgpRaw: fga ? 100 * (a.fg2m + a.fg3m) / fga : null, tppRaw: a.fg3a ? 100 * a.fg3m / a.fg3a : null, ftpRaw: a.fta ? 100 * a.ftm / a.fta : null};
 }
 const SC_POOL = new Map();
@@ -1605,29 +1613,29 @@ function seasonCard(k, s, tl, rsR, poR, myRank){
   if (!t && c1) facts.push(`<span title="where this season would rank against every player's best season (one per player)">${ord(scPeakRank(AT.rs, k, c1.r))} among all-time peaks</span>`);
   if (t && pc && pc.p >= 300) facts.push(`<span title="where this run would rank against every player's best playoff run (one per player)">${ord(scPeakRank(AT.po, k, pc.r))} among all-time playoff peaks</span>`);
   if (!t && myRank === 1) facts.push("career best");
-  const led = L ? SC_STATS.filter(([lab, c]) => !["gp","min","tov","tpa","fta","usg","rts"].includes(c) && scRank(L[c], pool[c]) === 1).map(([lab]) => lab) : [];
+  const led = L ? SC_STATS.filter(([lab, c]) => !["gp","min","tov","tpa","fta","usg","rts","rim","tpr","ftr"].includes(c) && scRank(L[c], pool[c]) === 1).map(([lab]) => lab) : [];
   if (led.length) facts.push(`led NBA in ${led.join(", ")}`);
   const ceT = (lab, v, sub, hero) => v ? tile(pm(v.r) + (v.rank ? pctl(v, t ? `in the ${S[s]} playoffs` : undefined) : ""), `${lab}<br>${v.rank ? ord(v.rank) + (sub || "") : "&nbsp;"}<br>O ${pm(v.o)} · D ${pm(v.d)}`, hero ? "hero" : "")
     : tile("–", `${lab}<br>too few possessions`, hero ? "hero" : "");
   const tiles = t ? ceT("Playoff Chip Equity", pc, pc ? `/${pc.n}` : "", 1)
     : [1, 2, 3].map(w => ceT(`${w}-yr Chip Equity`, M.rwOf(k, s, w), "", w === 1)).join("");
   const fmtS = c => { const v = L ? (c === "fgp" ? L.fgpRaw : c === "tpp" ? L.tppRaw : c === "ftp" ? L.ftpRaw : L[c]) : null; return v == null ? "–" : c === "gp" ? Math.round(v) : c === "rts" ? (v >= 0 ? "+" : "") + v.toFixed(1) : c === "ato" ? v.toFixed(2) : v.toFixed(1); };
-  const rkS = c => { const rk = L ? scRank(L[c], pool[c]) : 0; return rk ? (rk === 1 && c !== "tov" ? TROPHY_SM : "") + ord(rk) : ""; };
+  const rkS = c => { const rk = L ? scRank(L[c], pool[c]) : 0; return rk ? (rk === 1 && c !== "tov" && !SC_STYLE.has(c) ? TROPHY_SM : "") + ord(rk) : ""; };
   // percentile in this season's qualified pool (turnovers in grey: more isn't better)
   const pcS = c => { const rk = L ? scRank(L[c], pool[c]) : 0, n = pool[c] ? pool[c].length : 0; if (!rk || n < 2) return "";
     const q = Math.max(0, Math.min(99, Math.round(100 * (n - rk) / (n - 1))));
-    return `<span class="pctl ${c === "tov" ? "pn" : q >= 90 ? "p90" : q >= 70 ? "p70" : q >= 50 ? "p50" : "p0"}" title="${ord(q)} percentile of ${n} players">${q}</span>`; };
+    return `<span class="pctl ${SC_NEUTRAL.has(c) ? "pn" : q >= 90 ? "p90" : q >= 70 ? "p70" : q >= 50 ? "p50" : "p0"}" title="${ord(q)} percentile of ${n} players">${q}</span>`; };
   return `<div class="box scard" id="scard"><div class="sc-top">${faceImgSeason(k, s, team)}<div style="min-width:0">
       <h2 class="pname">${esc(name)} <span class="ps-yr">${S[s]}${ipTag(s)}</span></h2>
       <div class="teamline">${tl.map(([tm]) => tLink(tm, s, `${logoImg(tm, s)}${esc(team === tm && tl.length === 1 ? teamName(tm, s) : tm)}`)).join(" · ")} <span class="muted">· ${recTxt(team, s)}</span></div>
       ${facts.length ? `<p class="sc-facts">${facts.join(" · ")}</p>` : ""}</div>
       <div class="seg sm sc-seg" role="group" aria-label="Season type"><button data-sct="0" aria-pressed="${!t}">Regular</button><button data-sct="1" aria-pressed="${!!t}" ${poR.length ? "" : "disabled"}>Playoffs</button></div></div>
       <div class="tiles">${tiles}</div>
-    ${[[SC_STATS, "sc-wide"], [SC_STATS.slice(0, 6), "sc-narrow"], [SC_STATS.slice(6, 12), "sc-narrow"], [SC_STATS.slice(12), "sc-narrow"]].map(([cols, cls]) => `<table class="box-t sc-t ${cls}"><thead><tr><th></th>${cols.map(([lab]) => `<th>${lab}</th>`).join("")}</tr></thead>
+    ${[[SC_STATS, "sc-wide"], [SC_STATS.slice(0, 7), "sc-narrow"], [SC_STATS.slice(7, 14), "sc-narrow"], [SC_STATS.slice(14), "sc-narrow"]].map(([cols, cls]) => `<table class="box-t sc-t ${cls}"><thead><tr><th></th>${cols.map(([lab]) => `<th>${lab}</th>`).join("")}</tr></thead>
       <tbody><tr><td class="l">${plMode === "p75" ? "/75" : "Avg"}</td>${cols.map(([, c]) => `<td>${fmtS(c)}</td>`).join("")}</tr>
       <tr class="sc-rkrow"><td class="l">Rank</td>${cols.map(([, c]) => `<td>${rkS(c)}</td>`).join("")}</tr>
       <tr class="sc-pcrow"><td class="l">Pctl</td>${cols.map(([, c]) => `<td>${pcS(c)}</td>`).join("")}</tr></tbody></table>`).join("")}
-    <p class="sc-note">${t ? "Playoffs" : "Regular season"} · ${plMode === "p75" ? "per 75 poss." : "per game"} · ranks of ${pool.n} players with ${(t ? 150 : s === LATEST && INPROG ? ipFloor() : 1000).toLocaleString()}+ poss. · Chip Equity in pts per 100</p>
+    <p class="sc-note">${t ? "Playoffs" : "Regular season"} · ${plMode === "p75" ? "per 75 poss." : "per game"} · ranks of ${pool.n} players with ${(t ? 150 : s === LATEST && INPROG ? ipFloor() : 1000).toLocaleString()}+ poss. · Chip Equity in pts per 100 · rim rate: shots at the rim (0-4 ft, putbacks in) of half-court and putback shots; 3PA and FT rate: per field-goal attempt; grey percentiles are style, not better or worse</p>
   </div>`;
 }
 function renderPlayerSeason(k, s){
