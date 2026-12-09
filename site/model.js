@@ -220,7 +220,7 @@ function buildModel(DATA, PARAMS_IN){
     const t3s = PARAMS.t3Prev ? r.s-1 : r.s;   // our Chip Equity is regular season only, so the window ending this season never sees these playoffs
     const r3 = i => { const v = t3s >= 0 ? rwmOf(P.p[i], t3s) : null; return v==null ? NaN : v; };
     const floor = i => Math.min(1, P.sec[i] / teamSec);
-    // top 3 by Chip Equity (data.json cerm, load/ce_build2.py); falls back to Chip Equity x floor share
+    // top 3 by Chip Equity (data.json cerm, load/chip_build.py); falls back to Chip Equity x floor share
     const impact = i => { const v = cerm.get(P.p[i]*64 + r.s); return v != null ? v : r3(i) * floor(i); };
     const t3Pool = rows.filter(i => !Number.isNaN(r3(i)) && P.sec[i] >= 300*60).sort((x,y) => impact(y) - impact(x));
     const top3 = t3Pool.slice(0, 3);
