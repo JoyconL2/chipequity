@@ -2327,8 +2327,9 @@ async function feedESPN(day){
 // the model's record this season. Each game counts the pick the site showed before tip-off: the pick is saved by the
 // "model picks" job (update/snap_picks.mjs, every hour on game days) into picks.json, and once a game starts its pick is
 // never changed. Recounting old games with today's ratings and today's injury list would keep changing the record.
-// picks.json also holds the record carried over from before the saved picks began ("base", through that date).
-// A finished game with no saved pick (the job didn't run in time) falls back to today's model.
+// A finished game with no saved pick (before the saved picks began, or the job didn't run in time) is graded the way its
+// game card grades it: with today's model. So the record is always the game cards' ✓ and ✗ added up. (picks.json's
+// "base", the record carried over from before the saved picks began, is no longer used.)
 let REC_P = null, PICKS_P = null; const REC_DAYS = new Map();
 function getPicks(){            // picks.json for this season, or null; loaded once and shared by the record and the game cards
   if (!PICKS_P) PICKS_P = getJSON("picks.json").then(PK => (PK && PK.season === DATA.seasons[DATA.seasons.length - 1]) ? PK : null, () => { PICKS_P = null; return null; });
@@ -2348,7 +2349,7 @@ function modelRecord(){
     if (typeof CUR === "undefined" || !CUR) throw new Error("no season model");
     if (!CUR.ready()) await CUR.ensure();
     const PK = await getPicks();
-    const base = PK && PK.base ? PK.base : null, saved = (PK && PK.games) || {};
+    const base = null;
     const today = new Date(); today.setHours(12, 0, 0, 0); const days = [];
     for (let d = new Date(CUR.seasonStart); d <= today; d.setDate(d.getDate() + 1)) { const x = new Date(d); x.setHours(12, 0, 0, 0); if (!base || isoDay(x) > base.through) days.push(x); }
     const lists = await Promise.all(days.map(d => REC_DAYS.has(isoDay(d)) ? REC_DAYS.get(isoDay(d)) : feedESPN(d).then(L => { if (isoDay(d) !== isoDay(today)) REC_DAYS.set(isoDay(d), L); return L; }).catch(() => null)));
