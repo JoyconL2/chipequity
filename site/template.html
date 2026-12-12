@@ -3937,7 +3937,7 @@ function v1Stats(pid){
     : `<div class="msg">No ${CLB.t ? "playoff" : "regular-season"} games for him in 1979-80 to 1995-96.</div>`}</div>`;
 }
 // a player's 1980-96 page: Chip Equity v1 (1.1 treatment), ranked only among 1980-96 seasons
-function openClassicPlayer(name){ CL_VIEW = "pl"; CL_PL = name; if (current !== "classic") show("classic"); else { renderClassic(); pushNav(); } window.scrollTo({top: 0}); }
+function openClassicPlayer(name){ CL_VIEW = "pl"; if (CL_PL !== name) CL_CS = null; CL_PL = name; if (current !== "classic") show("classic"); else { renderClassic(); pushNav(); } window.scrollTo({top: 0}); }
 function v1Ranks(){       // 1980-96 only: best season per player (1,500+ poss.), best 5-year stretch, best playoff run
   if (CL.__rk) return CL.__rk;
   const best = new Map(); for (const r of CL.rs) if (r[5] >= 1500 && (!best.has(r[1]) || r[8] > best.get(r[1])[8])) best.set(r[1], r);
@@ -3955,6 +3955,74 @@ function v1Ranks(){       // 1980-96 only: best season per player (1,500+ poss.)
 // one season's values of a column among 1980-96 player-seasons with enough possessions (percentiles on the player cards)
 function v1Pool(rows, season, j, min){ const key = (rows === CL.po ? "po" : "rs") + season + "|" + j + "|" + min; CL.__pool = CL.__pool || {};
   return CL.__pool[key] || (CL.__pool[key] = rows.filter(r => r[2] === season && r[5] >= min).map(r => r[j])); }
+/* ---------- 1980-96 player card: same look as the modern card ---------- */
+let CL_CS = null;
+function v1Card(name, k){
+  const R = v1Ranks(), mine = CL.rs.filter(r => r[1] === name).sort((a, b) => a[2] < b[2] ? -1 : 1);
+  if (!mine.length) return "";
+  const best = R.best.get(name), pkr = R.pkr.get(name), pid = mine[0][0];
+  const si = mine.some(r => r[2] === CL_CS) ? CL_CS : (best ? best[2] : mine[mine.length - 1][2]); CL_CS = si;
+  const r = mine.find(x => x[2] === si), ab = r[3];
+  const nm = name.split(" "), last = nm.length > 1 ? nm.slice(1).join(" ") : nm[0], first = nm.length > 1 ? nm[0] : "";
+  const pb = R.pb.get(name), st = R.str.get(name);
+  const chips = [`${mine[0][2].slice(0, 4)}–${(+mine[mine.length - 1][2].slice(0, 4) + 1)}`, `${mine.length} season${mine.length > 1 ? "s" : ""} in 1980-96`,
+    best && pkr && pkr <= 100 ? `#${pkr} 1980-96 season` : "", st && st.rank <= 50 ? `#${st.rank} 5-year stretch` : "", pb ? `Best playoff run ${pb[2]}` : ""].filter(Boolean);
+  const layers = matchMedia("(max-width:899px),(hover:none)").matches ? 6 : 12;
+  const hero = `<section class="ps-hero" id="ps-hero">
+    <div class="ps-bg" aria-hidden="true"><div class="ps-grid"></div><div class="ps-sweep"></div></div>
+    <div class="ps-stage" aria-hidden="true"><div class="ps-tilt"><div class="ps-spin">${psLogo(ab, null, layers)}</div></div></div>
+    <div class="ps-facewrap">${faceByPid(pid, name, si, "ps-face")}</div>
+    <div class="ps-id">
+      <div class="ps-team"><span>${esc(ab)}</span><em class="ps-yr">${si}</em><em>1980-96</em></div>
+      <h2 class="ps-name" style="--nl:${Math.max(4, ...last.split(/[- ]/).map((x, j, A) => x.length + (A.length > 1 ? 1 : 0)))}">${first ? `<span>${esc(first)}</span>` : ""}<b>${esc(last)}</b></h2>
+      <div class="ps-chips">${chips.map(c => `<span>${esc(c)}</span>`).join("")}</div>
+    </div>
+    <a href="#v1-card" class="ps-cue" aria-label="Scroll to his numbers"><i></i>Scroll</a>
+  </section>`;
+  const pq = (j, v) => { const arr = v1Pool(CL.rs, si, j, 1000); if (r[5] < 1000 || !arr.length) return null; let lo = 0, eq = 0; for (const x of arr){ if (x < v) lo++; else if (x === v) eq++; } return Math.min(99, Math.round(100 * (lo + eq / 2) / arr.length)); };
+  const q = pq(8, r[8]), Rr = 46, Cc = 2 * Math.PI * Rr, n = v1Pool(CL.rs, si, 8, 1000).length, rank = 1 + v1Pool(CL.rs, si, 8, 1000).filter(x => x > r[8]).length;
+  const od = (lab, v, qq) => { const w = Math.min(50, Math.abs(v) / 6 * 50);
+    return `<div class="ps-od"><div class="ps-odl"><span>${lab}</span><strong>${pm(v)}</strong>${qq != null ? `<em class="${psTier(qq)}">${ord(qq)}</em>` : ""}</div>
+      <div class="ps-odt"><i style="--w:${w}%;${v >= 0 ? "left:50%" : "right:50%"}" class="${v >= 0 ? "p" : "n"}"></i></div></div>`; };
+  const ce = `<div class="ps-panel ps-ce ps-r" style="--d:120ms">
+      <div class="ps-ceh"><span class="ps-tag">Chip Equity v1 · ${si}</span></div>
+      <div class="ps-cebig">
+        <div class="ps-cev">${psCnt(r[8], "pm")}<span>points per 100 possessions over an average player · estimated from the box score</span></div>
+        ${q != null ? `<svg class="ps-ring ${psTier(q)}" viewBox="0 0 110 110" role="img" aria-label="${ord(q)} percentile"><circle cx="55" cy="55" r="${Rr}" class="bg"></circle><circle cx="55" cy="55" r="${Rr}" class="fg" style="--c:${Cc.toFixed(1)};--o:${(Cc * (1 - q / 100)).toFixed(1)}"></circle><text x="55" y="58">${q}</text><text x="55" y="76" class="s">PCTL</text></svg>` : ""}
+      </div>
+      ${od("Offense", r[6], pq(6, r[6]))}${od("Defense", r[7], pq(7, r[7]))}
+      <p class="ps-foot">${r[5] >= 1000 ? `${ord(rank)} of ${n} players with 1,000+ possessions in ${si}.` : `Under 1,000 possessions in ${si}, so no rank.`}${best ? ` Best 1980-96 season: <strong>${pm(best[8])}</strong> in ${best[2]}${pkr ? `, ${ord(pkr)} of ${R.npk}` : ""}.` : ""}</p>
+    </div>`;
+  const runs = mine.slice().reverse().map(x => { const qq = (() => { const arr = v1Pool(CL.rs, x[2], 8, 1000); if (x[5] < 1000 || !arr.length) return null; let lo = 0, eq = 0; for (const y of arr){ if (y < x[8]) lo++; else if (y === x[8]) eq++; } return Math.min(99, Math.round(100 * (lo + eq / 2) / arr.length)); })();
+    return `<button class="ps-run ps-r${x[2] === si ? " on" : ""}" data-v1cs="${x[2]}"><span class="ps-run-s">${x[2]}</span><span class="ps-run-t"><em>${esc(x[3])}</em></span>
+      <span class="ps-run-b">${x[4]} MPG · ${x[5].toLocaleString()} poss</span><span class="ps-run-c"><strong>${pm(x[8])}</strong>${qq != null ? `<em class="${psTier(qq)}">${ord(qq)}</em>` : ""}</span></button>`; }).join("");
+  return `<div class="ps ps-v1" style="${psVars(ab)}">${hero}
+    <section class="ps-sec" id="v1-card"><header class="ps-h"><span class="ps-k">01</span><h3>The card</h3>
+      <label class="ps-sel"><span class="sr">Season</span><select id="v1-cs">${mine.slice().reverse().map(x => `<option${x[2] === si ? " selected" : ""}>${x[2]}</option>`).join("")}</select></label></header>
+      <div class="ps-cards"><div class="ps-panel ps-box ps-r" id="v1c-box"><div class="ps-ceh"><span class="ps-tag">Box score · ${si} per game</span></div><p class="muted">Loading box scores…</p></div>${ce}</div></section>
+    <section class="ps-sec"><header class="ps-h"><span class="ps-k">02</span><h3>Every season <small>Chip Equity v1 · tap one for its card</small></h3></header><div class="ps-runs">${runs}</div></section>
+    <section class="ps-sec"><header class="ps-h"><span class="ps-k">03</span><h3>Full profile <small>every season's numbers and his 1980-96 box scores</small></h3></header></section>
+  </div>`;
+}
+function v1CardBox(name){
+  const el = document.getElementById("v1c-box"); if (!el || !B80) return;
+  const r = CL.rs.find(x => x[1] === name && x[2] === CL_CS); if (!r) return;
+  const C_ = B80.cols, ix = Object.fromEntries(C_.map((c, i) => [c, i])), rows = (B80.by.get(r[0]) || []).filter(x => x[1] === CL_CS && x[3] === 0);
+  const sum = c => rows.reduce((a, x) => a + (x[ix[c]] || 0), 0), g = sum("gp") || 1, tsa = sum("fga") + 0.44 * sum("fta");
+  const st = [["PTS", sum("pts") / g, "1"], ["REB", (sum("oreb") + sum("dreb")) / g, "1"], ["AST", sum("ast") / g, "1"], ["STL", sum("stl") / g, "1"], ["BLK", sum("blk") / g, "1"],
+    ["TS%", tsa ? 100 * sum("pts") / (2 * tsa) : NaN, "pct"], ["FG%", sum("fga") ? 100 * sum("fgm") / sum("fga") : NaN, "pct"], ["MIN", sum("min") / g, "1"], ["GP", sum("gp"), "int"]];
+  el.innerHTML = `<div class="ps-ceh"><span class="ps-tag">Box score · ${CL_CS} per game</span><span class="ps-tag">NBA.com</span></div>
+    <div class="ps-stats">${st.map(([l, v, kd], j) => `<div class="ps-st ps-r in" style="--d:${j * 45}ms">${Number.isFinite(v) ? psCnt(v, kd) : "<b>–</b>"}<span>${l}</span></div>`).join("")}</div>`;
+  el.classList.add("in");
+}
+function v1CardBind(name){
+  const root = document.querySelector(".ps-v1"); if (!root) return;
+  const sel = document.getElementById("v1-cs"); if (sel) sel.onchange = () => { CL_CS = sel.value; const y = scrollY; renderClassic(); window.scrollTo(0, y); };
+  root.querySelectorAll("[data-v1cs]").forEach(b => b.onclick = () => { CL_CS = b.dataset.v1cs; renderClassic(); const t = document.getElementById("v1-card"); if (t) window.scrollTo({top: t.getBoundingClientRect().top + scrollY - 70, behavior: "smooth"}); });
+  const cue = root.querySelector(".ps-cue"); if (cue) cue.onclick = e => { e.preventDefault(); const t = document.getElementById("v1-card"); if (t) window.scrollTo({top: t.getBoundingClientRect().top + scrollY - 70, behavior: "smooth"}); };
+  psObserve(root); psHeroFx();
+  if (B80) v1CardBox(name); else loadBox80().then(() => v1CardBox(name)).catch(() => {});
+}
 function v1PlayerBox(name, k, compact){
   const sg = v => v == null ? "–" : (v >= 0 ? "+" : "") + v.toFixed(2), R = v1Ranks();
   const mine = CL.rs.filter(r => r[1] === name).sort((a, b) => a[2] < b[2] ? -1 : 1), pom = new Map(CL.po.filter(r => r[1] === name).map(r => [r[2], r]));
@@ -4053,14 +4121,15 @@ async function renderClassic(){
     const names = [...new Set(RS.map(r => r[1]).concat(PO.map(r => r[1])))].sort((a, b) => a.split(" ").slice(-1)[0].localeCompare(b.split(" ").slice(-1)[0]) || a.localeCompare(b));
     if (!names.includes(CL_PL)) CL_PL = names[0];
     const k = nameIdx.get(norm(CL_PL));
-    body = `<div class="box"><div class="field" style="max-width:320px"><label for="cl-pl">Player</label><select id="cl-pl">${names.map(n => `<option ${n === CL_PL ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div></div>` + v1PlayerBox(CL_PL, k);
+    body = `<div class="box"><div class="field" style="max-width:320px"><label for="cl-pl">Player</label><select id="cl-pl">${names.map(n => `<option ${n === CL_PL ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div></div>` + v1Card(CL_PL, k) + v1PlayerBox(CL_PL, k);
   }
   clOut.innerHTML = `<div class="box"><h2>1980-96 <small>Chip Equity v1 · estimated from the box score</small></h2>
     <p class="note" style="margin:0 0 10px">Play-by-play only exists from 1996-97, so these seasons are <b>estimated</b>: a model trained on real Chip Equity (1996-97 on) predicts it from each player's box score and his team's results. They get the parts of 1.1 that don't need play-by-play: each season takes 40% from the player's 3-season number, a season with playoffs blends in up to 15% of his playoff-only rating, and 5-year stretches count stronger seasons more. Everything is then scaled so the best season here (Michael Jordan 1990-91) matches the best since 1996-97 (LeBron James 2008-09), which puts both eras on one scale of points per 100 possessions. These ratings are kept separate: they never enter the all-time ranks of 1996-97 on. The estimate reads offense better than defense, so treat close calls as ties.</p>${seg}</div>${body}`;
   clOut.querySelectorAll("[data-clv]").forEach(b => b.addEventListener("click", () => { CL_VIEW = b.dataset.clv; renderClassic(); }));
   clOut.querySelectorAll("[data-clse]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); CL_SE = a.dataset.clse; CL_VIEW = "se"; renderClassic(); window.scrollTo({top: 0}); }));
   clOut.querySelectorAll("[data-clpl]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); openClassicPlayer(a.dataset.clpl); }));
-  const sel = document.getElementById("cl-pl"); if (sel) sel.addEventListener("change", () => { CL_PL = sel.value; renderClassic(); });
+  const sel = document.getElementById("cl-pl"); if (sel) sel.addEventListener("change", () => { CL_PL = sel.value; CL_CS = null; renderClassic(); });
+  if (CL_VIEW === "pl") v1CardBind(CL_PL);
   const sse = document.getElementById("cl-se"); if (sse) sse.addEventListener("change", () => { CL_SE = sse.value; renderClassic(); });
   const smn = document.getElementById("cl-min"); if (smn) smn.addEventListener("change", () => { CL_MIN = +smn.value; renderClassic(); });
   clOut.querySelectorAll("[data-cls]").forEach(t => t.addEventListener("click", () => { CL_SORT = t.dataset.cls; renderClassic(); }));
