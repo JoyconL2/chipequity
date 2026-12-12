@@ -556,3 +556,20 @@ nav.tabs button[aria-selected="true"]{background:linear-gradient(180deg,rgba(255
 .ps-page~.box .profile{grid-template-columns:1fr!important}
 .ps-ctx{margin:10px 4px 0}
 .ps-page~.ps-nav~#scard .sc-top{grid-template-columns:minmax(0,1fr) auto!important}
+
+/* simplified player page: season card + career card */
+.ps-h{flex-wrap:wrap}
+.ps-tseg{margin-left:auto}
+.ps-wv{border:1px solid #2a2a2a;background:#0e0e0e;color:#fff;border-radius:999px;padding:7px 14px;font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+.ps-wv:hover{border-color:var(--glow);color:var(--accent)}
+.ps-cls{display:grid;gap:8px;margin:14px 0 4px}
+.ps-cl{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:baseline;gap:4px 10px;padding:10px 12px;border-radius:12px;background:#0b0b0b;border:1px solid #1f1f1f}
+.ps-cl span{font:500 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+.ps-cl strong{font:700 italic 20px var(--display);color:#fff}
+.ps-cl em{font-style:normal;font:500 10.5px var(--mono);padding:2px 6px;border-radius:6px;background:var(--pcs);color:var(--pct)}
+.ps-cl small{grid-column:1/-1;font:400 11.5px var(--body);color:var(--ink-3);margin-top:-2px}
+.ps-cl small:empty{display:none}
+.ps-all{margin:22px 4px 8px;text-align:center}
+.ps-all a{font:500 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
+.ps-all a:hover{color:var(--accent)}
+@media (max-width:599px){.ps-tseg{margin-left:0}}
