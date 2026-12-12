@@ -3091,10 +3091,20 @@ const CUR = (() => {
     T.wActual = gp/(gp+prm.k); T.rating = (gp*mov + prm.k*T.preseason)/(gp+prm.k);
   }
   const stageFor = gp => prm.stages.find(s=>gp>=s.lo && gp<=s.hi) || prm.stages[prm.stages.length-1];
+  // who's available tonight (cur/avail.py): each regular's minutes x (prior CEPM - replacement) over the regulars who can
+  // play (not listed out by ESPN, still on the roster), against the team's average over its games so far. Tested on
+  // 1997-98 to 2025-26 with each season held out: picks 67.70% -> 68.06%, log loss 0.5982 -> 0.5950.
+  function availDelta(ab){
+    const A = C.avail && C.avail.teams && C.avail.teams[ab], T = st.teams && st.teams[ab]; if (!A || !T) return 0;
+    const ok = T.players.filter(p => !p.out), ids = new Set(ok.filter(p => p.rec).map(p => +p.rec[0])), nms = new Set(ok.map(p => norm(p.name)));
+    let x = 0; for (const [id, mpg, v, nm] of A.p) if (ids.has(id) || (nm && nms.has(norm(nm)))) x += Math.min(mpg, 40) / 48 * v;
+    return x - A.sbar;
+  }
   function gameProb(abH, abA, neutral){
     const H = st.teams && st.teams[abH], A = st.teams && st.teams[abA]; if (!H || !A) return null;
-    const sg = stageFor(Math.min(H.gp||0, A.gp||0)), hca = neutral ? 0 : sg.hca, d = H.rating - A.rating + hca;
-    return {pHome: Phi(d/sg.sigma), margin: d, sigma: sg.sigma, hca: sg.hca};
+    const av = C.avail ? C.avail.beta * (availDelta(abH) - availDelta(abA)) : 0;
+    const sg = stageFor(Math.min(H.gp||0, A.gp||0)), hca = neutral ? 0 : sg.hca, d = H.rating - A.rating + hca + av;
+    return {pHome: Phi(d/sg.sigma), margin: d, sigma: sg.sigma, hca: sg.hca, avail: av};
   }
   function seriesProb(abHome, abOther, neutral){              // best of 7, 2-2-1-1-1, first team has home court
     const g = gameProb(abHome, abOther, false); if (!g) return null;

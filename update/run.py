@@ -210,6 +210,7 @@ def main():
 
     # 7  current-season model, WOWY, pages
     run([PY, "export_current.py"], cwd="cur", out=os.path.join(tmp, "export_current.log"))
+    run([PY, "avail.py"], cwd="cur", out=os.path.join(tmp, "avail.log"))
     run([PY, "wowy_build.py"], cwd="wowy", env=env, out=os.path.join(tmp, "wowy.log"))
     W = json.load(open(os.path.join(ROOT, "wowy/wowy_base.json"))); W.update(json.load(open(os.path.join(ROOT, "wowy/wowy.json"))))
     os.makedirs(DIST, exist_ok=True)
