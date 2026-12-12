@@ -39,7 +39,7 @@ def main():
         jobs.append((gid, acts, season, stype, date))
     srows, bparts, bad, warn = [], [], [], []
     with Pool(2) as pool:
-        for (gid, rows, note, err), (bdf, berr) in pool.imap_unordered(both, jobs, chunksize=2):
+        for (gid, rows, note, err), (bdf, berr) in pool.imap(both, jobs, chunksize=2):
             if err: bad.append(f"{gid} stints {err}")
             else: srows += rows
             if note: warn.append(f"{gid} {note}")

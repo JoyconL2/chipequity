@@ -102,7 +102,7 @@ def main():
         fn = work_stats
     parts, errs = [], []
     with Pool(2) as pool:
-        for res, err in pool.imap_unordered(fn, jobs, chunksize=4):
+        for res, err in pool.imap(fn, jobs, chunksize=4):
             if err: errs.append(err); continue
             parts.append(res)
     P = pd.concat(parts, ignore_index=True)

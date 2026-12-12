@@ -84,7 +84,7 @@ def main():
         jobs.append((gid, headers, rows, list(sd.columns) if sd is not None else ["GAME_EVENT_ID"], srows))
     season_tot = defaultdict(float); games = defaultdict(set); bad = 0; errs = []
     with Pool(2) as pool:
-        for gid, tot, err in pool.imap_unordered(work, jobs, chunksize=4):
+        for gid, tot, err in pool.imap(work, jobs, chunksize=4):
             if err: bad += 1; errs.append(err); continue
             for (p, t, k), v in tot.items():
                 season_tot[(p, t, k)] += v
