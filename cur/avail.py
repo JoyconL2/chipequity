@@ -3,10 +3,10 @@ For each team in the season being played: its regulars so far (3+ games and 8+ m
 with his minutes a game and his value = prior 3-year CEPM (ending last season; -1 without one) minus replacement (-2),
 and "sbar" = the team's average availability index over its games so far. The index for a game is
 sum over the regulars who play of min(mpg, 40) / 48 x value, with regulars as of before that game.
-On the site a game's margin gets + 0.253 x (home index tonight - home sbar) - 0.253 x (away index - away sbar), where
+On the site a game's margin gets + 0.24 x (home index tonight - home sbar) - 0.24 x (away index - away sbar), where
 tonight's index leaves out regulars ESPN lists as out (or who have left the team).
 Tested on 1997-98 to 2025-26, each season held out (gtest): game picks 67.70% -> 68.06%, log loss 0.5982 -> 0.5950,
-better in 20 of 29 seasons. The 0.253 was fit on all other seasons the same way."""
+better in 20 of 29 seasons. 0.24 is the all-season fit alongside the back-to-back and altitude terms (site/template.html, GSCHED)."""
 import json, collections
 import pandas as pd
 D = json.load(open("../site/data.json")); C = D.get("cur") or {}
@@ -40,6 +40,6 @@ for t, H in hist.items():
     regs = {p: v[1] / v[0] for p, v in seen[t].items() if v[0] >= 3 and v[1] / v[0] >= 8}
     a = ab.get(int(t))
     if a: out[a] = {"sbar": round(sum(H) / len(H), 3), "p": [[int(p), round(m, 1), round(val(p), 2), NAME.get(int(p), "")] for p, m in sorted(regs.items(), key=lambda x: -x[1])]}
-C["avail"] = {"beta": 0.253, "teams": out}
+C["avail"] = {"beta": 0.24, "teams": out}
 json.dump(D, open("../site/data.json", "w"), separators=(",", ":"), allow_nan=False)
 print("avail:", len(out), "teams;", sum(len(v["p"]) for v in out.values()), "regulars")
