@@ -1614,23 +1614,6 @@ nav.tabs button[aria-selected="true"]{background:linear-gradient(180deg,rgba(255
 .ps-ctx{margin:10px 4px 0}
 .ps-page~.ps-nav~#scard .sc-top{grid-template-columns:minmax(0,1fr) auto!important}
 
-/* simplified player page: season card + career card */
-.ps-h{flex-wrap:wrap}
-.ps-tseg{margin-left:auto}
-.ps-wv{border:1px solid #2a2a2a;background:#0e0e0e;color:#fff;border-radius:999px;padding:7px 14px;font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
-.ps-wv:hover{border-color:var(--glow);color:var(--accent)}
-.ps-cls{display:grid;gap:8px;margin:14px 0 4px}
-.ps-cl{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:baseline;gap:4px 10px;padding:10px 12px;border-radius:12px;background:#0b0b0b;border:1px solid #1f1f1f}
-.ps-cl span{font:500 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
-.ps-cl strong{font:700 italic 20px var(--display);color:#fff}
-.ps-cl em{font-style:normal;font:500 10.5px var(--mono);padding:2px 6px;border-radius:6px;background:var(--pcs);color:var(--pct)}
-.ps-cl small{grid-column:1/-1;font:400 11.5px var(--body);color:var(--ink-3);margin-top:-2px}
-.ps-cl small:empty{display:none}
-.ps-all{margin:22px 4px 8px;text-align:center}
-.ps-all a{font:500 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
-.ps-all a:hover{color:var(--accent)}
-@media (max-width:599px){.ps-tseg{margin-left:0}}
-
 /* ---------- ranked boards: podium + cleaner rows ---------- */
 .pod{display:grid;grid-template-columns:1fr 1.12fr 1fr;align-items:end;gap:12px;margin:4px 0 18px}
 .pod-c{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:18px 12px 16px;border-radius:18px;text-decoration:none;color:#fff;
@@ -3330,7 +3313,7 @@ function psCardSec(k, si){
     </div>` : `<div class="ps-panel ps-ce ps-r"><p class="muted">Not enough possessions in ${S[si]} for a Chip Equity rating.</p></div>`;
   return `<div class="ps-cards">
     <div class="ps-panel ps-box ps-r">
-      <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} per game</span></div>
+      <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} per game</span>${seasonLink(k, si, "Season page ›")}</div>
       <div class="ps-stats">${st.map(cell).join("")}</div>
       <p class="ps-foot">Career: <strong>${(car.pts / cg).toFixed(1)}</strong> pts · <strong>${(car.reb / cg).toFixed(1)}</strong> reb · <strong>${(car.ast / cg).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp.toLocaleString()} games</p>
     </div>${ceP}</div>`;
@@ -3348,44 +3331,11 @@ function psTraitSec(k, si){
     </div>
     <p class="ps-foot">Percentiles among players with ${psMin(si).toLocaleString()}+ possessions in ${S[si]}. Scoring potency is points per 75 possessions weighted by true shooting relative to the league average. Shot types come from play-by-play and shot charts; matchup numbers from NBA.com tracking (2017-18 on).</p>`;
 }
-// the career card: everything he's done, regular season or playoffs
-function psCareerSec(k, t){
-  const rows = (rowsByPlayer[k] || []).filter(i => P.t[i] === t), a = psAgg(rows), g = a.gp || 1, ts = psTsa(a) ? 100 * a.pts / (2 * psTsa(a)) : NaN;
-  const nseas = new Set(rows.map(i => P.s[i])).size, res = playerResume(k);
-  const st = [["PTS", a.pts / g, "1"], ["REB", a.reb / g, "1"], ["AST", a.ast / g, "1"], ["STL", a.stl / g, "1"], ["BLK", a.blk / g, "1"], ["TS%", ts, "pct"],
-    ["3P%", a.fg3a >= 50 ? 100 * a.fg3m / a.fg3a : NaN, "pct"], ["MIN", a.sec / 60 / g, "1"], ["GP", a.gp, "int"]];
-  const box = `<div class="ps-panel ps-box ps-r"><div class="ps-ceh"><span class="ps-tag">Career ${t ? "playoffs" : "regular season"} · per game</span><span class="ps-tag">${nseas} season${nseas === 1 ? "" : "s"}</span></div>
-    <div class="ps-stats">${st.map(([l, v, kd], j) => `<div class="ps-st ps-r" style="--d:${j * 45}ms">${Number.isFinite(v) ? psCnt(v, kd) : "<b>–</b>"}<span>${l}</span></div>`).join("")}</div></div>`;
-  const line = (lab, x, when) => x ? `<div class="ps-cl"><span>${lab}</span><strong>${pm(x.r)}</strong>${x.rank ? `<em class="${psTier(pctOf(x))}">${ord(x.rank)} of ${x.n.toLocaleString()}</em>` : ""}<small>${when}</small></div>` : "";
-  let ce;
-  if (!t){
-    const one = ONE_PK.get(k), p3 = PKX.get(`${k}|3|0`), p5 = PKX.get(`${k}|5|0`), q = one && one.rank ? pctOf(one) : null, R = 46, Cc = 2 * Math.PI * R;
-    ce = `<div class="ps-panel ps-ce ps-r" style="--d:120ms"><div class="ps-ceh"><span class="ps-tag">Career Chip Equity · all-time ranks</span></div>
-      ${one ? `<div class="ps-cebig"><div class="ps-cev">${psCnt(one.r, "pm")}<span>best single season · ${S[one.s]}</span></div>
-        ${q != null ? `<svg class="ps-ring ${psTier(q)}" viewBox="0 0 110 110" role="img" aria-label="${ord(q)} percentile"><circle cx="55" cy="55" r="${R}" class="bg"></circle><circle cx="55" cy="55" r="${R}" class="fg" style="--c:${Cc.toFixed(1)};--o:${(Cc * (1 - q / 100)).toFixed(1)}"></circle><text x="55" y="58">${q}</text><text x="55" y="76" class="s">PCTL</text></svg>` : ""}</div>` : `<p class="muted">No season with 1,500+ possessions yet, so no all-time rank.</p>`}
-      <div class="ps-cls">${line("Best season", one && {r: one.r, rank: one.rank, n: one.n}, one ? S[one.s] : "")}${line("Best 3 years", p3, p3 ? spanTxt(k, 3, p3.end) : "")}${line("Best 5 years", p5, p5 ? spanTxt(k, 5, p5.end) : "")}</div>
-      <p class="ps-foot">${res.titles ? `${res.titles}× champion · ` : ""}${res.finals ? `${res.finals} Finals · ` : ""}ranked among every player since 1996-97.</p></div>`;
-  } else {
-    const CC = POC_CAREER.get(k), q = CC && CC.rank ? pctOf(CC) : null, R = 46, Cc = 2 * Math.PI * R;
-    ce = `<div class="ps-panel ps-ce ps-r" style="--d:120ms"><div class="ps-ceh"><span class="ps-tag">Career playoff Chip Equity</span></div>
-      ${CC ? `<div class="ps-cebig"><div class="ps-cev">${psCnt(CC.r, "pm")}<span>over ${CC.seasons} postseason${CC.seasons > 1 ? "s" : ""}, weighted by possessions</span></div>
-        ${q != null ? `<svg class="ps-ring ${psTier(q)}" viewBox="0 0 110 110" role="img" aria-label="${ord(q)} percentile"><circle cx="55" cy="55" r="${R}" class="bg"></circle><circle cx="55" cy="55" r="${R}" class="fg" style="--c:${Cc.toFixed(1)};--o:${(Cc * (1 - q / 100)).toFixed(1)}"></circle><text x="55" y="58">${q}</text><text x="55" y="76" class="s">PCTL</text></svg>` : ""}</div>
-      <div class="ps-cls">${line("Offense", {r: CC.o, rank: CC.orank, n: CC.n}, "")}${line("Defense", {r: CC.d, rank: CC.drank, n: CC.n}, "")}${CC.best ? line("Best run", {r: CC.best.r}, S[CC.best.s]) : ""}</div>
-      <p class="ps-foot">${res.titles ? `${res.titles}× champion · ` : ""}${CC.rank ? `${ord(CC.rank)} of ${CC.n} players with 2,000+ playoff possessions.` : "Under 2,000 playoff possessions, so no all-time rank."}</p>`
-      : `<p class="muted">Not enough playoff possessions for a rating.</p>`}</div>`;
-  }
-  return `<div class="ps-cards">${box}${ce}</div>`;
-}
 function psDyn(k, si){
-  const t = PLV.t || 0, hasPo = (rowsByPlayer[k] || []).some(i => P.s[i] === si && P.t[i] === 1), ct = PLV.ct || 0, hasCpo = (rowsByPlayer[k] || []).some(i => P.t[i] === 1);
-  const seg = (attr, cur, po) => `<div class="seg sm ps-tseg" role="group" aria-label="Regular season or playoffs"><button ${attr}="0" aria-pressed="${cur === 0}">Regular</button><button ${attr}="1" aria-pressed="${cur === 1}" ${po ? "" : "disabled"}>Playoffs</button></div>`;
-  const team = psSeasonTeam(k, si).ab;
-  return `<section class="ps-sec" id="ps-card"><header class="ps-h"><span class="ps-k">01</span><h3>Season</h3>
-      <label class="ps-sel"><span class="sr">Season</span><select id="ps-season">${psSeasons(k).slice().reverse().map(s => `<option value="${s}"${s === si ? " selected" : ""}>${S[s]}</option>`).join("")}</select></label>
-      ${seg("data-pst", t === 1 && hasPo ? 1 : 0, hasPo)}<button type="button" class="ps-wv" data-pswv="${team}|${si}">WOWY ›</button></header>
-      ${t === 1 && hasPo ? psCardSecPO(k, si) : psCardSec(k, si)}</section>
-    <section class="ps-sec" id="ps-career"><header class="ps-h"><span class="ps-k">02</span><h3>Career</h3>${seg("data-psct", ct === 1 && hasCpo ? 1 : 0, hasCpo)}</header>
-      ${psCareerSec(k, ct === 1 && hasCpo ? 1 : 0)}</section>`;
+  return `<section class="ps-sec" id="ps-card"><header class="ps-h"><span class="ps-k">01</span><h3>The card</h3>
+      <label class="ps-sel"><span class="sr">Season</span><select id="ps-season">${psSeasons(k).slice().reverse().map(s => `<option value="${s}"${s === si ? " selected" : ""}>${S[s]}</option>`).join("")}</select></label></header>
+      ${psCardSec(k, si)}</section>
+    <section class="ps-sec"><header class="ps-h"><span class="ps-k">02</span><h3>Best traits <small>${S[si]} · offense and defense</small></h3></header>${psTraitSec(k, si)}</section>`;
 }
 function renderStory(k){
   const si = PLV.k === k && PLV.s != null && psSeasons(k).includes(PLV.s) ? PLV.s : psFocus(k);
@@ -3396,37 +3346,26 @@ function renderStory(k){
   plOut.className = ""; plOut.removeAttribute("style");
   plOut.innerHTML = `<div class="ps" style="${psVars(ab)}">${psHero(k, si)}
     <div id="ps-dyn">${psDyn(k, si)}</div>
-    <p class="ps-all"><a href="#" id="ps-more">All numbers, season by season ›</a></p>
-  </div>`;
-  plOut.dataset.psk = k;
-  psBind(k);
-  if (fresh && matchMedia("(max-width:899px)").matches) setTimeout(() => { const h = document.getElementById("ps-hero"); if (h && h.getBoundingClientRect().top > 80) window.scrollTo({top: h.getBoundingClientRect().top + scrollY - 8, behavior: "smooth"}); }, 80);
-}
-function psUnusedChart(k, si, ab){ return `
     <section class="ps-sec"><header class="ps-h"><span class="ps-k">03</span><h3>Chip Equity over time <small>each season (bars) and the 3-year window (line) · points per 100 possessions</small></h3></header>
       <div class="ps-panel ps-r"><div class="seg sm ps-parts" role="group" aria-label="Side of the ball">${[["r","Total"],["o","Offense"],["d","Defense"]].map(([q, l]) => `<button data-pspart="${q}" aria-pressed="${PLV.part === q}">${l}</button>`).join("")}</div>
       <div class="ps-chart" id="ps-chart"></div></div></section>
     <section class="ps-sec ps-endsec"><button class="ps-more ps-r" id="ps-more" type="button">
       <span class="ps-mlogo">${psLogo(ab, si, 1)}</span>
       <span class="ps-mt"><small>Everything else</small><strong>Open the full profile</strong><em>Season by season · play types · peaks · WOWY</em></span><span class="ps-arrow" aria-hidden="true">›</span></button></section>
-  </div>`; }
-function psUnused2(k){
+  </div>`;
+  plOut.dataset.psk = k;
+  psBind(k);
   // phones: bring the card itself into view, past the header and search
   if (fresh && matchMedia("(max-width:899px)").matches) setTimeout(() => { const h = document.getElementById("ps-hero"); if (h && h.getBoundingClientRect().top > 80) window.scrollTo({top: h.getBoundingClientRect().top + scrollY - 8, behavior: "smooth"}); }, 80);
 }
 function psBind(k){
   const root = plOut.querySelector(".ps"); if (!root) return;
-  root.querySelector("#ps-more").onclick = e => { e.preventDefault(); PLV.full = true; renderPlayer(); pushNav(); window.scrollTo({top: 0}); };
+  root.querySelectorAll("[data-pspart]").forEach(b => b.onclick = () => { PLV.part = b.dataset.pspart; root.querySelectorAll("[data-pspart]").forEach(x => x.setAttribute("aria-pressed", x === b)); psChart(k, true); });
+  root.querySelector("#ps-more").onclick = () => psWarp(k, "Full profile", () => { PLV.full = true; renderPlayer(); });
   root.querySelector(".ps-cue").onclick = e => { e.preventDefault(); const t = document.getElementById("ps-card"); if (t) window.scrollTo({top: t.getBoundingClientRect().top + scrollY - 70, behavior: "smooth"}); };
-  psBind2(k); psObserve(root); psHeroFx();
+  psBind2(k); psObserve(root); psChart(k, false); psHeroFx();
 }
-function psBind2(k){
-  const re = () => { const y = scrollY; renderStory(k); window.scrollTo(0, y); };
-  const sel = document.getElementById("ps-season"); if (sel) sel.onchange = () => { PLV.s = +sel.value; re(); };
-  plOut.querySelectorAll("[data-pst]").forEach(b => b.onclick = () => { PLV.t = +b.dataset.pst; re(); });
-  plOut.querySelectorAll("[data-psct]").forEach(b => b.onclick = () => { PLV.ct = +b.dataset.psct; re(); });
-  plOut.querySelectorAll("[data-pswv]").forEach(b => b.onclick = () => { const [ab, s_] = b.dataset.pswv.split("|"); openWowy(ab, +s_, [k]); renderWowy(); });
-}
+function psBind2(k){ const sel = document.getElementById("ps-season"); if (sel) sel.onchange = () => { PLV.s = +sel.value; const y = scrollY; renderStory(k); window.scrollTo(0, y); }; }
 /* reveal on scroll: fade/rise, count-ups, meters, ring */
 const PS_REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
 function psCount(el){
@@ -3521,7 +3460,7 @@ function psCardSecPO(k, si){
     </div>` : `<div class="ps-panel ps-ce ps-r"><p class="muted">Not enough playoff possessions in ${S[si]} for a playoff Chip Equity rating (300 needed).</p></div>`;
   return `<div class="ps-cards">
     <div class="ps-panel ps-box ps-r">
-      <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} playoffs per game</span></div>
+      <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} playoffs per game</span>${seasonLink(k, si, "Season page ›")}</div>
       <div class="ps-stats">${st.map(cell).join("")}</div>
       <p class="ps-foot">Career playoffs: <strong>${(car.pts / cg).toFixed(1)}</strong> pts · <strong>${(car.reb / cg).toFixed(1)}</strong> reb · <strong>${(car.ast / cg).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp} games</p>
     </div>${ceP}</div>`;
@@ -3577,16 +3516,11 @@ function psBindTop(k){
 /* the page: card first; the full profile after "Open the full profile" */
 function renderPlayer(){
   const pan = document.getElementById("p-players");
-  if (PLV.lastType !== TYPE){ PLV.t = PLV.ct = TYPE; PLV.lastType = TYPE; }             // the header's Regular / Playoffs switch
-  if (PL_SEASON != null && !PL_SEASON_PAGE){              // a season link: the card at that season
-    const k0 = findPlayer(plQ.value);
-    if (k0 >= 0 && (rowsByPlayer[k0] || []).some(i => P.t[i] === 0 && P.s[i] === PL_SEASON)){ PLV = {k: k0, full: false, s: PL_SEASON, t: TYPE, ct: PLV.k === k0 ? (PLV.ct || 0) : 0, part: "r"}; PL_SEASON = null; }
-  }
-  PL_SEASON_PAGE = false;
   if (PL_SEASON == null){
     syncPlStat(); syncCurTeams();
     const k = findPlayer(plQ.value);
-    if (k >= 0 && (rowsByPlayer[k] || []).some(i => P.t[i] === 0) && !(PLV.k === k && PLV.full)) { if (PLV.k !== k) PLV = {k, full: false, s: null, t: TYPE, ct: TYPE, part: "r"}; return renderStory(k); }
+    if (TYPE === 0 && k >= 0 && (rowsByPlayer[k] || []).some(i => P.t[i] === 0) && !(PLV.k === k && PLV.full)) { if (PLV.k !== k) PLV = {k, full: false, s: null, part: "r"}; return renderStory(k); }
+    if (TYPE === 1 && k >= 0 && !(PLV.k === k && PLV.full) && renderStoryPO(k)) return;
   }
   pan.classList.remove("ps-story");
   renderPlayerFull();
@@ -3602,7 +3536,6 @@ function renderPlayer(){
 /* ---------------- ONE PLAYER, ONE SEASON ---------------- */
 // any player link that carries a season (a season list, a roster, a box score) opens this page instead of the career
 let PL_SEASON = null;
-let PL_SEASON_PAGE = false;      // true only when the full profile opens a season's own page
 function openPlayer(k, s = null){ plQ.value = optLabel(k); PL_SEASON = s; if (current !== "players") show("players"); else { renderPlayer(); pushNav(); } window.scrollTo({top: 0}); }
 const seasonLink = (k, s, html) => `<a href="#" class="plink" data-player="${k}" data-season="${s}" title="${esc(DATA.names[k])}, ${S[s]} season">${html}</a>`;
 /* ---- season card: a compact, screenshot-ready summary at the top of a season page ---- */
@@ -5700,8 +5633,7 @@ document.addEventListener("click", e => {          // any team link opens that t
 });
 document.addEventListener("click", e => {          // any player link opens his profile
   const a = e.target.closest && e.target.closest("[data-player]"); if (!a || e.defaultPrevented) return;
-  e.preventDefault(); if (a.closest("#pl-out.ps-fullv")) PL_SEASON_PAGE = true;      // inside the full profile: the season's own page
-  openPlayer(+a.dataset.player, a.dataset.season != null ? +a.dataset.season : null);
+  e.preventDefault(); openPlayer(+a.dataset.player, a.dataset.season != null ? +a.dataset.season : null);
 });
 /* ---------------- ranked boards: the top three as podium cards above the list ---------------- */
 function boardPodium(root){
