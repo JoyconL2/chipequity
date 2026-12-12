@@ -64,7 +64,7 @@ def main():
         jobs.append((gid, acts, season, stype, date))
     t0 = time.time(); allrows, log = [], []; ok = bad = warn = 0
     with Pool(2) as pool:
-        for gid, rows, note, err in pool.imap_unordered(work, jobs, chunksize=4):
+        for gid, rows, note, err in pool.imap(work, jobs, chunksize=4):
             if err: bad += 1; log.append(f"{gid}\tFAIL\t{err}"); continue
             ok += 1; allrows += rows
             if note: warn += 1; log.append(f"{gid}\tWARN\t{note}")

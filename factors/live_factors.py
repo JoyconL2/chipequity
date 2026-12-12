@@ -37,7 +37,7 @@ def main():
     src, season, stints_csv, out = sys.argv[1:5]
     t0 = time.time(); jobs = jobs_from(src, season); rows, bad = [], []
     with Pool(2) as pool:
-        for gid, r, note, err in pool.imap_unordered(L.work, jobs, chunksize=4):
+        for gid, r, note, err in pool.imap(L.work, jobs, chunksize=4):
             if err: bad.append(gid)
             else: rows += r
     F = pd.DataFrame(rows)
