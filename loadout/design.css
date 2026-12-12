@@ -551,3 +551,8 @@ nav.tabs button[aria-selected="true"]{background:linear-gradient(180deg,rgba(255
 .ps-v1{margin-top:16px}
 .ps-run.on{border-color:var(--glow);box-shadow:inset 3px 0 0 var(--accent)}
 .ps-v1~.box .profile{display:none}
+/* the hero already shows his face, name and team: don't repeat them below it */
+.ps-page~.box .profile>.face,.ps-page~.box .profile .pname,.ps-page~.ps-nav~#scard .sc-top>.face,.ps-page~#scard .sc-top>.face,.ps-page~.ps-nav~#scard .sc-top>.face,.ps-page~.ps-nav~#scard .sc-nm{display:none!important}
+.ps-page~.box .profile{grid-template-columns:1fr!important}
+.ps-ctx{margin:10px 4px 0}
+.ps-page~.ps-nav~#scard .sc-top{grid-template-columns:minmax(0,1fr) auto!important}
