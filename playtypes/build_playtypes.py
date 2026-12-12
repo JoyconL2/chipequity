@@ -60,7 +60,7 @@ def events_cdn(y):
     return out
 import collections
 DIAG = {"games": 0, "reb_in": 0, "reb_kept": 0, "reb_team": 0, "shots": 0, "types": collections.Counter(), "reb_seen": 0, "reb_after_miss": 0,
-        "oreb": 0, "dreb": 0, "fga_seen": 0, "fga_nop": 0, "after_oreb": 0, "gap": collections.Counter()}
+        "oreb": 0, "dreb": 0, "fga_seen": 0, "fga_nop": 0, "after_oreb": 0, "gap": collections.Counter(), "tr_dreb": collections.Counter(), "tr_tov": collections.Counter()}
 def events_live(folder):
     """the season being played, from the NBA.com live play-by-play files the daily update downloads
     (same format as events_cdn; repaired first by stintbuild/live_fix.py, like the stints and box scores)"""
@@ -101,6 +101,7 @@ def profile(events, season):
             if team != poss: poss, start, stype = team, t, stype if stype in ("dreb", "tov") else "other"
             DIAG["fga_seen"] += 1; DIAG["fga_nop"] += p is None
             if oreb_team == team: DIAG["after_oreb"] += 1; DIAG["gap"].update([min(10, int(t - oreb_t))])
+            if stype in ("dreb", "tov") and not (oreb_team == team and t - oreb_t <= 3): DIAG["tr_" + stype].update([min(12, int(t - start))])
             if oreb_team == team and t - oreb_t <= 3: cat = "putback"
             elif stype in ("dreb", "tov") and t - start <= 7: cat = "transition"
             else: cat = "rim" if (x == 2 and ds <= 4) else ("mid" if x == 2 else "three")
@@ -133,7 +134,7 @@ def profile(events, season):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--live"]:                   # --live <folder of playbyplay json> <season> <out csv>
         folder, season, out = sys.argv[2:5]; ev = events_live(folder); rows = profile(ev, season)
-        print(f"::warning::playtypes {season} diag: {DIAG['games']} games, {DIAG['shots']} FGA, rebounds {DIAG['reb_kept']} kept of {DIAG['reb_in']} ({DIAG['reb_team']} with a team), events {collections.Counter(e[3] for e in ev)}, profile reb {DIAG['reb_seen']} (after a miss {DIAG['reb_after_miss']}: oreb {DIAG['oreb']}, dreb {DIAG['dreb']}), fga {DIAG['fga_seen']} (no player {DIAG['fga_nop']}), shots after an oreb {DIAG['after_oreb']}, seconds after {sorted(DIAG['gap'].items())}", flush=True)
+        print(f"::warning::playtypes {season} diag: {DIAG['games']} games, {DIAG['shots']} FGA, rebounds {DIAG['reb_kept']} kept of {DIAG['reb_in']} ({DIAG['reb_team']} with a team), events {collections.Counter(e[3] for e in ev)}, profile reb {DIAG['reb_seen']} (after a miss {DIAG['reb_after_miss']}: oreb {DIAG['oreb']}, dreb {DIAG['dreb']}), fga {DIAG['fga_seen']} (no player {DIAG['fga_nop']}), shots after an oreb {DIAG['after_oreb']}, seconds after {sorted(DIAG['gap'].items())}, first shot after dreb {sorted(DIAG['tr_dreb'].items())}, after tov {sorted(DIAG['tr_tov'].items())}", flush=True)
         pd.DataFrame(rows).fillna(0).to_csv(out, index=False); print(season, len(ev), "events", len(rows), "players"); sys.exit(0)
     years = [int(a) for a in sys.argv[1:]] or list(range(1996, 2026))
     allrows = []
