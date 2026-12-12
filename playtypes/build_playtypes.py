@@ -58,9 +58,12 @@ def events_cdn(y):
         elif a == "rebound": out.append((g, per, t, "reb", team, p1, None, None, None, None))
         elif a == "turnover": out.append((g, per, t, "tov", team, p1, None, None, None, None))
     return out
-import collections
-DIAG = {"games": 0, "reb_in": 0, "reb_kept": 0, "reb_team": 0, "shots": 0, "types": collections.Counter(), "reb_seen": 0, "reb_after_miss": 0,
-        "oreb": 0, "dreb": 0, "fga_seen": 0, "fga_nop": 0, "after_oreb": 0, "gap": collections.Counter(), "tr_dreb": collections.Counter(), "tr_tov": collections.Counter()}
+# The 2026-27 live play-by-play stamps rebounds about 2.5 s earlier relative to the next shot than the archived feed
+# did (the gap from an offensive rebound to the next shot peaks at 4-5 s instead of 1-3 s, and from a defensive rebound
+# at 8-10 s instead of 5-7 s), so putbacks and rebound-started transition were undercounted (3.5% and 18.5% of shots
+# vs 7-8% and 24% in every season 2019-20 to 2025-26). Rebounds from the live feed are moved 2.5 s later, which brings
+# both back in line. Measured on the first 355 games of 2026-27.
+LIVE_REB_SHIFT = 2.5
 def events_live(folder):
     """the season being played, from the NBA.com live play-by-play files the daily update downloads
     (same format as events_cdn; repaired first by stintbuild/live_fix.py, like the stints and box scores)"""
@@ -71,10 +74,7 @@ def events_live(folder):
     for f in sorted(glob.glob(os.path.join(folder, "*.json"))):
         try: A = json.load(open(f))["game"]["actions"]
         except Exception: continue
-        n_reb0 = sum(1 for r in A if r.get("actionType") == "rebound"); A, _ = fix(A); g = int(os.path.basename(f).split(".")[0][-10:])
-        DIAG["games"] += 1; DIAG["reb_in"] += n_reb0; DIAG["reb_kept"] += sum(1 for r in A if r.get("actionType") == "rebound")
-        DIAG["reb_team"] += sum(1 for r in A if r.get("actionType") == "rebound" and r.get("teamId"))
-        DIAG["shots"] += sum(1 for r in A if r.get("actionType") in ("2pt", "3pt")); DIAG["types"].update(r.get("actionType") for r in A)
+        A, _ = fix(A); g = int(os.path.basename(f).split(".")[0][-10:])
         for r in A:
             a = r.get("actionType"); per = int(r.get("period") or 0)
             m_ = re.match(r"PT(\d+)M([\d.]+)S", str(r.get("clock") or "")); rem = int(m_.group(1)) * 60 + float(m_.group(2)) if m_ else 0
@@ -86,7 +86,7 @@ def events_live(folder):
             elif a == "freethrow":
                 st = str(r.get("subType")); made = r.get("shotResult") == "Made"; last = st in ("1 of 1", "2 of 2", "3 of 3")
                 out.append((g, per, t, "ft", team, p1, made, last, None, None))
-            elif a == "rebound": out.append((g, per, t, "reb", team, p1, None, None, None, None))
+            elif a == "rebound": out.append((g, per, t + LIVE_REB_SHIFT, "reb", team, p1, None, None, None, None))
             elif a == "turnover": out.append((g, per, t, "tov", team, p1, None, None, None, None))
     return out
 def profile(events, season):
@@ -99,9 +99,6 @@ def profile(events, season):
             last_g, last_per = g, per; poss, start, stype, last_miss_team, oreb_team, oreb_t = None, t, "period", None, None, -99
         if kind == "fga":
             if team != poss: poss, start, stype = team, t, stype if stype in ("dreb", "tov") else "other"
-            DIAG["fga_seen"] += 1; DIAG["fga_nop"] += p is None
-            if oreb_team == team: DIAG["after_oreb"] += 1; DIAG["gap"].update([min(10, int(t - oreb_t))])
-            if stype in ("dreb", "tov") and not (oreb_team == team and t - oreb_t <= 3): DIAG["tr_" + stype].update([min(12, int(t - start))])
             if oreb_team == team and t - oreb_t <= 3: cat = "putback"
             elif stype in ("dreb", "tov") and t - start <= 7: cat = "transition"
             else: cat = "rim" if (x == 2 and ds <= 4) else ("mid" if x == 2 else "three")
@@ -116,9 +113,8 @@ def profile(events, season):
             if made and x: poss, start, stype = None, t, "made"; oreb_team = None
             elif not made and x: last_miss_team = team
         elif kind == "reb":
-            DIAG["reb_seen"] += 1; DIAG["reb_after_miss"] += last_miss_team is not None
-            if last_miss_team is not None and team == last_miss_team: oreb_team, oreb_t = team, t; DIAG["oreb"] += 1
-            elif last_miss_team is not None: poss, start, stype = team, t, "dreb"; oreb_team = None; DIAG["dreb"] += 1
+            if last_miss_team is not None and team == last_miss_team: oreb_team, oreb_t = team, t
+            elif last_miss_team is not None: poss, start, stype = team, t, "dreb"; oreb_team = None
             last_miss_team = None
         elif kind == "tov":
             poss, start, stype = None, t, "tov"; oreb_team = None
@@ -134,7 +130,8 @@ def profile(events, season):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--live"]:                   # --live <folder of playbyplay json> <season> <out csv>
         folder, season, out = sys.argv[2:5]; ev = events_live(folder); rows = profile(ev, season)
-        print(f"::warning::playtypes {season} diag: {DIAG['games']} games, {DIAG['shots']} FGA, rebounds {DIAG['reb_kept']} kept of {DIAG['reb_in']} ({DIAG['reb_team']} with a team), events {collections.Counter(e[3] for e in ev)}, profile reb {DIAG['reb_seen']} (after a miss {DIAG['reb_after_miss']}: oreb {DIAG['oreb']}, dreb {DIAG['dreb']}), fga {DIAG['fga_seen']} (no player {DIAG['fga_nop']}), shots after an oreb {DIAG['after_oreb']}, seconds after {sorted(DIAG['gap'].items())}, first shot after dreb {sorted(DIAG['tr_dreb'].items())}, after tov {sorted(DIAG['tr_tov'].items())}", flush=True)
+        tot = {c: sum(r.get(f"{c}_fga", 0) for r in rows) for c in ("transition", "putback", "rim", "mid", "three")}; n = sum(tot.values()) or 1
+        print(f"::warning::playtypes {season} shares: " + ", ".join(f"{c} {100 * v / n:.1f}%" for c, v in tot.items()), flush=True)
         pd.DataFrame(rows).fillna(0).to_csv(out, index=False); print(season, len(ev), "events", len(rows), "players"); sys.exit(0)
     years = [int(a) for a in sys.argv[1:]] or list(range(1996, 2026))
     allrows = []
