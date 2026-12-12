@@ -546,3 +546,8 @@ nav.tabs button[aria-selected="true"]{background:linear-gradient(180deg,rgba(255
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (prefers-reduced-motion:reduce){.box{animation:none}}
+
+/* 1980-96 card */
+.ps-v1{margin-top:16px}
+.ps-run.on{border-color:var(--glow);box-shadow:inset 3px 0 0 var(--accent)}
+.ps-v1~.box .profile{display:none}
