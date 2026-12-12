@@ -1753,8 +1753,6 @@ function renderPlayer(){
     plOut.className = "ps-fullv"; plOut.setAttribute("style", psVars(ab));
     plOut.insertAdjacentHTML("afterbegin", psPageTop(k, si, ab, [["Player card", `data-pscard="${psFocus(k)}"`, TYPE ? "playoff card" : "the card"], ["Best season", `data-pssea="${(ONE_PK.get(k) || {s: si}).s}"`, S[(ONE_PK.get(k) || {s: si}).s]], ["WOWY", `data-pswv="${(psSeasonTeam(k, si) || {}).ab}|${si}"`, `${S[si]} with and without him`]]));
     psBindTop(k);
-    plOut.insertAdjacentHTML("afterbegin", `<div class="ps-bar"><button type="button" class="ps-back">‹ Player card</button><div class="ps-barid">${logoImg(ab, h ? h.s : LATEST)}<strong>${esc(DATA.names[k])}</strong><span>Full profile</span></div></div>`);
-    plOut.querySelector(".ps-back").onclick = () => psWarp(k, "Player card", () => { PLV.full = false; renderPlayer(); });
   } else { plOut.className = ""; plOut.removeAttribute("style"); }
 }
 
@@ -1998,7 +1996,7 @@ function seasonCard(k, s, tl, rsR, poR, myRank){
     const q = Math.max(0, Math.min(99, Math.round(100 * (n - rk) / (n - 1))));
     return `<span class="pctl ${SC_NEUTRAL.has(c) ? "pn" : q >= 90 ? "p90" : q >= 70 ? "p70" : q >= 50 ? "p50" : "p0"}" title="${ord(q)} percentile of ${n} players">${q}</span>`; };
   return `<div class="box scard" id="scard"><div class="sc-top">${faceImgSeason(k, s, team)}<div style="min-width:0">
-      <h2 class="pname">${esc(name)} <span class="ps-yr">${S[s]}${ipTag(s)}</span></h2>
+      <h2 class="pname"><span class="sc-nm">${esc(name)} </span><span class="ps-yr">${S[s]}${ipTag(s)}</span></h2>
       <div class="teamline">${tl.map(([tm]) => tLink(tm, s, `${logoImg(tm, s)}${esc(team === tm && tl.length === 1 ? teamName(tm, s) : tm)}`)).join(" · ")} <span class="muted">· ${recTxt(team, s)}</span></div>
       ${facts.length ? `<p class="sc-facts">${facts.join(" · ")}</p>` : ""}</div>
       <div class="seg sm sc-seg" role="group" aria-label="Season type"><button data-sct="0" aria-pressed="${!t}">Regular</button><button data-sct="1" aria-pressed="${!!t}" ${poR.length ? "" : "disabled"}>Playoffs</button></div></div>
@@ -2044,7 +2042,8 @@ function renderPlayerSeason(k, s){
   const live = s === LATEST && TYPE === 0 && typeof CUR !== "undefined" && CUR && Date.now() >= +CUR.seasonStart;
   const mainAb = tl.length ? tl[0][0] : AB(P.tm[main]);
   const top = psPageTop(k, s, mainAb, [["WOWY", `data-pswv="${mainAb}|${s}"`, `${mainAb} ${S[s]} with and without him`], ["Player card", `data-pscard="${s}"`, `${S[s]} card`], ["Full profile", `data-psfull="1"`, "every season"]]);
-  plOut.innerHTML = top + nav + seasonCard(k, s, tl, rsR, poR, myRank) + `<div class="box"><div class="stints">${teamLine}</div>${hlLinks(k, s, poR.length > 0)}${ctx ? `<p class="note" style="margin-bottom:0">${ctx}</p>` : ""}</div>
+  const hl = hlLinks(k, s, poR.length > 0);
+  plOut.innerHTML = top + nav + seasonCard(k, s, tl, rsR, poR, myRank) + (tl.length > 1 || hl ? `<div class="box">${tl.length > 1 ? `<div class="stints">${teamLine}</div>` : ""}${hl}${ctx ? `<p class="note" style="margin-bottom:0">${ctx}</p>` : ""}</div>` : ctx ? `<p class="note ps-ctx">${ctx}</p>` : "") + `
     ${ceBox}${TYPE === 0 && c1 ? `<div class="box" id="st-box"></div>` : ""}${boxBox}${live ? `<div id="pl-live"></div>` : ""}
     <div class="box"><h2>On / off <small>${S[s]} · team net rating per 100 possessions with him on vs. off the floor · garbage time out</small></h2><div id="ps-onoff"><div class="msg">Loading on/off…</div></div></div>
     ${ptB}${TYPE ? "" : facBox(k, s)}${dptB}${simSeasonBox(k, s)}${playoffSeriesBox(k, s)}`;
@@ -2752,10 +2751,25 @@ async function feedNBA(day){
 }
 // pregame prediction from the model, using each team's latest season in the data
 const isCurGame = g => typeof CUR !== "undefined" && CUR && CUR.ready() && g.start >= CUR.seasonStart;
+// schedule terms (held out on 1997-98..2025-26 with availability in: log loss 0.5950 -> 0.5931, picks unchanged): second night of a
+// back-to-back (home -1.43 pts, road +1.96 to the home side) and altitude (Denver / Utah at home +1.36); centered on how often
+// each happens, so an unknown schedule adds nothing. A team "played yesterday" if ESPN lists it on the day before the game.
+const GSCHED = {b2bH: -1.433, mH: 0.1547, b2bA: 1.956, mA: 0.2891, alt: 1.355, mAlt: 0.0673}, PLAYED = new Map();
+const prevDayKey = d => { const x = new Date(d); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - 1); return [isoDay(x), x]; };
+async function ensurePlayed(day){
+  const [k, x] = prevDayKey(day); if (PLAYED.has(k)) return;
+  try { const L = REC_DAYS.has(k) ? REC_DAYS.get(k) : await feedESPN(x); if (L){ REC_DAYS.set(k, L); PLAYED.set(k, new Set(L.flatMap(g => [g.home.ab, g.away.ab]))); } } catch (e) {}
+}
+function schedAdj(g){
+  let a = ((g.home.ab === "DEN" || g.home.ab === "UTA") ? 1 : 0) - GSCHED.mAlt; a *= GSCHED.alt;
+  const P_ = PLAYED.get(prevDayKey(g.start)[0]);
+  if (P_) a += GSCHED.b2bH * ((P_.has(g.home.ab) ? 1 : 0) - GSCHED.mH) + GSCHED.b2bA * ((P_.has(g.away.ab) ? 1 : 0) - GSCHED.mA);
+  return a;
+}
 function gamePred(g){
   if (typeof CUR !== "undefined" && CUR && g.start >= CUR.seasonStart){      // this season: the current-season model
     if (!CUR.ready()) return null;                                          // (roster Chip Equity blended with the record so far)
-    const r = CUR.gameProb(g.home.ab, g.away.ab, false);
+    const r = CUR.gameProb(g.home.ab, g.away.ab, false, schedAdj(g));
     return r ? {pHome: r.pHome, margin: r.margin} : null;
   }
   const s = LATEST, ih = M.teamRow(DATA.abbrs.indexOf(g.home.ab), s, 0), ia = M.teamRow(DATA.abbrs.indexOf(g.away.ab), s, 0);
@@ -2783,6 +2797,7 @@ async function renderGames(){
   const when = day.toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"});
   if (!games.length){ gmOut.innerHTML = `<div class="msg">No NBA games on ${esc(when)}.</div>`; return; }
   games.sort((a,b)=>a.start-b.start); window.__gmList = games;
+  await ensurePlayed(day);
   const PK = games.some(g => g.state === "post") ? await getPicks() : null;
   const baseThrough = PK && PK.base ? PK.base.through : null;
   const logo = t => t.logo ? `<img src="${esc(t.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'logo badge',textContent:'${esc(t.ab)}'}))">` : logoImg(t.ab, LATEST);
@@ -3184,10 +3199,10 @@ const CUR = (() => {
     let x = 0; for (const [id, mpg, v, nm] of A.p) if (ids.has(id) || (nm && nms.has(norm(nm)))) x += Math.min(mpg, 40) / 48 * v;
     return x - A.sbar;
   }
-  function gameProb(abH, abA, neutral){
+  function gameProb(abH, abA, neutral, extra){
     const H = st.teams && st.teams[abH], A = st.teams && st.teams[abA]; if (!H || !A) return null;
     const av = C.avail ? C.avail.beta * (availDelta(abH) - availDelta(abA)) : 0;
-    const sg = stageFor(Math.min(H.gp||0, A.gp||0)), hca = neutral ? 0 : sg.hca, d = H.rating - A.rating + hca + av;
+    const sg = stageFor(Math.min(H.gp||0, A.gp||0)), hca = neutral ? 0 : sg.hca, d = H.rating - A.rating + hca + av + (neutral ? 0 : (extra || 0));
     return {pHome: Phi(d/sg.sigma), margin: d, sigma: sg.sigma, hca: sg.hca, avail: av};
   }
   function seriesProb(abHome, abOther, neutral){              // best of 7, 2-2-1-1-1, first team has home court
