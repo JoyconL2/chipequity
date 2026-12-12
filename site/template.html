@@ -2751,25 +2751,10 @@ async function feedNBA(day){
 }
 // pregame prediction from the model, using each team's latest season in the data
 const isCurGame = g => typeof CUR !== "undefined" && CUR && CUR.ready() && g.start >= CUR.seasonStart;
-// schedule terms (held out on 1997-98..2025-26 with availability in: log loss 0.5950 -> 0.5931, picks unchanged): second night of a
-// back-to-back (home -1.43 pts, road +1.96 to the home side) and altitude (Denver / Utah at home +1.36); centered on how often
-// each happens, so an unknown schedule adds nothing. A team "played yesterday" if ESPN lists it on the day before the game.
-const GSCHED = {b2bH: -1.433, mH: 0.1547, b2bA: 1.956, mA: 0.2891, alt: 1.355, mAlt: 0.0673}, PLAYED = new Map();
-const prevDayKey = d => { const x = new Date(d); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - 1); return [isoDay(x), x]; };
-async function ensurePlayed(day){
-  const [k, x] = prevDayKey(day); if (PLAYED.has(k)) return;
-  try { const L = REC_DAYS.has(k) ? REC_DAYS.get(k) : await feedESPN(x); if (L){ REC_DAYS.set(k, L); PLAYED.set(k, new Set(L.flatMap(g => [g.home.ab, g.away.ab]))); } } catch (e) {}
-}
-function schedAdj(g){
-  let a = ((g.home.ab === "DEN" || g.home.ab === "UTA") ? 1 : 0) - GSCHED.mAlt; a *= GSCHED.alt;
-  const P_ = PLAYED.get(prevDayKey(g.start)[0]);
-  if (P_) a += GSCHED.b2bH * ((P_.has(g.home.ab) ? 1 : 0) - GSCHED.mH) + GSCHED.b2bA * ((P_.has(g.away.ab) ? 1 : 0) - GSCHED.mA);
-  return a;
-}
 function gamePred(g){
   if (typeof CUR !== "undefined" && CUR && g.start >= CUR.seasonStart){      // this season: the current-season model
     if (!CUR.ready()) return null;                                          // (roster Chip Equity blended with the record so far)
-    const r = CUR.gameProb(g.home.ab, g.away.ab, false, schedAdj(g));
+    const r = CUR.gameProb(g.home.ab, g.away.ab, false);
     return r ? {pHome: r.pHome, margin: r.margin} : null;
   }
   const s = LATEST, ih = M.teamRow(DATA.abbrs.indexOf(g.home.ab), s, 0), ia = M.teamRow(DATA.abbrs.indexOf(g.away.ab), s, 0);
@@ -2797,7 +2782,6 @@ async function renderGames(){
   const when = day.toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"});
   if (!games.length){ gmOut.innerHTML = `<div class="msg">No NBA games on ${esc(when)}.</div>`; return; }
   games.sort((a,b)=>a.start-b.start); window.__gmList = games;
-  await ensurePlayed(day);
   const PK = games.some(g => g.state === "post") ? await getPicks() : null;
   const baseThrough = PK && PK.base ? PK.base.through : null;
   const logo = t => t.logo ? `<img src="${esc(t.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'logo badge',textContent:'${esc(t.ab)}'}))">` : logoImg(t.ab, LATEST);
@@ -3190,20 +3174,10 @@ const CUR = (() => {
     T.wActual = gp/(gp+prm.k); T.rating = (gp*mov + prm.k*T.preseason)/(gp+prm.k);
   }
   const stageFor = gp => prm.stages.find(s=>gp>=s.lo && gp<=s.hi) || prm.stages[prm.stages.length-1];
-  // who's available tonight (cur/avail.py): each regular's minutes x (prior CEPM - replacement) over the regulars who can
-  // play (not listed out by ESPN, still on the roster), against the team's average over its games so far. Tested on
-  // 1997-98 to 2025-26 with each season held out: picks 67.70% -> 68.06%, log loss 0.5982 -> 0.5950.
-  function availDelta(ab){
-    const A = C.avail && C.avail.teams && C.avail.teams[ab], T = st.teams && st.teams[ab]; if (!A || !T) return 0;
-    const ok = T.players.filter(p => !p.out), ids = new Set(ok.filter(p => p.rec).map(p => +p.rec[0])), nms = new Set(ok.map(p => norm(p.name)));
-    let x = 0; for (const [id, mpg, v, nm] of A.p) if (ids.has(id) || (nm && nms.has(norm(nm)))) x += Math.min(mpg, 40) / 48 * v;
-    return x - A.sbar;
-  }
-  function gameProb(abH, abA, neutral, extra){
+  function gameProb(abH, abA, neutral){
     const H = st.teams && st.teams[abH], A = st.teams && st.teams[abA]; if (!H || !A) return null;
-    const av = C.avail ? C.avail.beta * (availDelta(abH) - availDelta(abA)) : 0;
-    const sg = stageFor(Math.min(H.gp||0, A.gp||0)), hca = neutral ? 0 : sg.hca, d = H.rating - A.rating + hca + av + (neutral ? 0 : (extra || 0));
-    return {pHome: Phi(d/sg.sigma), margin: d, sigma: sg.sigma, hca: sg.hca, avail: av};
+    const sg = stageFor(Math.min(H.gp||0, A.gp||0)), hca = neutral ? 0 : sg.hca, d = H.rating - A.rating + hca;
+    return {pHome: Phi(d/sg.sigma), margin: d, sigma: sg.sigma, hca: sg.hca};
   }
   function seriesProb(abHome, abOther, neutral){              // best of 7, 2-2-1-1-1, first team has home court
     const g = gameProb(abHome, abOther, false); if (!g) return null;
