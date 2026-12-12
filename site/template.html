@@ -1327,7 +1327,7 @@ function simCareerBox(k){
   return `<div class="box"><h2>Similar players <small>closest careers since 1996-97: the average of each player's regular seasons with 1,000+ possessions (Chip Equity offense and defense, box score per 75, shot diet, usage), each season against its own league</small></h2><div class="tscroll"><table>
     <thead><tr><th class="l">Player</th><th>Seasons</th><th>Match</th></tr></thead><tbody>${top.map(({c, d}) => `<tr><td class="l"><div class="who">${faceImg(c.k, "sm")}<span class="n">${pLink(c.k, esc(DATA.names[c.k]))}</span></div></td><td>${S[c.s0].slice(0, 4)}–${S[c.s1].slice(5)}</td><td><strong>${simPct(d, med)}%</strong></td></tr>`).join("")}</tbody></table></div></div>`;
 }
-function renderPlayer(){
+function renderPlayerFull(){
   syncPlStat(); syncCurTeams();
   const k = findPlayer(plQ.value);
   plStat.closest(".field").hidden = false;
@@ -1392,6 +1392,286 @@ function renderPlayer(){
   v1CareerBox(k);
   const dSel = document.getElementById("dpt-season"); if (dSel) dSel.onchange = () => { document.getElementById("dpt-out").innerHTML = defBox(k, +dSel.value); };
   lineChart(document.getElementById("pl-chart"), [{name:DATA.names[k], pts: rows.map(i=>({x:P.s[i], y:rowVal(i,plStat.value), sub:playerTeams(k, P.s[i], AB(P.tm[i])).map(t=>t[0]).join("/")}))}], STATS[plStat.value], {bands});
+}
+
+/* =====================================================================
+   PLAYER STORY: the card you scroll through before the full profile
+   hero (3D team logo + headshot) -> box score + Chip Equity -> best traits
+   (offense / defense) -> Chip Equity over time -> "full profile" transition
+   ===================================================================== */
+const PS_TC = {ATL:["#E03A3E","#C1D32F"],BKN:["#000000","#FFFFFF"],BOS:["#007A33","#BA9653"],CHA:["#1D1160","#00788C"],CHH:["#1D1160","#00788C"],
+  CHI:["#CE1141","#000000"],CLE:["#860038","#FDBB30"],DAL:["#00538C","#B8C4CA"],DEN:["#0E2240","#FEC524"],DET:["#C8102E","#1D42BA"],
+  GSW:["#1D428A","#FFC72C"],HOU:["#CE1141","#C4CED4"],IND:["#002D62","#FDBB30"],LAC:["#C8102E","#1D428A"],LAL:["#552583","#FDB927"],
+  MEM:["#5D76A9","#12173F"],MIA:["#98002E","#F9A01B"],MIL:["#00471B","#EEE1C6"],MIN:["#0C2340","#78BE20"],NJN:["#002A60","#CD1041"],
+  NOH:["#00778B","#E56020"],NOK:["#00778B","#E56020"],NOP:["#0C2340","#C8102E"],NYK:["#006BB6","#F58426"],OKC:["#007AC1","#EF3B24"],
+  ORL:["#0077C0","#C4CED4"],PHI:["#006BB6","#ED174C"],PHX:["#1D1160","#E56020"],POR:["#E03A3E","#000000"],SAC:["#5A2D81","#63727A"],
+  SAS:["#C4CED4","#000000"],SEA:["#00653A","#FFC200"],TOR:["#CE1141","#000000"],UTA:["#002B5C","#F9A01B"],VAN:["#00B2A9","#E43C40"],WAS:["#002B5C","#E31837"]};
+let PLV = {k: -1, full: false, s: null, part: "r"};
+const psTier = q => q == null ? "" : q >= 90 ? "t90" : q >= 70 ? "t70" : q >= 50 ? "t50" : "t0";   // same bands as the site's percentile badges
+let PS_IO = null;
+const PS_POOL = new Map();
+const psRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const psLum = h => { const [r, g, b] = psRgb(h); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
+function psVars(ab){
+  const [a, b] = PS_TC[ab] || ["#ff2a3d", "#ffffff"], glow = psLum(a) < 0.1 ? b : a, [r, g, bl] = psRgb(glow), [ar, ag, ab2] = psRgb(a);
+  return `--tc:${a};--tc2:${b};--glow:${glow};--g60:rgba(${r},${g},${bl},.6);--g35:rgba(${r},${g},${bl},.35);--g15:rgba(${r},${g},${bl},.15);--tcd:rgba(${ar},${ag},${ab2},.55)`;
+}
+const psLogoSrc = (ab, s) => { if (!ab || isDefunct(ab, s)) return null; const tid = DATA.teamIds[DATA.abbrs.indexOf(ab)]; return tid ? `https://cdn.nba.com/logos/nba/${tid}/global/L/logo.svg` : null; };
+function psLogo(ab, s, layers){
+  const src = psLogoSrc(ab, s), L = [];
+  if (src) for (let i = layers - 1; i >= 0; i--) L.push(`<img class="${i ? "d" : "f"}" style="--z:${i}" src="${src}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('nologo')">`);
+  return `<div class="ps-logo${src ? "" : " nologo"}" aria-hidden="true">${L.join("")}<span class="ps-lt">${esc(ab || "")}</span></div>`;
+}
+/* ---------- numbers ---------- */
+function psAgg(rows){ const a = {gp:0, sec:0, pts:0, reb:0, ast:0, stl:0, blk:0, tov:0, fg2a:0, fg3a:0, fg3m:0, fg2m:0, fta:0, ftm:0, oreb:0, dreb:0, pos:0};
+  for (const i of rows) for (const c in a) a[c] += (P[c] && P[c][i]) || 0; return a; }
+const psMin = si => si === LATEST && INPROG ? ipFloor() : 1000;
+function psPool(si){
+  if (PS_POOL.has(si)) return PS_POOL.get(si);
+  const by = new Map(); for (let i = 0; i < P.p.length; i++) if (P.s[i] === si && P.t[i] === 0) (by.get(P.p[i]) || by.set(P.p[i], []).get(P.p[i])).push(i);
+  const out = [...by.values()].map(psAgg).filter(a => a.pos >= psMin(si)); PS_POOL.set(si, out); return out;
+}
+const psSeasonRows = (k, s) => (rowsByPlayer[k] || []).filter(i => P.s[i] === s && P.t[i] === 0);
+function psSeasons(k){ const ss = []; for (const i of (rowsByPlayer[k] || [])) if (P.t[i] === 0 && !ss.includes(P.s[i])) ss.push(P.s[i]); return ss.sort((a, b) => a - b); }
+function psFocus(k){ const ss = psSeasons(k); for (let j = ss.length - 1; j >= 0; j--) if (psAgg(psSeasonRows(k, ss[j])).pos >= psMin(ss[j])) return ss[j]; return ss[ss.length - 1]; }
+const psFga = a => a.fg2a + a.fg3a, psTsa = a => psFga(a) + 0.44 * a.fta;
+const BOXT = [
+  {lab:"3-point rate", f:a => psFga(a) >= 150 ? 100 * a.fg3a / psFga(a) : NaN, t:v => v.toFixed(0) + "% of shots (3PAr)"},
+  {lab:"Free-throw rate", f:a => psFga(a) >= 150 ? a.fta / psFga(a) : NaN, t:v => v.toFixed(2) + " FTA per FGA"},
+  {lab:"Playmaking", f:a => 75 * a.ast / a.pos, t:v => v.toFixed(1) + " ast / 75"},
+  {lab:"Ball security", f:a => { const d = psTsa(a) + a.ast + a.tov; return d >= 200 ? 100 * a.tov / d : NaN; }, t:v => v.toFixed(1) + "% turnover rate", low:true},
+  {lab:"Offensive glass", f:a => 75 * a.oreb / a.pos, t:v => v.toFixed(1) + " oreb / 75"},
+];
+function psTraits(k, si){
+  const off = [], def = [], mine = psAgg(psSeasonRows(k, si)), pool = psPool(si);
+  const add = (side, lab, v, txt, pc) => { if (Number.isFinite(v) && pc != null) side.push({lab, txt, pc: Math.max(1, Math.min(99, pc))}); };
+  // scoring potency: volume and efficiency together = points per 75, scaled by his true shooting relative to the league that season
+  const lgTs = (() => { let p = 0, t = 0; for (const x of pool){ p += x.pts; t += psTsa(x); } return t ? p / (2 * t) : 0.56; })();
+  const potMin = si === LATEST && INPROG ? 60 : 200, pot = a => psTsa(a) >= potMin ? (75 * a.pts / a.pos) * ((a.pts / (2 * psTsa(a))) / lgTs) : NaN, pv = pot(mine);
+  if (Number.isFinite(pv)){ const ts = 100 * mine.pts / (2 * psTsa(mine)), rel = ts - 100 * lgTs;
+    add(off, "Scoring potency", pv, `${(75 * mine.pts / mine.pos).toFixed(1)} pts / 75 on ${ts.toFixed(1)}% TS (${rel >= 0 ? "+" : ""}${rel.toFixed(1)} vs league)`, poolPct(pool, pot, pv)); }
+  for (const t of BOXT){ const v = t.f(mine); add(off, t.lab, v, Number.isFinite(v) ? t.t(v) : "", poolPct(pool, t.f, v, t.low)); }
+  // shot diet from play-by-play + shot charts
+  const pr = PTSETS[0].MAP.get(k * 64 + si);
+  if (pr){ const PC_ = PTSETS[0].PTC, pp = (PTSETS[0].SEASON.get(si) || []).filter(r => r[PC_.pos] >= psMin(si));
+    const tot = r => r[PC_.rim_fga] + r[PC_.mid_fga] + r[PC_.three_fga] + r[PC_.transition_fga] + r[PC_.putback_fga];
+    const rim = r => tot(r) >= 150 ? 100 * (r[PC_.rim_fga] + r[PC_.putback_fga]) / tot(r) : NaN;
+    const selfc = r => { const hc = r[PC_.rim_fga] + r[PC_.mid_fga] + r[PC_.three_fga]; return hc >= 150 ? 100 * (r[PC_.rim_self75] + r[PC_.mid_self75] + r[PC_.three_self75]) / (75 * hc / r[PC_.pos]) : NaN; };
+    const trn = r => 75 * r[PC_.transition_fga] / r[PC_.pos];
+    for (const [lab, f, t] of [["Rim pressure", rim, v => v.toFixed(0) + "% of shots at the rim"], ["Self-creation", selfc, v => v.toFixed(0) + "% of half-court shots self-made"], ["Transition", trn, v => v.toFixed(1) + " transition shots / 75"]]){
+      const v = f(pr); add(off, lab, v, Number.isFinite(v) ? t(v) : "", poolPct(pp, f, v)); }
+  }
+  // defense: play-by-play events, matchup tracking, the defensive half of Chip Equity
+  const dr = DPTMAP.get((k * 64 + si) * 2);
+  if (dr){ const pool2 = DPTPOOL.get(si * 2) || [], dv = DEV(dr), pick = key => dv.find(x => x.key === key);
+    const G = (r, c) => r[DPC[c]], p75 = (r, x) => 75 * x / Math.max(1, G(r, "pos"));
+    const hawk = r => p75(r, G(r, "stl_int") + G(r, "stl_strip"));
+    add(def, "Rim protection", pick("rim").v, pick("rim").v.toFixed(2) + " rim blocks / 75", poolPct(pool2, x => DEV(x).find(y => y.key === "rim").v, pick("rim").v));
+    add(def, "Ball hawking", hawk(dr), hawk(dr).toFixed(2) + " steals / 75", poolPct(pool2, hawk, hawk(dr)));
+    if (!pick("chg").na) add(def, "Charges drawn", pick("chg").v, pick("chg").v.toFixed(2) + " / 75", poolPct(pool2, x => DEV(x).find(y => y.key === "chg").v, pick("chg").v));
+    add(def, "Defensive glass", pick("dreb").v, pick("dreb").v.toFixed(1) + " dreb / 75", poolPct(pool2, x => DEV(x).find(y => y.key === "dreb").v, pick("dreb").v));
+    add(def, "Foul discipline", pick("sf").v, pick("sf").v.toFixed(2) + " shooting fouls / 75", poolPct(pool2, x => DEV(x).find(y => y.key === "sf").v, pick("sf").v, true));
+  }
+  const mu = DMUMAP.get((k * 64 + si) * 2);
+  if (mu){ const v = DMV(mu), mp = DMUPOOL.get(si * 2) || [];
+    add(def, "Matchup stopping", v.pts, v.pts.toFixed(1) + " pts allowed / 100", poolPct(mp, x => DMV(x).pts, v.pts, true));
+    add(def, "Guards the best", v.usg, v.usg.toFixed(1) + "% usage of his matchups", poolPct(mp, x => DMV(x).usg, v.usg)); }
+  const c1 = M.rwOf(k, si, 1);
+  if (c1 && c1.drank) def.unshift({lab:"Defensive impact", txt:`${pm(c1.d)} defensive Chip Equity`, pc: pctOf({rank: c1.drank, n: c1.n}), ce:true});
+  if (c1 && c1.orank) off.unshift({lab:"Offensive impact", txt:`${pm(c1.o)} offensive Chip Equity`, pc: pctOf({rank: c1.orank, n: c1.n}), ce:true});
+  off.sort((a, b) => b.pc - a.pc); def.sort((a, b) => b.pc - a.pc);
+  return {off, def};
+}
+/* the team he played most for in a season; his current team (and "Active") when it's the season being played */
+function psSeasonTeam(k, si){
+  const h = homeTeamOf(k);
+  if (h && h.now && si === LATEST) return {ab: h.ab, s: LATEST, active: true, also: []};
+  const by = new Map(); for (const i of psSeasonRows(k, si)) for (const [ab, n] of playerTeams(k, si, AB(P.tm[i]))) by.set(ab, Math.max(by.get(ab) || 0, n || P.gp[i]));
+  const L = [...by].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  return {ab: L[0] || (h ? h.ab : ""), s: si, active: false, also: L.slice(1)};
+}
+/* ---------- markup ---------- */
+const psCnt = (v, kind) => `<b data-count="${v}" data-kind="${kind}">${kind === "pm" ? pm(v) : kind === "pct" ? v.toFixed(1) + "%" : kind === "int" ? Math.round(v) : v.toFixed(1)}</b>`;
+function psHero(k, si){
+  const ss = psSeasons(k), h = psSeasonTeam(k, si), res = playerResume(k), one = ONE_PK.get(k);
+  const tname = h.active ? curTeamName(h.ab) : teamName(h.ab, si), nm = DATA.names[k].split(" "), last = nm.length > 1 ? nm.slice(1).join(" ") : nm[0], first = nm.length > 1 ? nm[0] : "";
+  const span = ss.length ? `${S[ss[0]].slice(0, 4)}–${playingNow(k) ? CUR_SEASON.slice(0, 4) : S[ss[ss.length - 1]].slice(0, 4)}` : "";
+  const chips = [span, `${ss.length} season${ss.length > 1 ? "s" : ""}`, res.titles ? `${res.titles}× champion` : res.finals ? `${res.finals} Finals trip${res.finals > 1 ? "s" : ""}` : "",
+    one && one.rank && one.rank <= 250 ? `#${one.rank} single season ever` : "", h.also.length ? `Also ${h.also.join(", ")} in ${S[si]}` : ""].filter(Boolean);
+  const layers = matchMedia("(max-width:899px),(hover:none)").matches ? 6 : 12;
+  return `<section class="ps-hero" id="ps-hero">
+    <div class="ps-bg" aria-hidden="true"><div class="ps-grid"></div><div class="ps-sweep"></div></div>
+    <div class="ps-stage" aria-hidden="true"><div class="ps-tilt"><div class="ps-spin">${psLogo(h.ab, si, layers)}</div></div></div>
+    <div class="ps-facewrap">${faceImgSeason(k, si, h.ab, "ps-face")}</div>
+    <div class="ps-id">
+      <div class="ps-team">${tLink(h.ab, si, `${logoImg(h.ab, si)}<span>${esc(tname)}</span>`)}${h.active ? `<em>Active</em>` : `<em class="ps-yr">${S[si]}</em>`}</div>
+      <h2 class="ps-name" style="--nl:${Math.max(4, ...last.split(/[- ]/).map((x, j, A) => x.length + (A.length > 1 ? 1 : 0)))}">${first ? `<span>${esc(first)}</span>` : ""}<b>${esc(last)}</b></h2>
+      <div class="ps-chips">${chips.map(c => `<span>${esc(c)}</span>`).join("")}</div>
+    </div>
+    <a href="#ps-card" class="ps-cue" aria-label="Scroll to his numbers"><i></i>Scroll</a>
+  </section>`;
+}
+function psCardSec(k, si){
+  const a = psAgg(psSeasonRows(k, si)), g = a.gp || 1, car = psAgg((rowsByPlayer[k] || []).filter(i => P.t[i] === 0)), cg = car.gp || 1, c1 = M.rwOf(k, si, 1), one = ONE_PK.get(k);
+  const ts = x => psTsa(x) ? 100 * x.pts / (2 * psTsa(x)) : NaN;
+  const st = [["PTS", a.pts / g, "1"], ["REB", a.reb / g, "1"], ["AST", a.ast / g, "1"], ["STL", a.stl / g, "1"], ["BLK", a.blk / g, "1"], ["TS%", ts(a), "pct"],
+    ["3P%", a.fg3a >= 50 ? 100 * a.fg3m / a.fg3a : NaN, "pct"], ["MIN", a.sec / 60 / g, "1"], ["GP", a.gp, "int"]];
+  const cell = ([l, v, kd], j) => `<div class="ps-st ps-r" style="--d:${j * 45}ms">${Number.isFinite(v) ? psCnt(v, kd) : "<b>–</b>"}<span>${l}</span></div>`;
+  const pc = c1 ? pctOf(c1) : null, R = 46, C = 2 * Math.PI * R;
+  const od = (lab, v, rk) => { const w = Math.min(50, Math.abs(v) / 6 * 50);
+    return `<div class="ps-od"><div class="ps-odl"><span>${lab}</span><strong>${pm(v)}</strong>${rk && c1 ? `<em class="${psTier(pctOf({rank: rk, n: c1.n}))}">${ord(pctOf({rank: rk, n: c1.n}))}</em>` : ""}</div>
+      <div class="ps-odt"><i style="--w:${w}%;${v >= 0 ? "left:50%" : `right:50%`}" class="${v >= 0 ? "p" : "n"}"></i></div></div>`; };
+  const ceP = c1 ? `<div class="ps-panel ps-ce ps-r" style="--d:120ms">
+      <div class="ps-ceh"><span class="ps-tag">Chip Equity · ${S[si]}${si === LATEST && INPROG ? " so far" : ""}</span></div>
+      <div class="ps-cebig">
+        <div class="ps-cev">${psCnt(c1.r, "pm")}<span>points per 100 possessions over an average player</span></div>
+        ${pc != null ? `<svg class="ps-ring ${psTier(pc)}" viewBox="0 0 110 110" role="img" aria-label="${ord(pc)} percentile"><circle cx="55" cy="55" r="${R}" class="bg"></circle><circle cx="55" cy="55" r="${R}" class="fg" style="--c:${C.toFixed(1)};--o:${(C * (1 - pc / 100)).toFixed(1)}"></circle><text x="55" y="58">${pc}</text><text x="55" y="76" class="s">PCTL</text></svg>` : ""}
+      </div>
+      ${od("Offense", c1.o, c1.orank)}${od("Defense", c1.d, c1.drank)}
+      <p class="ps-foot">${c1.rank ? `${ord(c1.rank)} of ${c1.n.toLocaleString()} qualified players that season.` : ""}${one ? ` Career best: <strong>${pm(one.r)}</strong> in ${seasonLink(k, one.s, S[one.s])}${one.rank ? `, ${ord(one.rank)} all-time` : ""}.` : ""}</p>
+    </div>` : `<div class="ps-panel ps-ce ps-r"><p class="muted">Not enough possessions in ${S[si]} for a Chip Equity rating.</p></div>`;
+  return `<div class="ps-cards">
+    <div class="ps-panel ps-box ps-r">
+      <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} per game</span>${seasonLink(k, si, "Season page ›")}</div>
+      <div class="ps-stats">${st.map(cell).join("")}</div>
+      <p class="ps-foot">Career: <strong>${(car.pts / cg).toFixed(1)}</strong> pts · <strong>${(car.reb / cg).toFixed(1)}</strong> reb · <strong>${(car.ast / cg).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp.toLocaleString()} games</p>
+    </div>${ceP}</div>`;
+}
+function psTraitSec(k, si){
+  const {off, def} = psTraits(k, si);
+  if (!off.length && !def.length) return `<p class="muted">No play-type data for ${S[si]}.</p>`;
+  const best = off.map(t => ({...t, side: "Offense"})).concat(def.map(t => ({...t, side: "Defense"}))).filter(t => !t.ce).sort((a, b) => b.pc - a.pc).slice(0, 3);
+  const tier = q => q >= 90 ? "Elite" : q >= 75 ? "Strong" : q >= 50 ? "Solid" : "Below average";
+  const meter = (t, j) => `<div class="ps-m ps-r ${psTier(t.pc)}" style="--d:${j * 50}ms"><span class="ps-ml">${esc(t.lab)}</span><span class="ps-mq">${ord(t.pc)}</span><div class="ps-tr"><i style="--w:${t.pc}"></i></div><span class="ps-mv">${esc(t.txt)}</span></div>`;
+  return `${best.length ? `<div class="ps-best">${best.map((t, j) => `<div class="ps-bc ps-r ${psTier(t.pc)}" style="--d:${j * 90}ms"><span class="ps-side">${t.side}</span><div class="ps-bq">${psCnt(t.pc, "int")}<sup>${ord(t.pc).replace(/^\d+/, "")}</sup></div><strong>${esc(t.lab)}</strong><span class="ps-bt">${tier(t.pc)} · ${esc(t.txt)}</span></div>`).join("")}</div>` : ""}
+    <div class="ps-split">
+      <div class="ps-panel ps-side-o"><h4><i></i>Offense</h4>${off.map(meter).join("") || `<p class="muted">No offensive data.</p>`}</div>
+      <div class="ps-panel ps-side-d"><h4><i></i>Defense</h4>${def.map(meter).join("") || `<p class="muted">No defensive data.</p>`}</div>
+    </div>
+    <p class="ps-foot">Percentiles among players with ${psMin(si).toLocaleString()}+ possessions in ${S[si]}. Scoring potency is points per 75 possessions weighted by true shooting relative to the league average. Shot types come from play-by-play and shot charts; matchup numbers from NBA.com tracking (2017-18 on).</p>`;
+}
+function psDyn(k, si){
+  return `<section class="ps-sec" id="ps-card"><header class="ps-h"><span class="ps-k">01</span><h3>The card</h3>
+      <label class="ps-sel"><span class="sr">Season</span><select id="ps-season">${psSeasons(k).slice().reverse().map(s => `<option value="${s}"${s === si ? " selected" : ""}>${S[s]}</option>`).join("")}</select></label></header>
+      ${psCardSec(k, si)}</section>
+    <section class="ps-sec"><header class="ps-h"><span class="ps-k">02</span><h3>Best traits <small>${S[si]} · offense and defense</small></h3></header>${psTraitSec(k, si)}</section>`;
+}
+function renderStory(k){
+  const si = PLV.k === k && PLV.s != null && psSeasons(k).includes(PLV.s) ? PLV.s : psFocus(k);
+  const fresh = !plOut.querySelector(".ps") || PLV.k !== k || plOut.dataset.psk !== String(k);
+  if (PLV.k !== k) PLV = {k, full: false, s: si, part: "r"}; else PLV.s = si;
+  const ab = psSeasonTeam(k, si).ab;
+  document.getElementById("p-players").classList.add("ps-story");
+  plOut.className = ""; plOut.removeAttribute("style");
+  plOut.innerHTML = `<div class="ps" style="${psVars(ab)}">${psHero(k, si)}
+    <div id="ps-dyn">${psDyn(k, si)}</div>
+    <section class="ps-sec"><header class="ps-h"><span class="ps-k">03</span><h3>Chip Equity over time <small>each season (bars) and the 3-year window (line) · points per 100 possessions</small></h3></header>
+      <div class="ps-panel ps-r"><div class="seg sm ps-parts" role="group" aria-label="Side of the ball">${[["r","Total"],["o","Offense"],["d","Defense"]].map(([q, l]) => `<button data-pspart="${q}" aria-pressed="${PLV.part === q}">${l}</button>`).join("")}</div>
+      <div class="ps-chart" id="ps-chart"></div></div></section>
+    <section class="ps-sec ps-endsec"><button class="ps-more ps-r" id="ps-more" type="button">
+      <span class="ps-mlogo">${psLogo(ab, si, 1)}</span>
+      <span class="ps-mt"><small>Everything else</small><strong>Open the full profile</strong><em>Season by season · play types · peaks · WOWY</em></span><span class="ps-arrow" aria-hidden="true">›</span></button></section>
+  </div>`;
+  plOut.dataset.psk = k;
+  psBind(k);
+  // phones: bring the card itself into view, past the header and search
+  if (fresh && matchMedia("(max-width:899px)").matches) setTimeout(() => { const h = document.getElementById("ps-hero"); if (h && h.getBoundingClientRect().top > 80) window.scrollTo({top: h.getBoundingClientRect().top + scrollY - 8, behavior: "smooth"}); }, 80);
+}
+function psBind(k){
+  const root = plOut.querySelector(".ps"); if (!root) return;
+  root.querySelectorAll("[data-pspart]").forEach(b => b.onclick = () => { PLV.part = b.dataset.pspart; root.querySelectorAll("[data-pspart]").forEach(x => x.setAttribute("aria-pressed", x === b)); psChart(k, true); });
+  root.querySelector("#ps-more").onclick = () => psWarp(k, "Full profile", () => { PLV.full = true; renderPlayer(); });
+  root.querySelector(".ps-cue").onclick = e => { e.preventDefault(); const t = document.getElementById("ps-card"); if (t) window.scrollTo({top: t.getBoundingClientRect().top + scrollY - 70, behavior: "smooth"}); };
+  psBind2(k); psObserve(root); psChart(k, false); psHeroFx();
+}
+function psBind2(k){ const sel = document.getElementById("ps-season"); if (sel) sel.onchange = () => { PLV.s = +sel.value; const y = scrollY; renderStory(k); window.scrollTo(0, y); }; }
+/* reveal on scroll: fade/rise, count-ups, meters, ring */
+const PS_REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
+function psCount(el){
+  const v = +el.dataset.count, kd = el.dataset.kind, f = x => kd === "pm" ? pm(x) : kd === "pct" ? x.toFixed(1) + "%" : kd === "int" ? String(Math.round(x)) : x.toFixed(1);
+  if (PS_REDUCED.matches) { el.textContent = f(v); return; }
+  const t0 = performance.now(), D = 900; const step = t => { const q = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - q, 3); el.textContent = f(v * e); if (q < 1) requestAnimationFrame(step); else el.textContent = f(v); };
+  requestAnimationFrame(step);
+}
+function psObserve(root){
+  const secs = root.matches && root.matches(".ps-sec") ? [root] : [...root.querySelectorAll(".ps-sec, .ps-cards, .ps-best, .ps-split")];
+  const go = el => { if (el.classList.contains("in")) return; el.classList.add("in"); el.querySelectorAll("[data-count]").forEach(psCount); };
+  if (!("IntersectionObserver" in window)) { secs.forEach(go); return; }
+  if (!PS_IO) PS_IO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ go(e.target); PS_IO.unobserve(e.target); if (e.target.id === "ps-chart-sec") {} } }), {rootMargin: "0px 0px -12% 0px", threshold: 0.12});
+  secs.forEach(s => PS_IO.observe(s));
+}
+/* hero: scroll parallax + pointer tilt (desktop) */
+let PS_FX = false;
+function psHeroFx(){
+  const hero = document.getElementById("ps-hero"); if (!hero) return;
+  const fine = matchMedia("(hover:hover) and (pointer:fine)").matches;
+  if (fine) hero.onpointermove = e => { const r = hero.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+    hero.style.setProperty("--ry", (x * 26).toFixed(2) + "deg"); hero.style.setProperty("--rx", (-y * 16).toFixed(2) + "deg"); hero.style.setProperty("--fx", (x * -14).toFixed(1) + "px"); };
+  if (fine) hero.onpointerleave = () => { hero.style.setProperty("--ry", "0deg"); hero.style.setProperty("--rx", "0deg"); hero.style.setProperty("--fx", "0px"); };
+  if (PS_FX) { psScroll(); return; } PS_FX = true;
+  let tick = false; window.addEventListener("scroll", () => { if (!tick){ tick = true; requestAnimationFrame(() => { tick = false; psScroll(); }); } }, {passive: true}); psScroll();
+}
+function psScroll(){ const hero = document.getElementById("ps-hero"); if (!hero) return; const r = hero.getBoundingClientRect();
+  const p = Math.max(0, Math.min(1, -r.top / (r.height * 0.9))); hero.style.setProperty("--p", p.toFixed(3)); }
+/* Chip Equity over time: bars (one season) + line (3-year window), drawn to the panel's real width */
+function psChart(k, again){
+  const el = document.getElementById("ps-chart"); if (!el) return;
+  const part = PLV.part, s1 = M.rwSeries(k, 1), s3 = M.rwSeries(k, 3);
+  if (!s1.length && !s3.length) { el.innerHTML = `<p class="muted">No Chip Equity seasons for this player.</p>`; return; }
+  const ss = [...new Set(s1.concat(s3).map(v => v.s))].sort((a, b) => a - b), lo = ss[0], hi = ss[ss.length - 1], n = hi - lo + 1;
+  const W = Math.max(280, el.clientWidth), H = W < 600 ? 250 : 340, pad = {l: 34, r: 10, t: 22, b: 28};
+  const vals = s1.map(v => v[part]).concat(s3.map(v => v[part])), mx = Math.max(2, ...vals.map(Math.abs)) , top = Math.ceil(mx), bot = -Math.max(1, Math.ceil(Math.max(0, ...vals.map(v => -v))));
+  const X = s => pad.l + (s - lo + 0.5) / n * (W - pad.l - pad.r), Y = v => pad.t + (top - v) / (top - bot) * (H - pad.t - pad.b), bw = Math.max(3, (W - pad.l - pad.r) / n * 0.62);
+  const best = s1.reduce((b, v) => !b || v[part] > b[part] ? v : b, null);
+  const gl = []; const stp = (top - bot) > 12 ? 4 : (top - bot) > 6 ? 2 : 1;
+  for (let v = Math.ceil(bot / stp) * stp; v <= top; v += stp) gl.push(`<line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}" class="${v === 0 ? "z" : "g"}"></line><text x="${pad.l - 6}" y="${Y(v) + 4}" class="yl">${v > 0 ? "+" + v : v}</text>`);
+  const every = n > 18 ? 4 : n > 9 ? 2 : 1;
+  const xl = []; for (let s = lo; s <= hi; s++) if ((s - lo) % every === 0) xl.push(`<text x="${X(s)}" y="${H - 8}" class="xl">'${S[s].slice(2, 4)}</text>`);
+  const bars = s1.map((v, j) => { const y0 = Y(0), y1 = Y(v[part]), up = v[part] >= 0;
+    return `<rect class="b ${up ? "p" : "n"}${best && v.s === best.s ? " best" : ""}${v.s === PLV.s ? " sel" : ""}" x="${(X(v.s) - bw / 2).toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(y1 - y0)).toFixed(1)}" style="--d:${j * 28}ms;transform-origin:center ${y0.toFixed(1)}px"></rect>`; }).join("");
+  const line = s3.length > 1 ? `<path class="l3" d="${s3.map((v, j) => `${j ? "L" : "M"}${X(v.s).toFixed(1)} ${Y(v[part]).toFixed(1)}`).join(" ")}" pathLength="1"></path>${s3.map(v => `<circle class="d3" cx="${X(v.s).toFixed(1)}" cy="${Y(v[part]).toFixed(1)}" r="3"></circle>`).join("")}` : "";
+  const bl = best ? `<g class="bl"><text x="${Math.min(W - 60, Math.max(pad.l + 40, X(best.s)))}" y="${Math.max(12, Y(best[part]) - 8)}">${pm(best[part])} · ${S[best.s]}</text></g>` : "";
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Chip Equity by season">${gl.join("")}${bars}${line}${bl}${xl.join("")}</svg>
+    <div class="ps-tip" hidden></div><div class="ps-leg"><span><i class="lb"></i>Single season</span><span><i class="ll"></i>3-year window</span></div>`;
+  const svg = el.querySelector("svg"), tip = el.querySelector(".ps-tip"), by1 = new Map(s1.map(v => [v.s, v])), by3 = new Map(s3.map(v => [v.s, v]));
+  svg.onpointermove = e => { const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width, s = Math.max(lo, Math.min(hi, Math.round(lo + (x - pad.l) / (W - pad.l - pad.r) * n - 0.5)));
+    const a = by1.get(s), b = by3.get(s); if (!a && !b) { tip.hidden = true; return; }
+    tip.hidden = false; tip.innerHTML = `<strong>${S[s]}</strong>${a ? `<span>Season ${pm(a[part])}</span>` : ""}${b ? `<span>3-yr ${pm(b[part])}</span>` : ""}`;
+    tip.style.left = Math.min(r.width - 120, Math.max(0, X(s) / W * r.width - 60)) + "px"; };
+  svg.onpointerleave = () => { tip.hidden = true; };
+  const sec = el.closest(".ps-panel");
+  if (again || PS_REDUCED.matches) { sec.classList.add("in", "drawn"); return; }
+  if ("IntersectionObserver" in window){ const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)){ sec.classList.add("in", "drawn"); io.disconnect(); } }, {threshold: .25}); io.observe(sec); }
+  else sec.classList.add("in", "drawn");
+  if (!psChart.rs){ psChart.rs = true; let w0 = innerWidth; addEventListener("resize", () => { if (Math.abs(innerWidth - w0) < 40) return; w0 = innerWidth; if (document.getElementById("ps-chart") && PLV.k >= 0) psChart(PLV.k, true); }); }
+}
+/* the wipe between the card and the full profile: team colour, red, black panels, the logo spinning in */
+function psWarp(k, label, swap){
+  const h = PLV.k === k && PLV.s != null ? psSeasonTeam(k, PLV.s) : homeTeamOf(k), ab = h ? h.ab : "", go = () => { swap(); const p = document.getElementById("p-players"); window.scrollTo({top: Math.max(0, p.getBoundingClientRect().top + scrollY - 80)}); };
+  if (PS_REDUCED.matches) { go(); return; }
+  const w = document.createElement("div"); w.className = "ps-warp"; w.setAttribute("style", psVars(ab));
+  w.innerHTML = `<i class="w1"></i><i class="w2"></i><i class="w3"></i><div class="ps-wl">${psLogo(ab, h ? h.s : LATEST, 8)}</div><div class="ps-wt"><span>${esc(DATA.names[k])}</span><strong>${esc(label)}</strong></div>`;
+  document.body.appendChild(w); void w.offsetWidth;
+  let done = false; const fin = () => { if (done) return; done = true; go(); w.classList.add("out"); setTimeout(() => w.remove(), 760); };
+  w.onclick = fin; requestAnimationFrame(() => w.classList.add("go")); setTimeout(fin, 980);
+}
+/* the page: card first; the full profile after "Open the full profile" */
+function renderPlayer(){
+  const pan = document.getElementById("p-players");
+  if (TYPE === 0 && PL_SEASON == null){
+    syncPlStat(); syncCurTeams();
+    const k = findPlayer(plQ.value);
+    if (k >= 0 && (rowsByPlayer[k] || []).some(i => P.t[i] === 0) && !(PLV.k === k && PLV.full)) { if (PLV.k !== k) PLV = {k, full: false, s: null, part: "r"}; return renderStory(k); }
+  }
+  pan.classList.remove("ps-story");
+  renderPlayerFull();
+  const k = findPlayer(plQ.value);
+  if (PL_SEASON == null && k >= 0 && PLV.k === k && PLV.full && TYPE === 0){
+    const h = homeTeamOf(k), ab = h ? h.ab : "";
+    plOut.className = "ps-fullv"; plOut.setAttribute("style", psVars(ab));
+    plOut.insertAdjacentHTML("afterbegin", `<div class="ps-bar"><button type="button" class="ps-back">‹ Player card</button><div class="ps-barid">${logoImg(ab, h ? h.s : LATEST)}<strong>${esc(DATA.names[k])}</strong><span>Full profile</span></div></div>`);
+    plOut.querySelector(".ps-back").onclick = () => psWarp(k, "Player card", () => { PLV.full = false; renderPlayer(); });
+  } else { plOut.className = ""; plOut.removeAttribute("style"); }
 }
 
 /* ---------------- ONE PLAYER, ONE SEASON ---------------- */
