@@ -3909,6 +3909,38 @@ document.addEventListener("click", e => {          // any player link opens his 
   e.preventDefault(); if (a.closest("#pl-out.ps-fullv")) PL_SEASON_PAGE = true;      // inside the full profile: the season's own page
   openPlayer(+a.dataset.player, a.dataset.season != null ? +a.dataset.season : null);
 });
+/* ---------------- ranked boards: the top three as podium cards above the list ---------------- */
+function boardPodium(root){
+  root.querySelectorAll(".box").forEach(box => {
+    if (box.querySelector(".pod")) return;
+    const tb = box.querySelector("table"); if (!tb) return;
+    const TH = [...tb.querySelectorAll("thead th")], H = TH.map(t => t.textContent.trim().toUpperCase());
+    if (H[0] !== "#" || !H.some(h => h.startsWith("PLAYER"))) return;
+    const rows = [...tb.querySelectorAll("tbody tr")].slice(0, 3); if (rows.length < 3) return;
+    const col = (...names) => { for (const n of names){ const i = H.findIndex(h => h.startsWith(n)); if (i >= 0) return i; } return -1; };
+    let mi = TH.findIndex(t => t.classList.contains("sorted")); if (mi < 1) mi = col("TOTAL", "CHIP EQUITY", "CE", "PLAYOFF", "RATING"); if (mi < 1) return;
+    const iT = col("TEAM"), iS = col("SEASON", "STRETCH", "DECADE", "YEARS"), iO = col("OFF"), iD = col("DEF");
+    const txt = (td) => { if (!td) return ""; const c = td.cloneNode(true); c.querySelectorAll(".pctl,.trophy,small,.sub").forEach(x => x.remove()); return c.textContent.trim().split(/\s+/)[0] || ""; };
+    const card = (tr, place) => {
+      const td = [...tr.children], who = tr.querySelector(".who"), a = who && who.querySelector("a"), face = who && who.querySelector(".face");
+      const team = iT >= 0 && td[iT] ? td[iT].textContent.trim().replace(/\s+/g, " ") : "", sea = iS >= 0 && td[iS] ? td[iS].textContent.trim() : "";
+      const pc = td[mi] && td[mi].querySelector(".pctl");
+      const attrs = a ? [...a.attributes].filter(x => x.name.startsWith("data-")).map(x => `${x.name}="${esc(x.value)}"`).join(" ") : "";
+      return `<a href="#" class="pod-c p${place}" ${attrs}>
+        <span class="pod-rk">${esc(td[0].textContent.trim())}</span>
+        <span class="pod-face">${face ? face.outerHTML : ""}</span>
+        <span class="pod-nm">${esc(a ? a.textContent.trim() : (who ? who.textContent.trim() : ""))}</span>
+        <span class="pod-sub">${esc([team, sea].filter(Boolean).join(" · "))}</span>
+        <span class="pod-v">${esc(txt(td[mi]))}${pc ? pc.outerHTML : ""}</span>
+        ${iO >= 0 && iD >= 0 ? `<span class="pod-od">O ${esc(txt(td[iO]))} · D ${esc(txt(td[iD]))}</span>` : ""}
+      </a>`;
+    };
+    const pod = document.createElement("div"); pod.className = "pod";
+    pod.innerHTML = card(rows[1], 2) + card(rows[0], 1) + card(rows[2], 3);
+    const h2 = box.querySelector("h2"); (h2 ? h2 : box.firstChild).insertAdjacentElement(h2 ? "afterend" : "beforebegin", pod);
+  });
+}
+for (const id of ["ld-out", "cl-out"]){ const el = document.getElementById(id); if (el) new MutationObserver(() => boardPodium(el)).observe(el, {childList: true}); }
 /* ---------------- 1980-96 (Chip Equity v1, box-score estimate; pre97.json, loaded when the page opens) ---------------- */
 let CL = null, CL_P = null, CL_VIEW = "rs", CL_PL = "Michael Jordan", CL_SE = "1990-91", CL_SORT = "r", CL_MIN = 1000;
 const clOut = document.getElementById("cl-out");
@@ -4164,7 +4196,7 @@ async function renderClassic(){
     body = `<div class="box"><div class="field" style="max-width:320px"><label for="cl-pl">Player</label><select id="cl-pl">${names.map(n => `<option ${n === CL_PL ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div></div>` + v1Card(CL_PL, k) + v1PlayerBox(CL_PL, k);
   }
   clOut.innerHTML = `<div class="box"><h2>1980-96 <small>Chip Equity v1 · estimated from the box score</small></h2>
-    <p class="note" style="margin:0 0 10px">Play-by-play only exists from 1996-97, so these seasons are <b>estimated</b>: a model trained on real Chip Equity (1996-97 on) predicts it from each player's box score and his team's results. They get the parts of 1.1 that don't need play-by-play: each season takes 40% from the player's 3-season number, a season with playoffs blends in up to 15% of his playoff-only rating, and 5-year stretches count stronger seasons more. Everything is then scaled so the best season here (Michael Jordan 1990-91) matches the best since 1996-97 (LeBron James 2008-09), which puts both eras on one scale of points per 100 possessions. These ratings are kept separate: they never enter the all-time ranks of 1996-97 on. The estimate reads offense better than defense, so treat close calls as ties.</p>${seg}</div>${body}`;
+    <details class="about"><summary>About these ratings</summary><p class="note" style="margin:8px 0 0">Play-by-play only exists from 1996-97, so these seasons are <b>estimated</b>: a model trained on real Chip Equity (1996-97 on) predicts it from each player's box score and his team's results. They get the parts of 1.1 that don't need play-by-play: each season takes 40% from the player's 3-season number, a season with playoffs blends in up to 15% of his playoff-only rating, and 5-year stretches count stronger seasons more. Everything is then scaled so the best season here (Michael Jordan 1990-91) matches the best since 1996-97 (LeBron James 2008-09), which puts both eras on one scale of points per 100 possessions. These ratings are kept separate: they never enter the all-time ranks of 1996-97 on. The estimate reads offense better than defense, so treat close calls as ties.</p></details>${seg}</div>${body}`;
   clOut.querySelectorAll("[data-clv]").forEach(b => b.addEventListener("click", () => { CL_VIEW = b.dataset.clv; renderClassic(); }));
   clOut.querySelectorAll("[data-clse]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); CL_SE = a.dataset.clse; CL_VIEW = "se"; renderClassic(); window.scrollTo({top: 0}); }));
   clOut.querySelectorAll("[data-clpl]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); openClassicPlayer(a.dataset.clpl); }));
