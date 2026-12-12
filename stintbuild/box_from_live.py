@@ -45,7 +45,7 @@ def main():
     files = sorted(glob.glob(f"{folder}/*.json"))
     season_tot = defaultdict(float); games = defaultdict(set); errs = []
     with Pool(max(2, os.cpu_count() or 2)) as pool:
-        for gid, tot, err in pool.imap_unordered(work, files, chunksize=4):
+        for gid, tot, err in pool.imap(work, files, chunksize=4):
             if err: errs.append((gid, err)); continue
             for (p, t, k), v in tot.items():
                 season_tot[(p, t, k)] += v

@@ -294,7 +294,7 @@ def main():
     del df
     t0 = time.time(); ok = bad = warn = filled = 0; allrows = []; log = []
     with Pool(2) as pool:
-        for gid, rows, note, fl, sk, err in pool.imap_unordered(work, jobs, chunksize=4):
+        for gid, rows, note, fl, sk, err in pool.imap(work, jobs, chunksize=4):
             if err: bad += 1; log.append(f"{gid}\tFAIL\t{err}"); continue
             ok += 1; filled += fl; allrows += rows
             if note: warn += 1; log.append(f"{gid}\tWARN\t{note}")
