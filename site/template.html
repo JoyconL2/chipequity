@@ -1495,12 +1495,13 @@ function psSeasonTeam(k, si){
 }
 /* ---------- markup ---------- */
 const psCnt = (v, kind) => `<b data-count="${v}" data-kind="${kind}">${kind === "pm" ? pm(v) : kind === "pct" ? v.toFixed(1) + "%" : kind === "int" ? Math.round(v) : v.toFixed(1)}</b>`;
-function psHero(k, si){
+function psHero(k, si, tag){
   const ss = psSeasons(k), h = psSeasonTeam(k, si), res = playerResume(k), one = ONE_PK.get(k);
   const tname = h.active ? curTeamName(h.ab) : teamName(h.ab, si), nm = DATA.names[k].split(" "), last = nm.length > 1 ? nm.slice(1).join(" ") : nm[0], first = nm.length > 1 ? nm[0] : "";
   const span = ss.length ? `${S[ss[0]].slice(0, 4)}–${playingNow(k) ? CUR_SEASON.slice(0, 4) : S[ss[ss.length - 1]].slice(0, 4)}` : "";
   const chips = [span, `${ss.length} season${ss.length > 1 ? "s" : ""}`, res.titles ? `${res.titles}× champion` : res.finals ? `${res.finals} Finals trip${res.finals > 1 ? "s" : ""}` : "",
     one && one.rank && one.rank <= 250 ? `#${one.rank} single season ever` : "", h.also.length ? `Also ${h.also.join(", ")} in ${S[si]}` : ""].filter(Boolean);
+  if (tag) chips.unshift(`${tag} · ${S[si]}`);
   const layers = matchMedia("(max-width:899px),(hover:none)").matches ? 6 : 12;
   return `<section class="ps-hero" id="ps-hero">
     <div class="ps-bg" aria-hidden="true"><div class="ps-grid"></div><div class="ps-sweep"></div></div>
@@ -1658,20 +1659,100 @@ function psWarp(k, label, swap){
   let done = false; const fin = () => { if (done) return; done = true; go(); w.classList.add("out"); setTimeout(() => w.remove(), 760); };
   w.onclick = fin; requestAnimationFrame(() => w.classList.add("go")); setTimeout(fin, 980);
 }
+/* ---------- playoffs card: the same card for his postseasons ---------- */
+const psPoSeasons = k => [...new Set((rowsByPlayer[k] || []).filter(i => P.t[i] === 1).map(i => P.s[i]))].sort((a, b) => a - b);
+function psCardSecPO(k, si){
+  const rows = (rowsByPlayer[k] || []).filter(i => P.s[i] === si && P.t[i] === 1), a = psAgg(rows), g = a.gp || 1;
+  const car = psAgg((rowsByPlayer[k] || []).filter(i => P.t[i] === 1)), cg = car.gp || 1, pc = POC.get(k * 64 + si), CC = POC_CAREER.get(k);
+  const ts = x => psTsa(x) ? 100 * x.pts / (2 * psTsa(x)) : NaN;
+  const st = [["PTS", a.pts / g, "1"], ["REB", a.reb / g, "1"], ["AST", a.ast / g, "1"], ["STL", a.stl / g, "1"], ["BLK", a.blk / g, "1"], ["TS%", ts(a), "pct"],
+    ["3P%", a.fg3a >= 20 ? 100 * a.fg3m / a.fg3a : NaN, "pct"], ["MIN", a.sec / 60 / g, "1"], ["GP", a.gp, "int"]];
+  const cell = ([l, v, kd], j) => `<div class="ps-st ps-r" style="--d:${j * 45}ms">${Number.isFinite(v) ? psCnt(v, kd) : "<b>–</b>"}<span>${l}</span></div>`;
+  const pq = pc ? pctOf(pc) : null, R = 46, Cc = 2 * Math.PI * R;
+  const od = (lab, v, rk) => { const w = Math.min(50, Math.abs(v) / 6 * 50), q = rk && pc ? pctOf({rank: rk, n: pc.n}) : null;
+    return `<div class="ps-od"><div class="ps-odl"><span>${lab}</span><strong>${pm(v)}</strong>${q != null ? `<em class="${psTier(q)}">${ord(q)}</em>` : ""}</div>
+      <div class="ps-odt"><i style="--w:${w}%;${v >= 0 ? "left:50%" : "right:50%"}" class="${v >= 0 ? "p" : "n"}"></i></div></div>`; };
+  const ceP = pc ? `<div class="ps-panel ps-ce ps-r" style="--d:120ms">
+      <div class="ps-ceh"><span class="ps-tag">Playoff Chip Equity · ${S[si]} postseason</span></div>
+      <div class="ps-cebig">
+        <div class="ps-cev">${psCnt(pc.r, "pm")}<span>points per 100 playoff possessions over an average player</span></div>
+        ${pq != null ? `<svg class="ps-ring ${psTier(pq)}" viewBox="0 0 110 110" role="img" aria-label="${ord(pq)} percentile"><circle cx="55" cy="55" r="${R}" class="bg"></circle><circle cx="55" cy="55" r="${R}" class="fg" style="--c:${Cc.toFixed(1)};--o:${(Cc * (1 - pq / 100)).toFixed(1)}"></circle><text x="55" y="58">${pq}</text><text x="55" y="76" class="s">PCTL</text></svg>` : ""}
+      </div>
+      ${od("Offense", pc.o, pc.orank)}${od("Defense", pc.d, pc.drank)}
+      <p class="ps-foot">${ord(pc.rank)} of ${pc.n} players with 300+ possessions in the ${S[si]} playoffs.${CC ? ` Career playoffs: <strong>${pm(CC.r)}</strong> over ${CC.seasons} postseason${CC.seasons > 1 ? "s" : ""}${CC.rank ? `, ${ord(CC.rank)} of ${CC.n} all-time` : ""}.` : ""}</p>
+    </div>` : `<div class="ps-panel ps-ce ps-r"><p class="muted">Not enough playoff possessions in ${S[si]} for a playoff Chip Equity rating (300 needed).</p></div>`;
+  return `<div class="ps-cards">
+    <div class="ps-panel ps-box ps-r">
+      <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} playoffs per game</span>${seasonLink(k, si, "Season page ›")}</div>
+      <div class="ps-stats">${st.map(cell).join("")}</div>
+      <p class="ps-foot">Career playoffs: <strong>${(car.pts / cg).toFixed(1)}</strong> pts · <strong>${(car.reb / cg).toFixed(1)}</strong> reb · <strong>${(car.ast / cg).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp} games</p>
+    </div>${ceP}</div>`;
+}
+function psRunsSec(k){
+  const L = psPoSeasons(k).slice().reverse();
+  const row = s_ => { const pc = POC.get(k * 64 + s_), rows = (rowsByPlayer[k] || []).filter(i => P.s[i] === s_ && P.t[i] === 1), a = psAgg(rows), g = a.gp || 1;
+    const ab = AB(P.tm[rows[0]]), ai = DATA.abbrs.indexOf(ab), res = ai >= 0 ? seasonResult(ai, s_) : {txt: "", cls: ""}, q = pc ? pctOf(pc) : null;
+    return `<button class="ps-run ps-r" data-psrun="${s_}"><span class="ps-run-s">${S[s_]}</span><span class="ps-run-t">${logoImg(ab, s_)}<em>${esc(res.txt || ab)}</em></span>
+      <span class="ps-run-b">${(a.pts / g).toFixed(1)} / ${(a.reb / g).toFixed(1)} / ${(a.ast / g).toFixed(1)} · ${a.gp} GP</span>
+      <span class="ps-run-c">${pc ? `<strong>${pm(pc.r)}</strong><em class="${psTier(q)}">${ord(q)}</em>` : `<span class="muted">–</span>`}</span></button>`; };
+  return `<div class="ps-runs">${L.map(row).join("")}</div>`;
+}
+function renderStoryPO(k){
+  const ss = psPoSeasons(k); if (!ss.length) return false;
+  const si = PLV.k === k && PLV.po != null && ss.includes(PLV.po) ? PLV.po : ss[ss.length - 1];
+  if (PLV.k !== k) PLV = {k, full: false, s: null, part: "r"}; PLV.po = si;
+  const ab = AB(P.tm[(rowsByPlayer[k] || []).find(i => P.s[i] === si && P.t[i] === 1)]);
+  document.getElementById("p-players").classList.add("ps-story");
+  plOut.className = ""; plOut.removeAttribute("style");
+  plOut.innerHTML = `<div class="ps ps-po" style="${psVars(ab)}">${psHero(k, si, "Playoffs")}
+    <section class="ps-sec" id="ps-card"><header class="ps-h"><span class="ps-k">01</span><h3>The playoff card</h3>
+      <label class="ps-sel"><span class="sr">Postseason</span><select id="ps-poseason">${ss.slice().reverse().map(x => `<option value="${x}"${x === si ? " selected" : ""}>${S[x]}</option>`).join("")}</select></label></header>
+      ${psCardSecPO(k, si)}</section>
+    <section class="ps-sec"><header class="ps-h"><span class="ps-k">02</span><h3>Every postseason <small>per game · playoff Chip Equity · tap one for its card</small></h3></header>${psRunsSec(k)}</section>
+    <section class="ps-sec ps-endsec"><button class="ps-more ps-r" id="ps-more" type="button">
+      <span class="ps-mlogo">${psLogo(ab, si, 1)}</span>
+      <span class="ps-mt"><small>Everything else</small><strong>Open the full playoff profile</strong><em>Series by series · play types · peaks</em></span><span class="ps-arrow" aria-hidden="true">›</span></button></section>
+  </div>`;
+  plOut.dataset.psk = k;
+  const root = plOut.querySelector(".ps");
+  root.querySelector("#ps-more").onclick = () => psWarp(k, "Full profile", () => { PLV.full = true; renderPlayer(); });
+  const cue = root.querySelector(".ps-cue"); if (cue) cue.onclick = e => { e.preventDefault(); const t = document.getElementById("ps-card"); if (t) window.scrollTo({top: t.getBoundingClientRect().top + scrollY - 70, behavior: "smooth"}); };
+  const sel = document.getElementById("ps-poseason"); sel.onchange = () => { PLV.po = +sel.value; const y = scrollY; renderStoryPO(k); window.scrollTo(0, y); };
+  root.querySelectorAll("[data-psrun]").forEach(b => b.onclick = () => { PLV.po = +b.dataset.psrun; renderStoryPO(k); const t = document.getElementById("ps-card"); if (t) window.scrollTo({top: t.getBoundingClientRect().top + scrollY - 70, behavior: "smooth"}); });
+  psObserve(root); psHeroFx();
+  return true;
+}
+// a compact hero + quick actions on top of the full profile and the season page (same look as the card)
+function psPageTop(k, si, ab, actions){
+  return `<div class="ps ps-page" style="${psVars(ab)}">${psHero(k, si, TYPE ? "Playoffs" : null)}
+    ${actions && actions.length ? `<div class="ps-acts">${actions.map(([lab, attr, sub]) => `<button type="button" class="ps-act" ${attr}><span>${lab}</span>${sub ? `<small>${sub}</small>` : ""}<i aria-hidden="true">›</i></button>`).join("")}</div>` : ""}</div>`;
+}
+function psBindTop(k){
+  const root = plOut.querySelector(".ps-page"); if (!root) return;
+  root.querySelectorAll("[data-pswv]").forEach(b => b.onclick = () => { const [ab, s_] = b.dataset.pswv.split("|"); openWowy(ab, +s_, [k]); renderWowy(); });
+  root.querySelectorAll("[data-pscard]").forEach(b => b.onclick = () => { PL_SEASON = null; PLV = {k, full: false, s: +b.dataset.pscard, po: +b.dataset.pscard, part: "r"}; renderPlayer(); pushNav(); window.scrollTo({top: 0}); });
+  root.querySelectorAll("[data-psfull]").forEach(b => b.onclick = () => { PL_SEASON = null; PLV = {k, full: true, s: null, part: "r"}; renderPlayer(); pushNav(); window.scrollTo({top: 0}); });
+  root.querySelectorAll("[data-pssea]").forEach(b => b.onclick = () => openPlayer(k, +b.dataset.pssea));
+  const cue = root.querySelector(".ps-cue"); if (cue) cue.onclick = e => { e.preventDefault(); const n = root.nextElementSibling; if (n) window.scrollTo({top: n.getBoundingClientRect().top + scrollY - 70, behavior: "smooth"}); };
+  psObserve(root); psHeroFx();
+}
 /* the page: card first; the full profile after "Open the full profile" */
 function renderPlayer(){
   const pan = document.getElementById("p-players");
-  if (TYPE === 0 && PL_SEASON == null){
+  if (PL_SEASON == null){
     syncPlStat(); syncCurTeams();
     const k = findPlayer(plQ.value);
-    if (k >= 0 && (rowsByPlayer[k] || []).some(i => P.t[i] === 0) && !(PLV.k === k && PLV.full)) { if (PLV.k !== k) PLV = {k, full: false, s: null, part: "r"}; return renderStory(k); }
+    if (TYPE === 0 && k >= 0 && (rowsByPlayer[k] || []).some(i => P.t[i] === 0) && !(PLV.k === k && PLV.full)) { if (PLV.k !== k) PLV = {k, full: false, s: null, part: "r"}; return renderStory(k); }
+    if (TYPE === 1 && k >= 0 && !(PLV.k === k && PLV.full) && renderStoryPO(k)) return;
   }
   pan.classList.remove("ps-story");
   renderPlayerFull();
   const k = findPlayer(plQ.value);
-  if (PL_SEASON == null && k >= 0 && PLV.k === k && PLV.full && TYPE === 0){
-    const h = homeTeamOf(k), ab = h ? h.ab : "";
+  if (PL_SEASON == null && k >= 0 && PLV.k === k && PLV.full){
+    const h = homeTeamOf(k), ab = h ? h.ab : "", si = TYPE ? (psPoSeasons(k).slice(-1)[0] ?? psFocus(k)) : psFocus(k);
     plOut.className = "ps-fullv"; plOut.setAttribute("style", psVars(ab));
+    plOut.insertAdjacentHTML("afterbegin", psPageTop(k, si, ab, [["Player card", `data-pscard="${psFocus(k)}"`, TYPE ? "playoff card" : "the card"], ["Best season", `data-pssea="${(ONE_PK.get(k) || {s: si}).s}"`, S[(ONE_PK.get(k) || {s: si}).s]], ["WOWY", `data-pswv="${(psSeasonTeam(k, si) || {}).ab}|${si}"`, `${S[si]} with and without him`]]));
+    psBindTop(k);
     plOut.insertAdjacentHTML("afterbegin", `<div class="ps-bar"><button type="button" class="ps-back">‹ Player card</button><div class="ps-barid">${logoImg(ab, h ? h.s : LATEST)}<strong>${esc(DATA.names[k])}</strong><span>Full profile</span></div></div>`);
     plOut.querySelector(".ps-back").onclick = () => psWarp(k, "Player card", () => { PLV.full = false; renderPlayer(); });
   } else { plOut.className = ""; plOut.removeAttribute("style"); }
@@ -1961,11 +2042,14 @@ function renderPlayerSeason(k, s){
   const ptB = (TYPE ? [1] : [0, 1]).filter(t => ptHas(k, s, t)).map(t => `<div class="box"><h2>${t ? "Playoff play types" : "Play types"} <small>${S[s]} ${t ? "playoffs" : "regular season"} · from play-by-play and shot charts</small></h2>${ptBox(k, s, t)}<p class="mlink"><a href="#" data-method="pt">How play types are measured ›</a></p></div>`).join("");
   const dptB = DPTMAP.has((k*64 + s)*2 + TYPE) ? `<div class="box"><h2>Defensive play types <small>${S[s]} ${typeName().toLowerCase()}</small></h2>${defBox(k, s)}<p class="mlink"><a href="#" data-method="dpt">How defensive play types are measured ›</a></p></div>` : "";
   const live = s === LATEST && TYPE === 0 && typeof CUR !== "undefined" && CUR && Date.now() >= +CUR.seasonStart;
-  plOut.innerHTML = nav + seasonCard(k, s, tl, rsR, poR, myRank) + `<div class="box"><div class="stints">${teamLine}</div>${hlLinks(k, s, poR.length > 0)}${ctx ? `<p class="note" style="margin-bottom:0">${ctx}</p>` : ""}</div>
+  const mainAb = tl.length ? tl[0][0] : AB(P.tm[main]);
+  const top = psPageTop(k, s, mainAb, [["WOWY", `data-pswv="${mainAb}|${s}"`, `${mainAb} ${S[s]} with and without him`], ["Player card", `data-pscard="${s}"`, `${S[s]} card`], ["Full profile", `data-psfull="1"`, "every season"]]);
+  plOut.innerHTML = top + nav + seasonCard(k, s, tl, rsR, poR, myRank) + `<div class="box"><div class="stints">${teamLine}</div>${hlLinks(k, s, poR.length > 0)}${ctx ? `<p class="note" style="margin-bottom:0">${ctx}</p>` : ""}</div>
     ${ceBox}${TYPE === 0 && c1 ? `<div class="box" id="st-box"></div>` : ""}${boxBox}${live ? `<div id="pl-live"></div>` : ""}
     <div class="box"><h2>On / off <small>${S[s]} · team net rating per 100 possessions with him on vs. off the floor · garbage time out</small></h2><div id="ps-onoff"><div class="msg">Loading on/off…</div></div></div>
     ${ptB}${TYPE ? "" : facBox(k, s)}${dptB}${simSeasonBox(k, s)}${playoffSeriesBox(k, s)}`;
   const sel = document.getElementById("ps-season"); sel.onchange = () => openPlayer(k, +sel.value);
+  psBindTop(k);
   plOut.querySelectorAll("[data-sct]").forEach(b => b.onclick = () => setType(+b.dataset.sct));       // same switch as the page's Regular season / Playoffs
   if (document.getElementById("st-box")) stretchBox(k, s);
   const fillOnOff = () => {
