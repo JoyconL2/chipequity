@@ -43,7 +43,6 @@ const got = await page.evaluate(async () => {
   if (!CUR.ready()) return { err: "season model not ready: " + JSON.stringify(CUR.state().status) };
   const day = new Date(); day.setHours(12, 0, 0, 0);
   const L = await feedESPN(day), games = [];
-  if (typeof ensurePlayed === "function") await ensurePlayed(day);        // who played yesterday (back-to-backs)
   for (const g of L) {
     if (g.state !== "pre" || g.stype === 1) continue;                    // started already, or preseason
     const p = gamePred(g); if (!p) continue;
