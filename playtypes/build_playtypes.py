@@ -58,6 +58,8 @@ def events_cdn(y):
         elif a == "rebound": out.append((g, per, t, "reb", team, p1, None, None, None, None))
         elif a == "turnover": out.append((g, per, t, "tov", team, p1, None, None, None, None))
     return out
+import collections
+DIAG = {"games": 0, "reb_in": 0, "reb_kept": 0, "reb_team": 0, "shots": 0, "types": collections.Counter()}
 def events_live(folder):
     """the season being played, from the NBA.com live play-by-play files the daily update downloads
     (same format as events_cdn; repaired first by stintbuild/live_fix.py, like the stints and box scores)"""
@@ -68,7 +70,10 @@ def events_live(folder):
     for f in sorted(glob.glob(os.path.join(folder, "*.json"))):
         try: A = json.load(open(f))["game"]["actions"]
         except Exception: continue
-        A, _ = fix(A); g = int(os.path.basename(f).split(".")[0][-10:])
+        n_reb0 = sum(1 for r in A if r.get("actionType") == "rebound"); A, _ = fix(A); g = int(os.path.basename(f).split(".")[0][-10:])
+        DIAG["games"] += 1; DIAG["reb_in"] += n_reb0; DIAG["reb_kept"] += sum(1 for r in A if r.get("actionType") == "rebound")
+        DIAG["reb_team"] += sum(1 for r in A if r.get("actionType") == "rebound" and r.get("teamId"))
+        DIAG["shots"] += sum(1 for r in A if r.get("actionType") in ("2pt", "3pt")); DIAG["types"].update(r.get("actionType") for r in A)
         for r in A:
             a = r.get("actionType"); per = int(r.get("period") or 0)
             m_ = re.match(r"PT(\d+)M([\d.]+)S", str(r.get("clock") or "")); rem = int(m_.group(1)) * 60 + float(m_.group(2)) if m_ else 0
@@ -124,6 +129,7 @@ def profile(events, season):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--live"]:                   # --live <folder of playbyplay json> <season> <out csv>
         folder, season, out = sys.argv[2:5]; ev = events_live(folder); rows = profile(ev, season)
+        print(f"::warning::playtypes {season} diag: {DIAG['games']} games, {DIAG['shots']} FGA, rebounds {DIAG['reb_kept']} kept of {DIAG['reb_in']} ({DIAG['reb_team']} with a team), types {dict(DIAG['types'].most_common(14))}", flush=True)
         pd.DataFrame(rows).fillna(0).to_csv(out, index=False); print(season, len(ev), "events", len(rows), "players"); sys.exit(0)
     years = [int(a) for a in sys.argv[1:]] or list(range(1996, 2026))
     allrows = []
