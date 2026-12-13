@@ -5546,13 +5546,30 @@ function openMethod(sec){ show("method"); setTimeout(()=>{ const t = document.ge
 document.addEventListener("click", e => { const a = e.target.closest("[data-method]"); if (!a) return; e.preventDefault(); openMethod(a.dataset.method); });
 
 /* ---------------- patch notes ---------------- */
-const PATCH_VERSION = "1.2.1";
+const PATCH_VERSION = "1.2.2";
 function renderPatch(){
   const out = document.getElementById("pn-out"); if (out.dataset.done) return; out.dataset.done = 1;
   const row = (a, b, c) => `<tr><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;
   out.innerHTML = `<div class="method">
   <div class="box"><h2>Patch notes <small>what changed in Chip Equity, version by version</small></h2>
     <p>Current version: <b>${PATCH_VERSION}</b>. Every change is tested on seasons the model didn't see before it ships, and the results are listed with it.</p></div>
+  <div class="box" id="pn-1-2-2"><h2>1.2.2 <small>December 13, 2026</small></h2>
+    <h3>1980-96: game logs join the box score</h3>
+    <ul>
+      <li><b>What changed.</b> Before 1996-97 there is no play-by-play, so 1980-96 ratings came from the box score alone. They now also use every regular-season game's result: each game's final margin per 100 possessions is explained by how much of the game each player, on both teams, was on the floor, with each player starting from his box-score estimate (16,464 games; 838 with incomplete minute records are left out).</li>
+      <li><b>How it was tested.</b> The same fit was run on 1996-97 to 2025-26 using only what old game logs have (minutes and final scores), and checked against the real ratings with each season held out. Blended with the box estimate (0.83 × box + 0.33 × games), the error falls from 0.725 to 0.683 for all players and from 1.122 to 1.043 for the top 10%. Estimating possessions from team pace instead of counting them gives the same result.</li>
+      <li><b>Scale and split.</b> The real top seasons run 1.05 to 1.07 times the blend's (top 10 to top 100), so the blend is multiplied by 1.067. The game-level change goes 42% to offense and 58% to defense, as measured in the same test. The playoff part is unchanged.</li>
+      <li><b>Effect.</b> Most seasons move a little (a typical change of 0.24 points). Game results can't separate players who rarely miss games, so iron men move least.</li>
+    </ul>
+    <div class="mscroll"><table><thead><tr><th>Season</th><th>Chip Equity</th><th>Before</th></tr></thead><tbody>
+      ${row("Michael Jordan 1990-91", "+8.69", "+8.78")}
+      ${row("Michael Jordan 1991-92", "+8.29", "+8.09")}
+      ${row("David Robinson 1993-94", "+8.17", "+8.12")}
+      ${row("Scottie Pippen 1995-96", "+4.87", "+4.56")}
+      ${row("Hakeem Olajuwon 1991-92", "+3.88", "+3.53")}
+      ${row("Dennis Rodman 1991-92", "+1.75", "+1.33")}
+    </tbody></table></div>
+  </div>
   <div class="box" id="pn-1-2-1"><h2>1.2.1 <small>December 12, 2026</small></h2>
     <h3>1980-96: a measured scale</h3>
     <ul>
@@ -5937,7 +5954,7 @@ async function renderClassic(){
     body = `<div class="box"><div class="field" style="max-width:320px"><label for="cl-pl">Player</label><select id="cl-pl">${names.map(n => `<option ${n === CL_PL ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div></div>` + v1Card(CL_PL, k) + v1PlayerBox(CL_PL, k);
   }
   clOut.innerHTML = `<div class="box"><h2>1980-96 <small>Chip Equity v1 · estimated from the box score</small></h2>
-    <details class="about"><summary>About these ratings</summary><p class="note" style="margin:8px 0 0">Play-by-play only exists from 1996-97, so these seasons are <b>estimated</b>: a model trained on real Chip Equity (1996-97 on) predicts it from each player's box score and his team's results. They get the parts of 1.1 that don't need play-by-play: each season takes 40% from the player's 3-season number, a season with playoffs blends in up to 15% of his playoff-only rating, and 5-year stretches count stronger seasons more. A box-score estimate pulls the best seasons toward average, so everything is then multiplied by 1.29: tested on 1996-97 to 2025-26, with each season estimated by a model that never saw it, the real top seasons run 1.28 to 1.30 times the estimated ones. That puts both eras on one scale of points per 100 possessions. These ratings are kept separate: they never enter the all-time ranks of 1996-97 on. The estimate reads offense better than defense, so treat close calls as ties.</p></details>${seg}</div>${body}`;
+    <details class="about"><summary>About these ratings</summary><p class="note" style="margin:8px 0 0">Play-by-play only exists from 1996-97, so these seasons are <b>estimated</b>: a model trained on real Chip Equity (1996-97 on) predicts it from each player's box score and his team's results. They get the parts of 1.1 that don't need play-by-play: each season takes 40% from the player's 3-season number, a season with playoffs blends in up to 15% of his playoff-only rating, and 5-year stretches count stronger seasons more. Game logs add what the box score can't see: every game's final margin is explained by how much of the game each player was on the floor, starting from his box-score estimate, and the two are blended. Tested on 1996-97 to 2025-26 with each season held out, the blend misses the real ratings by 6% less than the box score alone (7% less for the top 10% of players). It is then scaled to the site's ratings at the top, which puts both eras on one scale of points per 100 possessions. These ratings are kept separate: they never enter the all-time ranks of 1996-97 on. The estimate reads offense better than defense, so treat close calls as ties.</p></details>${seg}</div>${body}`;
   clOut.querySelectorAll("[data-clv]").forEach(b => b.addEventListener("click", () => { CL_VIEW = b.dataset.clv; renderClassic(); }));
   clOut.querySelectorAll("[data-clse]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); CL_SE = a.dataset.clse; CL_VIEW = "se"; renderClassic(); window.scrollTo({top: 0}); }));
   clOut.querySelectorAll("[data-clpl]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); openClassicPlayer(a.dataset.clpl); }));
