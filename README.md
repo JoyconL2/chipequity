@@ -25,7 +25,7 @@ that shows it: leaderboards, player and team pages, playoff odds, team projectio
   - preseason and in-season team projections (`cur/`)
   - each player's effect on the four factors at both ends (`factors/`)
   - on/off and lineup tools (`wowy/`)
-- **Current version:** 1.2.1. See the Patch Notes tab on the site.
+- **Current version:** 1.2.2. See the Patch Notes tab on the site.
 
 ## Repository map
 
