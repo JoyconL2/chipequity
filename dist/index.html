@@ -1470,7 +1470,7 @@ td .who > .trophy{overflow:visible!important;min-width:auto!important;flex:none!
 .ps-barid .logo{width:26px;height:26px;flex:none}
 .ps-barid strong{font:700 italic 17px var(--display);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ps-barid span{font:500 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);white-space:nowrap}
-#pl-out.ps-fullv>.box{border-radius:18px;animation:psUp .6s cubic-bezier(.2,.8,.2,1) both}
+#pl-out.ps-fullv>.box{border-radius:18px}
 #pl-out.ps-fullv>.box:nth-of-type(2){animation-delay:.06s}#pl-out.ps-fullv>.box:nth-of-type(3){animation-delay:.12s}#pl-out.ps-fullv>.box:nth-of-type(n+4){animation-delay:.18s}
 #pl-out.ps-fullv>.box:first-of-type{background:radial-gradient(90% 120% at 0% 0%,var(--tcd),transparent 55%),#0e0e0e!important}
 #pl-out.ps-fullv .box h2::before{background:var(--tc)}
@@ -1527,7 +1527,9 @@ td .who > .trophy{overflow:visible!important;min-width:auto!important;flex:none!
 :root{--radius:20px;--panel-grad:linear-gradient(180deg,#121212,#090909)}
 /* panels: gradient card, accent hairline on top, soft rise-in */
 .box{background:linear-gradient(90deg,var(--tc,var(--accent)),rgba(255,42,61,0) 55%) top left/100% 2px no-repeat,var(--panel-grad)!important;
-  border:1px solid #222!important;border-radius:20px!important;padding:22px 20px!important;animation:psUp .4s cubic-bezier(.2,.8,.2,1) both}
+  border:1px solid #222!important;border-radius:20px!important;padding:22px 20px!important}
+/* the rise-in plays once, when a tab opens, not every time a table inside it is redrawn (sorting, switching views) */
+.panel.entering .box{animation:psUp .4s cubic-bezier(.2,.8,.2,1) both}
 .box+.box,.box{margin-top:16px}
 .controls{background:rgba(14,14,14,.82)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:20px!important;border-color:#222!important}
 /* section headers: numbered kicker + display title, like "01 THE CARD" */
@@ -1650,6 +1652,9 @@ details.about>summary:hover{color:var(--accent)}
   .pod-rk{font-size:20px;left:8px}
   .pod-c.p1 .pod-rk{font-size:24px}
 }
+
+/* no hover sweep on panels: on tall boards (leaderboards, 1980-96) it flashed the whole table whenever the pointer crossed it */
+.box:hover{animation:none!important;box-shadow:none!important}
 </style>
 </head>
 <body>
@@ -5952,6 +5957,7 @@ function show(tab){
   current = tab;
   tabs.forEach(b=>b.setAttribute("aria-selected", b.dataset.tab===tab));
   document.querySelectorAll(".panel").forEach(p=>p.hidden = p.id!=="p-"+tab);
+  { const pn = document.getElementById("p-" + tab); if (pn){ pn.classList.add("entering"); clearTimeout(pn._ent); pn._ent = setTimeout(() => pn.classList.remove("entering"), 700); } }
   stSeg.style.visibility = (tab==="classic" || tab==="home" || tab==="matchup" || tab==="method" || tab==="patch" || tab==="league" || tab==="games" || tab==="wowy") ? "hidden" : "visible";
   stSeg.hidden = false; document.getElementById("st-both").hidden = true;   // leaders may swap these back
   if (tab!=="games") clearTimeout(gmTimer);
