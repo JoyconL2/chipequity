@@ -3509,13 +3509,17 @@ function psBindTop(k){
   root.querySelectorAll("[data-pswv]").forEach(b => b.onclick = () => { const [ab, s_] = b.dataset.pswv.split("|"); openWowy(ab, +s_, [k]); renderWowy(); });
   root.querySelectorAll("[data-pscard]").forEach(b => b.onclick = () => { PL_SEASON = null; PLV = {k, full: false, s: +b.dataset.pscard, po: +b.dataset.pscard, part: "r"}; renderPlayer(); pushNav(); window.scrollTo({top: 0}); });
   root.querySelectorAll("[data-psfull]").forEach(b => b.onclick = () => { PL_SEASON = null; PLV = {k, full: true, s: null, part: "r"}; renderPlayer(); pushNav(); window.scrollTo({top: 0}); });
-  root.querySelectorAll("[data-pssea]").forEach(b => b.onclick = () => openPlayer(k, +b.dataset.pssea));
+  root.querySelectorAll("[data-pssea]").forEach(b => b.onclick = () => { PL_SEASON_PAGE = true; openPlayer(k, +b.dataset.pssea); });
   const cue = root.querySelector(".ps-cue"); if (cue) cue.onclick = e => { e.preventDefault(); const n = root.nextElementSibling; if (n) window.scrollTo({top: n.getBoundingClientRect().top + scrollY - 70, behavior: "smooth"}); };
   psObserve(root); psHeroFx();
 }
 /* the page: card first; the full profile after "Open the full profile" */
 function renderPlayer(){
   const pan = document.getElementById("p-players");
+  // a player link that carries a season opens his card at that season; only links inside the full profile (and going
+  // back in history) open the one-season page
+  if (PL_SEASON != null && !PL_SEASON_PAGE){ const k0 = findPlayer(plQ.value); if (k0 >= 0){ const s0 = PL_SEASON; PL_SEASON = null; PLV = {k: k0, full: false, s: s0, po: s0, part: "r"}; } }
+  PL_SEASON_PAGE = false;
   if (PL_SEASON == null){
     syncPlStat(); syncCurTeams();
     const k = findPlayer(plQ.value);
@@ -3535,7 +3539,7 @@ function renderPlayer(){
 
 /* ---------------- ONE PLAYER, ONE SEASON ---------------- */
 // any player link that carries a season (a season list, a roster, a box score) opens this page instead of the career
-let PL_SEASON = null;
+let PL_SEASON = null, PL_SEASON_PAGE = false;
 function openPlayer(k, s = null){ plQ.value = optLabel(k); PL_SEASON = s; if (current !== "players") show("players"); else { renderPlayer(); pushNav(); } window.scrollTo({top: 0}); }
 const seasonLink = (k, s, html) => `<a href="#" class="plink" data-player="${k}" data-season="${s}" title="${esc(DATA.names[k])}, ${S[s]} season">${html}</a>`;
 /* ---- season card: a compact, screenshot-ready summary at the top of a season page ---- */
@@ -3824,7 +3828,7 @@ function renderPlayerSeason(k, s){
     ${ceBox}${TYPE === 0 && c1 ? `<div class="box" id="st-box"></div>` : ""}${boxBox}${live ? `<div id="pl-live"></div>` : ""}
     <div class="box"><h2>On / off <small>${S[s]} · team net rating per 100 possessions with him on vs. off the floor · garbage time out</small></h2><div id="ps-onoff"><div class="msg">Loading on/off…</div></div></div>
     ${ptB}${TYPE ? "" : facBox(k, s)}${dptB}${simSeasonBox(k, s)}${playoffSeriesBox(k, s)}`;
-  const sel = document.getElementById("ps-season"); sel.onchange = () => openPlayer(k, +sel.value);
+  const sel = document.getElementById("ps-season"); sel.onchange = () => { PL_SEASON_PAGE = true; openPlayer(k, +sel.value); };
   psBindTop(k);
   plOut.querySelectorAll("[data-sct]").forEach(b => b.onclick = () => setType(+b.dataset.sct));       // same switch as the page's Regular season / Playoffs
   if (document.getElementById("st-box")) stretchBox(k, s);
@@ -5643,7 +5647,7 @@ document.addEventListener("click", e => {          // any team link opens that t
 });
 document.addEventListener("click", e => {          // any player link opens his profile
   const a = e.target.closest && e.target.closest("[data-player]"); if (!a || e.defaultPrevented) return;
-  e.preventDefault(); openPlayer(+a.dataset.player, a.dataset.season != null ? +a.dataset.season : null);
+  e.preventDefault(); PL_SEASON_PAGE = !!a.closest("#pl-out.ps-fullv"); openPlayer(+a.dataset.player, a.dataset.season != null ? +a.dataset.season : null);
 });
 /* ---------------- ranked boards: the top three as podium cards above the list ---------------- */
 function boardPodium(root){
@@ -5969,7 +5973,7 @@ window.addEventListener("popstate", e => {
   const st = e.state; if (!st || !st.tab) return;
   NAV_ON = false;
   try {
-    plQ.value = st.pl; PL_SEASON = st.ps;
+    plQ.value = st.pl; PL_SEASON = st.ps; PL_SEASON_PAGE = st.ps != null;
     if (tmSeason.value !== st.ts){ tmSeason.value = st.ts; fillTeamSelects(); }
     tmRoster = st.tr; if (tmRoster) loadWowy();
     show(st.tab);
