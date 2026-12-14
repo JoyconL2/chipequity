@@ -161,13 +161,13 @@ for p, r, o, dd, we, poss in zip(d1_.player, d1_.rapm, d1_.o_rapm, d1_.d_rapm, d
         if v is not None: SVB[b_][(int(p), si)] = (*v, float(poss))
     v = value(int(p), si, 1, r, o, dd)
     if v is not None: SV[(int(p), si)] = (*v, float(poss))
-SHOWN_W = {2: (0.6, 0.4), 3: (0.6, 0.25, 0.15), 4: (0.55, 0.25, 0.12, 0.08)}
+SHOWN_W = {2: (0.6, 0.4), 3: (0.6, 0.25, 0.15), 4: (0.55, 0.25, 0.12, 0.08), 5: (0.61, 0.24, 0.10, 0.04, 0.01)}
 def window_value(p, si, w):
-    # 2-4 year windows (Dec 2026): his single seasons as shown, weighted by rank in the window, best first
-    # (2 years 60/40, 3 years 60/25/15, 4 years 55/25/12/8), so a window reads straight off the season numbers.
-    # Next-season team net 1998-99..2025-26: 2 years corr 0.749 vs 0.751, rmse 3.44 vs 3.49 for the earlier recipe
-    # (re-steadied seasons, playoffs once); 3 years 0.688 vs 0.694, rmse 3.87 vs 3.74; 4 years 0.636 vs 0.645,
-    # rmse 4.26 vs 3.97. 3 and 4 years predict worse this way and were switched for readability. 5 years keep the recipe.
+    # 2-5 year windows (Dec 2026): his single seasons as shown, weighted by rank in the window, best first
+    # (2 years 60/40, 3 years 60/25/15, 4 years 55/25/12/8, 5 years 61/24/10/4/1), so a window reads off the season numbers.
+    # Next-season team net 1998-99..2025-26 against the earlier recipe (re-steadied seasons, playoffs once):
+    # 2 yr corr 0.749 vs 0.751, rmse 3.44 vs 3.49; 3 yr 0.688 vs 0.694, 3.87 vs 3.74; 4 yr 0.636 vs 0.645, 4.26 vs 3.97;
+    # 5 yr 0.587 vs 0.590, 4.20 vs 4.19.
     if w in SHOWN_W:
         if si - w + 1 < 0: return None
         xs = [SV.get((p, t)) for t in range(si - w + 1, si + 1)]
