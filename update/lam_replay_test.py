@@ -1,11 +1,11 @@
-"""(1.2.3 test; needs stints/ and cepm/prior_w1.csv for the season) Replay a past season one game at a time: single-season regression with the lambda picked by cross-validation each
+"""(1.3 test; needs stints/ and cepm/prior_w1.csv for the season) Replay a past season one game at a time: single-season regression with the lambda picked by cross-validation each
 run (as now) vs a fixed lambda. Reports how much players who were NOT in the added game move."""
 import sys, numpy as np, pandas as pd
 import os; ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT); import rapm_engine as E
 SEA = sys.argv[1]; N0, N1 = int(sys.argv[2]), int(sys.argv[3]); FIX = float(sys.argv[4]) if len(sys.argv) > 4 else 2000
 df = E.load([f"{ROOT}/stints/stints_{SEA}_rs.csv"]); df = E.mark_starters_and_fatigue(df); df = E.back_to_back(df)
 df = df[~E.garbage_time(df)].copy()
-pr = pd.read_csv(f"{ROOT}/cepm/prior_w1.csv"); pr = pr[pr.window_end == SEA]
+pr = pd.read_csv(os.environ.get("PRIORS", f"{ROOT}/cepm/prior_w1.csv")); pr = pr[pr.window_end == SEA]
 games = list(df.drop_duplicates("game_id").sort_values(["game_date", "game_id"]).game_id)
 pcols = [c for c in df.columns if c.startswith(("h", "a")) and c[1:].isdigit()] or [c for c in df.columns if "player" in c.lower()]
 res = {"cv": {}, "fix": {}}; lams = []
