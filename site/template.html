@@ -4175,6 +4175,7 @@ function show(tab){
   current = tab;
   tabs.forEach(b=>b.setAttribute("aria-selected", b.dataset.tab===tab));
   document.querySelectorAll(".panel").forEach(p=>p.hidden = p.id!=="p-"+tab);
+  { const pn = document.getElementById("p-" + tab); if (pn){ pn.classList.add("entering"); clearTimeout(pn._ent); pn._ent = setTimeout(() => pn.classList.remove("entering"), 700); } }
   stSeg.style.visibility = (tab==="classic" || tab==="home" || tab==="matchup" || tab==="method" || tab==="patch" || tab==="league" || tab==="games" || tab==="wowy") ? "hidden" : "visible";
   stSeg.hidden = false; document.getElementById("st-both").hidden = true;   // leaders may swap these back
   if (tab!=="games") clearTimeout(gmTimer);
