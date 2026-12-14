@@ -158,15 +158,24 @@ def main():
     for f in glob.glob(os.path.join(ROOT, "rapm_out", "stints_*.pkl")): os.remove(f)
     E = "../rapm_engine.py"; RS = "../stints/stints_*_rs.csv"; ALL = "../stints/stints_*.csv"
     CRS = "../rapm_out/stints_rs.pkl"; CA = "../rapm_out/stints_all.pkl"; common = ["--decay", "1", "--only-end", CUR]
-    run([PY, E, RS, "--cache", CRS, "--window", "3", "--prior", "prior_w3.csv", "--out", "new_cepm3_rs.csv", *common], cwd="cepm", out=os.path.join(tmp, "cepm3_rs.log"))
+    # while the regular season is being played, the ridge penalty is fixed instead of cross-validated each run: a new game
+    # reshuffles the cross-validation folds, which moved players who weren't in it (Dec 2026: up to 0.4 points a game).
+    # Replaying 2023-24..2025-26 a game at a time, a fixed penalty cut that movement for the top 20 from 0.12-0.71 to
+    # 0.01-0.02 a game, and on 2020-21..2025-26 a fixed 1,000 predicted the rest of the season as well as or better than
+    # cross-validation at 16 of 18 checkpoints (150, 360 and 700 games). 3-season windows chose 2,000 in 29 of 30 seasons.
+    # Once all 1,230 games are in, back to cross-validation, as for every finished season.
+    rsG = G[G.stype == "rs"]; inseason = len(rsG) < 1230
+    lam1 = ["--lam", "1000"] if inseason else []; lam3 = ["--lam", "2000"] if inseason else []
+    log(f"ridge penalty: {'fixed 1000 (single season) / 2000 (3 seasons), season in progress' if inseason else 'cross-validated'}")
+    run([PY, E, RS, "--cache", CRS, "--window", "3", "--prior", "prior_w3.csv", "--out", "new_cepm3_rs.csv", *lam3, *common], cwd="cepm", out=os.path.join(tmp, "cepm3_rs.log"))
     merge_rows(os.path.join(ROOT, "cepm/cepm3_rs.csv"), os.path.join(ROOT, "cepm/new_cepm3_rs.csv"), CUR, "window_end")
     # single-season floor for the season being played: 50 possessions per game, counting 67% of the most games any team
     # has played (so a player who missed a game or two, or whose team is behind on its schedule, still qualifies),
     # at least 50 and up to the usual 1,000; still steadied 40% toward 3 years
-    rsG = G[G.stype == "rs"]; most = int(pd.concat([rsG.home, rsG.away]).value_counts().max()) if len(rsG) else 0
+    most = int(pd.concat([rsG.home, rsG.away]).value_counts().max()) if len(rsG) else 0
     tg = 0.67 * most; mp1 = int(min(1000, max(50, round(50 * tg))))
     log(f"single-season floor {mp1} possessions (67% of {most} games, the most any team has played)")
-    run([PY, E, ALL, "--cache", CA, "--window", "1", "--prior", "prior_w1.csv", "--out", "new_disp1.csv", "--min-poss", str(mp1), *common], cwd="cepm", out=os.path.join(tmp, "disp1.log"))
+    run([PY, E, ALL, "--cache", CA, "--window", "1", "--prior", "prior_w1.csv", "--out", "new_disp1.csv", "--min-poss", str(mp1), *lam1, *common], cwd="cepm", out=os.path.join(tmp, "disp1.log"))
     jobs = []
     for w in (2, 3, 4, 5):
         args = [PY, E, ALL, "--cache", CA, "--window", str(w), "--prior", f"prior_w{w}.csv", "--lambda-from", "cepm3_rs.csv", "--out", f"new_disp{w}.csv", *common]
