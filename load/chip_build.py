@@ -161,17 +161,19 @@ for p, r, o, dd, we, poss in zip(d1_.player, d1_.rapm, d1_.o_rapm, d1_.d_rapm, d
         if v is not None: SVB[b_][(int(p), si)] = (*v, float(poss))
     v = value(int(p), si, 1, r, o, dd)
     if v is not None: SV[(int(p), si)] = (*v, float(poss))
+SHOWN_W = {2: (0.6, 0.4), 3: (0.6, 0.25, 0.15), 4: (0.55, 0.25, 0.12, 0.08)}
 def window_value(p, si, w):
-    # 2-year windows (Dec 2026): the two single seasons as shown, the better one 60%, the other 40%, so a 2-year number
-    # reads straight off the season numbers. Next-season team net 1998-99..2025-26 (834 team-seasons): corr 0.749 vs
-    # 0.751, rmse 3.44 vs 3.49 for the previous recipe (re-steadied seasons, playoffs once, by possessions). 3-5 years
-    # keep that recipe: built from shown seasons they predicted worse (3 years rmse 4.02 vs 3.74, 4 years 4.31 vs 3.97).
-    if w == 2:
-        if si < 1: return None
-        a, b = SV.get((p, si - 1)), SV.get((p, si))
-        if not a or not b: return None
-        hi, lo = (a, b) if a[0] >= b[0] else (b, a)
-        return tuple(0.6 * hi[j] + 0.4 * lo[j] for j in range(3))
+    # 2-4 year windows (Dec 2026): his single seasons as shown, weighted by rank in the window, best first
+    # (2 years 60/40, 3 years 60/25/15, 4 years 55/25/12/8), so a window reads straight off the season numbers.
+    # Next-season team net 1998-99..2025-26: 2 years corr 0.749 vs 0.751, rmse 3.44 vs 3.49 for the earlier recipe
+    # (re-steadied seasons, playoffs once); 3 years 0.688 vs 0.694, rmse 3.87 vs 3.74; 4 years 0.636 vs 0.645,
+    # rmse 4.26 vs 3.97. 3 and 4 years predict worse this way and were switched for readability. 5 years keep the recipe.
+    if w in SHOWN_W:
+        if si - w + 1 < 0: return None
+        xs = [SV.get((p, t)) for t in range(si - w + 1, si + 1)]
+        if any(x is None for x in xs): return None
+        xs = sorted(xs, key=lambda x: -x[0]); q = SHOWN_W[w]
+        return tuple(sum(x[j] * c for x, c in zip(xs, q)) for j in range(3))
     sv = SVB[WIN_B[w]]
     if si - w + 1 < 0: return None
     xs = [sv[(p, t)] for t in range(si - w + 1, si + 1) if (p, t) in sv]
