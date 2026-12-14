@@ -444,8 +444,7 @@ td.sub{color:var(--ink-3);font-size:12px}
     </div>
     <div id="gm-out"></div>
     <div id="se-wrap">
-      <h2 class="lf-h">2026-27 teams</h2>
-      <div class="controls"><div class="field"><span class="lbl-sm">Rosters</span><button class="btn" id="se-refresh">Refresh</button></div></div>
+      <div class="lf-hrow"><h2 class="lf-h">2026-27 teams</h2><button class="btn" id="se-refresh" title="Reload rosters">Refresh rosters</button></div>
       <div id="se-out"></div>
     </div>
   </section>
@@ -2175,7 +2174,7 @@ function renderCompare(){
     ["True shooting",it=>val(it.a,"TS"),"pct",true],["rTS (vs. league)",it=>val(it.a,"RTS"),"rel",true],["Usage rate",it=>it.a.usg,1,null]);
   if (mixed) rowDefs.push(["League TS% that season",it=>M.lgTS(it.s),"pct",null]);
   rowDefs.push(["Total points",it=>it.a.pts,"int",true],["Total rebounds",it=>it.a.reb,"int",true],["Total assists",it=>it.a.ast,"int",true]);
-  html += `<div class="box"><h2>Side by side <small>${cmMode==="p75"?"per 75 possessions":"per game"} unless the row says total · rTS = true shooting minus league average</small></h2><div class="tscroll"><table class="cmp" style="min-width:${130+ok.length*125}px">
+  html += `<div class="box"><h2>Side by side <small>${cmMode==="p75"?"per 75 possessions":"per game"} unless the row says total · rTS = true shooting minus league average</small></h2><div class="tscroll"><table class="cmp" style="min-width:${130+ok.length*125}px;width:100%;max-width:${200+ok.length*240}px;margin-inline:auto">
     <tr class="head"><td class="lbl"></td>${heads}</tr>${rowDefs.map(([lbl,f,ff,hb])=>`<tr><td class="lbl">${lbl}</td>${bestMark(ok.map(it=>f(it)),hb,ff)}</tr>`).join("")}</table></div>
     <p class="note">▲ marks the leader.</p></div>`;
   html += `<div class="box"><h2>${esc(STATS[cmStat.value].label)}, season by season</h2><div id="cm-chart"></div></div>`;
@@ -3539,7 +3538,7 @@ async function renderSeason(){
   if (!CUR.ready()){ seOut.innerHTML = `<div class="msg">Loading ${CUR.C.season} rosters…</div>`; await CUR.ensure(); if (current !== "games") return; }
   const st = CUR.state(), T = st.teams;
   const src = st.src === "live" ? `Rosters from ESPN, loaded ${st.updated.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}.` : (CUR.C.in_progress ? `${CUR.C.season} rosters from games played so far.` : `${CUR.C.season} rosters.`);
-  const status = `<div class="msg" style="text-align:left">${esc(src)}</div>`;
+  const status = `<p class="note lf-src">${esc(src)}</p>`;
   if (!seTeam || !T[seTeam]){
     const abs = Object.keys(T).sort((a,b)=>T[a].name.localeCompare(T[b].name));
     seOut.innerHTML = status + `<h2 class="lf-h" style="font-size:16px">Standings</h2>${standingsBox()}<div class="box"><h2>${CUR.C.season} teams <small>pick a team for its roster, starting five and top performers</small></h2>

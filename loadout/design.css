@@ -598,3 +598,16 @@ details.about>summary:hover{color:var(--accent)}
 
 /* no hover sweep on panels: on tall boards (leaderboards, 1980-96) it flashed the whole table whenever the pointer crossed it */
 .box:hover{animation:none!important;box-shadow:none!important}
+
+/* compare: the side-by-side table and the headline chips centre on the players instead of hugging the left */
+#cm-out .chips{justify-content:center}
+#cm-out .chip{flex:1 1 0;max-width:380px}
+#cm-out .cmp .head .face{margin-inline:auto}
+/* stat tiles: rows always fill the width (a short last row stretches instead of leaving a blank block) */
+.tiles{display:flex!important;flex-wrap:wrap}
+.tiles .tile{flex:1 1 150px}
+@media (max-width:599px){.tiles .tile{flex:1 1 40%}}
+/* live feed: roster refresh sits on the section heading; the source line is a plain note */
+.lf-hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.lf-hrow .lf-h{margin:0}
+.lf-src{margin:6px 0 12px}
