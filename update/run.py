@@ -160,13 +160,15 @@ def main():
     CRS = "../rapm_out/stints_rs.pkl"; CA = "../rapm_out/stints_all.pkl"; common = ["--decay", "1", "--only-end", CUR]
     # while the regular season is being played, the ridge penalty is fixed instead of cross-validated each run: a new game
     # reshuffles the cross-validation folds, which moved players who weren't in it (Dec 2026: up to 0.4 points a game).
-    # Replaying 2023-24..2025-26 a game at a time, a fixed penalty cut that movement for the top 20 from 0.12-0.71 to
-    # 0.01-0.02 a game, and on 2020-21..2025-26 a fixed 1,000 predicted the rest of the season as well as or better than
-    # cross-validation at 16 of 18 checkpoints (150, 360 and 700 games). 3-season windows chose 2,000 in 29 of 30 seasons.
+    # Replaying 2023-24..2025-26 a game at a time with box priors, a fixed 2,000 cut that movement for the top 20 to about
+    # 0.01 a game (update/lam_replay_test.py). On 2020-21..2025-26, fitting on the first 150, 360 and 700 games, a fixed
+    # 2,000 predicted the rest of the season as well as or better than cross-validation at 14 of 18 checkpoints and picked
+    # 1,795 of the next 2,700 games right (cross-validation 1,789, a fixed 1,000 1,791) (update/lam_accuracy_test.py).
+    # 3-season windows chose 2,000 in 29 of 30 seasons.
     # Once all 1,230 games are in, back to cross-validation, as for every finished season.
     rsG = G[G.stype == "rs"]; inseason = len(rsG) < 1230
-    lam1 = ["--lam", "1000"] if inseason else []; lam3 = ["--lam", "2000"] if inseason else []
-    log(f"ridge penalty: {'fixed 1000 (single season) / 2000 (3 seasons), season in progress' if inseason else 'cross-validated'}")
+    lam1 = ["--lam", "2000"] if inseason else []; lam3 = ["--lam", "2000"] if inseason else []
+    log(f"ridge penalty: {'fixed 2000 (single season and 3 seasons), season in progress' if inseason else 'cross-validated'}")
     run([PY, E, RS, "--cache", CRS, "--window", "3", "--prior", "prior_w3.csv", "--out", "new_cepm3_rs.csv", *lam3, *common], cwd="cepm", out=os.path.join(tmp, "cepm3_rs.log"))
     merge_rows(os.path.join(ROOT, "cepm/cepm3_rs.csv"), os.path.join(ROOT, "cepm/new_cepm3_rs.csv"), CUR, "window_end")
     # single-season floor for the season being played: 50 possessions per game, counting 67% of the most games any team

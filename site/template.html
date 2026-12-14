@@ -3769,68 +3769,38 @@ function openMethod(sec){ show("method"); setTimeout(()=>{ const t = document.ge
 document.addEventListener("click", e => { const a = e.target.closest("[data-method]"); if (!a) return; e.preventDefault(); openMethod(a.dataset.method); });
 
 /* ---------------- patch notes ---------------- */
-const PATCH_VERSION = "1.2.3";
+const PATCH_VERSION = "1.3";
 function renderPatch(){
   const out = document.getElementById("pn-out"); if (out.dataset.done) return; out.dataset.done = 1;
   const row = (a, b, c) => `<tr><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;
   out.innerHTML = `<div class="method">
   <div class="box"><h2>Patch notes <small>what changed in Chip Equity, version by version</small></h2>
     <p>Current version: <b>${PATCH_VERSION}</b>. Every change is tested on seasons the model didn't see before it ships, and the results are listed with it.</p></div>
-  <div class="box" id="pn-1-2-3"><h2>1.2.3 <small>December 13, 2026</small></h2>
+  <div class="box" id="pn-1-3"><h2>1.3 <small>December 14, 2026</small></h2>
     <h3>Steadier ratings while the season is played</h3>
     <ul>
-      <li><b>What changed.</b> The regression behind each season's ratings picks how strongly to smooth by cross-validation: it splits the games into groups and tests each setting on games it held out. Each new game reshuffled those groups, so the chosen setting could jump and move players who weren't in that game, by up to 0.4 points at a time. While the regular season is being played, the setting is now fixed: 1,000 for the single season and 2,000 for the 3-season window. Once all 1,230 games are in, it goes back to cross-validation, as for every finished season.</li>
-      <li><b>How it was tested.</b> 2023-24, 2024-25 and 2025-26 were replayed one game at a time at this point of the schedule. For the top 20 players who were not in the game just added, the average move per game fell from 0.12–0.71 points to 0.01–0.02. On 2020-21 to 2025-26, fitting on the first 150, 360 and 700 games and predicting the rest of the season, a fixed 1,000 did as well as or better than cross-validation at 16 of 18 checkpoints, and better on average at each stage. A fixed 2,000 or 4,000 did worse. Over the last 30 seasons, the 3-season window chose 2,000 in 29.</li>
-      <li><b>Effect.</b> A player's rating now changes when he plays, and hardly at all when he doesn't. Finished seasons are unchanged.</li>
+      <li><b>What changed.</b> The regression behind each season's ratings picks how strongly to smooth by cross-validation: it splits the games into groups and tests each setting on games it held out. Each new game reshuffled those groups, so the chosen setting could jump and move players who weren't in that game, by up to 0.4 points at a time. While the regular season is being played, the setting is now fixed at 2,000, for the single season and the 3-season window. Once all 1,230 games are in, it goes back to cross-validation, as for every finished season.</li>
+      <li><b>Steadiness.</b> 2023-24, 2024-25 and 2025-26 were replayed one game at a time at this point of the schedule. For the top 20 players who were not in the game just added, the average move per game fell from 0.09–0.22 points to about 0.01.</li>
+      <li><b>Accuracy.</b> On 2020-21 to 2025-26, fitting on the first 150, 360 and 700 games of each season: predicting every later possession, the fixed setting did as well as or better than cross-validation at 14 of 18 checkpoints and better on average; picking the next 150 games' winners, it got 1,795 of 2,700 right against 1,789 for cross-validation. A fixed 1,000 did worse on possessions (1,791 games). Over the last 30 seasons, the 3-season window chose 2,000 in 29.</li>
+      <li><b>Effect.</b> A player's rating now changes when he plays, and hardly at all when he doesn't. Predictions are about the same. Finished seasons are unchanged.</li>
     </ul>
   </div>
-  <div class="box" id="pn-1-2-2"><h2>1.2.2 <small>December 13, 2026</small></h2>
-    <h3>1980-96: game logs join the box score</h3>
-    <ul>
-      <li><b>What changed.</b> Before 1996-97 there is no play-by-play, so 1980-96 ratings came from the box score alone. They now also use every regular-season game's result: each game's final margin per 100 possessions is explained by how much of the game each player, on both teams, was on the floor, with each player starting from his box-score estimate (16,464 games; 838 with incomplete minute records are left out).</li>
-      <li><b>How it was tested.</b> The same fit was run on 1996-97 to 2025-26 using only what old game logs have (minutes and final scores), and checked against the real ratings with each season held out. Blended with the box estimate (0.83 × box + 0.33 × games), the error falls from 0.725 to 0.683 for all players and from 1.122 to 1.043 for the top 10%. Estimating possessions from team pace instead of counting them gives the same result.</li>
-      <li><b>Scale and split.</b> The real top seasons run 1.05 to 1.07 times the blend's (top 10 to top 100), so the blend is multiplied by 1.067. The game-level change goes 42% to offense and 58% to defense, as measured in the same test. The playoff part is unchanged.</li>
-      <li><b>Effect.</b> Most seasons move a little (a typical change of 0.24 points). Game results can't separate players who rarely miss games, so iron men move least.</li>
-    </ul>
-    <div class="mscroll"><table><thead><tr><th>Season</th><th>Chip Equity</th><th>Before</th></tr></thead><tbody>
-      ${row("Michael Jordan 1990-91", "+8.69", "+8.78")}
-      ${row("Michael Jordan 1991-92", "+8.29", "+8.09")}
-      ${row("David Robinson 1993-94", "+8.17", "+8.12")}
-      ${row("Scottie Pippen 1995-96", "+4.87", "+4.56")}
-      ${row("Hakeem Olajuwon 1991-92", "+3.88", "+3.53")}
-      ${row("Dennis Rodman 1991-92", "+1.75", "+1.33")}
-    </tbody></table></div>
-  </div>
-  <div class="box" id="pn-1-2-1"><h2>1.2.1 <small>December 12, 2026</small></h2>
-    <h3>1980-96: a measured scale</h3>
-    <ul>
-      <li><b>What changed.</b> 1980-96 numbers were multiplied by 1.38, a factor chosen so the best season here matched the best since 1996-97. They are now multiplied by 1.29, a factor measured from data.</li>
-      <li><b>How it was measured.</b> The box-score estimate was run on every season from 1996-97 to 2025-26, each season by a model trained without it, with the same steadying the 1980-96 numbers get. The real top seasons run 1.29× the estimated ones at the top 10, 1.30× at the top 25, 1.28× at the top 50 and 1.30× at the top 100, and the slope across all players is 1.27. A box-score estimate can't see much of what separates the best seasons, so it pulls them toward average; the factor undoes that by the measured amount.</li>
-      <li><b>Effect.</b> Every 1980-96 number is 6.5% lower. Rankings within 1980-96 are unchanged, and 1980-96 stays out of the all-time ranks of 1996-97 on.</li>
-    </ul>
-    <div class="mscroll"><table><thead><tr><th>Season</th><th>Chip Equity</th><th>Before</th></tr></thead><tbody>
-      ${row("Michael Jordan 1990-91", "+8.78", "+9.38")}
-      ${row("Michael Jordan 1989-90", "+8.34", "+8.91")}
-      ${row("David Robinson 1993-94", "+8.12", "+8.68")}
-      ${row("Michael Jordan 1991-92", "+8.09", "+8.64")}
-      ${row("Larry Bird 1987-88", "+7.48", "+7.99")}
-    </tbody></table></div>
-  </div>
-  <div class="box" id="pn-1-2"><h2>1.2 <small>December 4, 2026</small></h2>
+  <div class="box" id="pn-1-2"><h2>1.2 <small>December 4, 2026 · updated December 13</small></h2>
     <h3>1980-96: Chip Equity v1</h3>
     <ul>
       <li><b>Its own section.</b> Play-by-play starts in 1996-97, so 1979-80 to 1995-96 use the box-score estimate (Chip Equity v1): a model trained on real Chip Equity from 1996-97 on predicts it from each player's box score and his team's results. It has its own tab with regular-season, playoff and 5-year-stretch leaderboards, a page for every 1980-96 player, and a 1980-96 box on the pages of players whose careers cross 1996-97.</li>
       <li><b>The 1.1 treatment where it applies.</b> Each season takes 40% from the player's 3-season number (the possession-weighted v1 of that season and the two before it), and a season with playoffs blends in up to 15% of his playoff-only v1, by playoff possessions (0.15 × n / (n + 500)), on the regular-season scale. This replaces v1's earlier playoff weighting. 5-year stretches weight seasons by rank, about 61/24/10/4/2 from the best down, as 1.1 does for 4- and 5-year windows. Lead margin, defensive credit, the lineup regression and play-type scoring need play-by-play and don't apply.</li>
-      <li><b>One scale.</b> Every 1980-96 number is multiplied by 1.38, so the best season here (Michael Jordan 1990-91) matches the best since 1996-97 (LeBron James 2008-09, +9.38). Playoff-only numbers get the same factor on top of the regular-season scale, so they run high.</li>
+      <li><b>Game logs.</b> The box score alone can't see much of what separates the best seasons, defense above all, so each regular season also uses every game's result: the final margin per 100 possessions is explained by how much of the game each player, on both teams, was on the floor, starting from his box-score estimate (16,464 games; 838 with incomplete minute records are left out). The two are blended 0.83 × box + 0.33 × games. Run on 1996-97 to 2025-26 with only what old game logs have (minutes and final scores) and each season held out, the blend misses the real ratings by 0.683 against 0.725 for the box score alone, and by 1.043 against 1.122 for the top 10%. The game-level change goes 42% to offense and 58% to defense, as measured in the same test.</li>
+      <li><b>One scale, measured.</b> Estimates pull the best seasons toward average, so they are stretched by what that pull measures on 1996-97 to 2025-26: the real top seasons run 1.05 to 1.07 times the blend's (top 10 to top 100), so the regular season is multiplied by 1.067; the playoff part, box score only, by 1.29 (the real top seasons over box-estimated ones, 1.28 to 1.30). This replaces an earlier factor of 1.38 that was chosen to make Michael Jordan 1990-91 match LeBron James 2008-09.</li>
       <li><b>Kept separate.</b> 1980-96 seasons are ranked only among themselves and never enter the all-time ranks of 1996-97 on. There is no next-season test for these years, so these changes keep 1980-96 consistent with 1.1 rather than being chosen on prediction.</li>
     </ul>
-    <h3>Top of 1980-96</h3>
+    <h3>Five of the best 1980-96 seasons</h3>
     <div class="mscroll"><table><thead><tr><th>Season</th><th>Chip Equity</th><th>v1 before</th></tr></thead><tbody>
-      ${row("Michael Jordan 1990-91", "+9.38", "+7.14")}
-      ${row("David Robinson 1993-94", "+8.68", "+6.87")}
-      ${row("Larry Bird 1987-88", "+7.99", "+5.91")}
-      ${row("Magic Johnson 1989-90", "+7.76", "+6.12")}
-      ${row("Hakeem Olajuwon 1992-93", "+6.85", "+5.79")}
+      ${row("Michael Jordan 1990-91", "+8.69", "+7.14")}
+      ${row("David Robinson 1993-94", "+8.17", "+6.87")}
+      ${row("Magic Johnson 1989-90", "+7.56", "+6.12")}
+      ${row("Larry Bird 1987-88", "+7.53", "+5.91")}
+      ${row("Hakeem Olajuwon 1992-93", "+6.24", "+5.79")}
     </tbody></table></div>
   </div>
   <div class="box" id="pn-1-1"><h2>1.1 <small>November 30, 2026</small></h2>
