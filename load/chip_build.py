@@ -162,6 +162,16 @@ for p, r, o, dd, we, poss in zip(d1_.player, d1_.rapm, d1_.o_rapm, d1_.d_rapm, d
     v = value(int(p), si, 1, r, o, dd)
     if v is not None: SV[(int(p), si)] = (*v, float(poss))
 def window_value(p, si, w):
+    # 2-year windows (Dec 2026): the two single seasons as shown, the better one 60%, the other 40%, so a 2-year number
+    # reads straight off the season numbers. Next-season team net 1998-99..2025-26 (834 team-seasons): corr 0.749 vs
+    # 0.751, rmse 3.44 vs 3.49 for the previous recipe (re-steadied seasons, playoffs once, by possessions). 3-5 years
+    # keep that recipe: built from shown seasons they predicted worse (3 years rmse 4.02 vs 3.74, 4 years 4.31 vs 3.97).
+    if w == 2:
+        if si < 1: return None
+        a, b = SV.get((p, si - 1)), SV.get((p, si))
+        if not a or not b: return None
+        hi, lo = (a, b) if a[0] >= b[0] else (b, a)
+        return tuple(0.6 * hi[j] + 0.4 * lo[j] for j in range(3))
     sv = SVB[WIN_B[w]]
     if si - w + 1 < 0: return None
     xs = [sv[(p, t)] for t in range(si - w + 1, si + 1) if (p, t) in sv]
