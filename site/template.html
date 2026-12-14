@@ -500,11 +500,12 @@ const TEAM = {ATL:["Atlanta Hawks","Hawks"],BOS:["Boston Celtics","Celtics"],BKN
  OKC:["Oklahoma City Thunder","Thunder"],ORL:["Orlando Magic","Magic"],PHI:["Philadelphia 76ers","76ers"],PHX:["Phoenix Suns","Suns"],
  POR:["Portland Trail Blazers","Trail Blazers"],SAC:["Sacramento Kings","Kings"],SAS:["San Antonio Spurs","Spurs"],TOR:["Toronto Raptors","Raptors"],
  UTA:["Utah Jazz","Jazz"],WAS:["Washington Wizards","Wizards"],SEA:["Seattle SuperSonics","SuperSonics"],NJN:["New Jersey Nets","Nets"],
- NOH:["New Orleans Hornets","Hornets"],NOK:["New Orleans/Oklahoma City Hornets","Hornets"],CHH:["Charlotte Hornets","Hornets"],VAN:["Vancouver Grizzlies","Grizzlies"]};
+ NOH:["New Orleans Hornets","Hornets"],NOK:["New Orleans/Oklahoma City Hornets","Hornets"],CHH:["Charlotte Hornets","Hornets"],VAN:["Vancouver Grizzlies","Grizzlies"],
+ KCK:["Kansas City Kings","Kings"],SDC:["San Diego Clippers","Clippers"]};
 const bobcats = (ab,s) => ab==="CHA" && s!=null && +S[s].slice(0,4) < 2014;
 const teamName = (ab,s) => bobcats(ab,s) ? "Charlotte Bobcats" : (TEAM[ab]||[ab])[0];
 const teamNick = (ab,s) => bobcats(ab,s) ? "Bobcats" : (TEAM[ab]||[ab,ab])[1];
-const DEFUNCT = new Set(["SEA","NJN","NOH","NOK","VAN","CHH"]);
+const DEFUNCT = new Set(["SEA","NJN","NOH","NOK","VAN","CHH","KCK","SDC"]);
 const isDefunct = (ab,s) => DEFUNCT.has(ab) || bobcats(ab,s);
 const AB = i => DATA.abbrs[i];
 const ROUND = {1:"First round", 2:"Conf. semis", 3:"Conf. finals", 4:"NBA Finals"};
@@ -2412,7 +2413,7 @@ function fillTeamSelects(){
 let tmRoster = null, WOWY = null, WOWY_ERR = null, WOWY_LOADING = null;
 function loadWowy(){
   if (WOWY || WOWY_LOADING) return WOWY_LOADING || Promise.resolve(WOWY);
-  WOWY_LOADING = fetch("wowy.json", {cache: "force-cache"}).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  WOWY_LOADING = fetch("wowy.json", {cache: "no-cache"}).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(j => { WOWY = j; return j; }).catch(e => { WOWY_ERR = e.message || "failed"; return null; }).finally(() => { WOWY_LOADING = null; });
   return WOWY_LOADING;
 }
@@ -2424,7 +2425,7 @@ let WY = {on: null, off: [], size: 3, sort: "p", min: null};
 const LU = new Map(), LU_ERR = new Map();
 function loadLineups(s){
   if (LU.has(s)) return Promise.resolve(LU.get(s));
-  return fetch(`lineups/${S[s]}.json`, {cache: "force-cache"}).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  return fetch(`lineups/${S[s]}.json`, {cache: "no-cache"}).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(j => { LU.set(s, j); return j; }).catch(e => { LU_ERR.set(s, e.message || "failed"); return null; });
 }
 // lineup rows: [k1..k5, poss, pts for, pts against (, playoffs: opp offense x poss, opp defense x poss)]
@@ -3907,7 +3908,7 @@ for (const id of ["ld-out", "cl-out"]){ const el = document.getElementById(id); 
 /* ---------------- 1980-96 (Chip Equity v1, box-score estimate; pre97.json, loaded when the page opens) ---------------- */
 let CL = null, CL_P = null, CL_VIEW = "rs", CL_PL = "Michael Jordan", CL_SE = "1990-91", CL_SORT = "r", CL_MIN = 1000;
 const clOut = document.getElementById("cl-out");
-function loadClassic(){ if (!CL_P) CL_P = fetch("pre97.json", {cache: "force-cache"}).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+function loadClassic(){ if (!CL_P) CL_P = fetch("pre97.json", {cache: "no-cache"}).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
   .then(j => (CL = j)).catch(e => { CL_P = null; throw e; }); return CL_P; }
 // a 1980-96 player's face by NBA.com id: a licensed era photo if one is on file (that season, else his latest one on
 // file), else NBA.com's headshot (it has them for many retired players), else his initials
@@ -3919,7 +3920,7 @@ function faceByPid(pid, name, season, cls=""){
 }
 // 1980-96 box scores for the player cards (box80.json, loaded when a card opens)
 let B80 = null, B80_P = null, CLB = {m: "pg", t: 0};
-function loadBox80(){ if (!B80_P) B80_P = fetch("box80.json", {cache: "force-cache"}).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+function loadBox80(){ if (!B80_P) B80_P = fetch("box80.json", {cache: "no-cache"}).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
   .then(j => { const by = new Map(); for (const r of j.rows){ const a = by.get(r[0]) || []; a.push(r); by.set(r[0], a); } return (B80 = {cols: j.cols, by}); }).catch(e => { B80_P = null; throw e; }); return B80_P; }
 function v1Stats(pid){
   const rows = (B80.by.get(pid) || []).filter(r => r[3] === CLB.t); if (!rows.length && !(B80.by.get(pid) || []).length) return "";
@@ -4029,7 +4030,7 @@ function v1Card(name, k){
       <p class="ps-foot">${r[5] >= 1000 ? `${ord(rank)} of ${n} players with 1,000+ possessions in ${si}.` : `Under 1,000 possessions in ${si}, so no rank.`}${best ? ` Best 1980-96 season: <strong>${pm(best[8])}</strong> in ${best[2]}${pkr ? `, ${ord(pkr)} of ${R.npk}` : ""}.` : ""}</p>
     </div>`;
   const runs = mine.slice().reverse().map(x => { const qq = (() => { const arr = v1Pool(CL.rs, x[2], 8, 1000); if (x[5] < 1000 || !arr.length) return null; let lo = 0, eq = 0; for (const y of arr){ if (y < x[8]) lo++; else if (y === x[8]) eq++; } return Math.min(99, Math.round(100 * (lo + eq / 2) / arr.length)); })();
-    return `<button class="ps-run ps-r${x[2] === si ? " on" : ""}" data-v1cs="${x[2]}"><span class="ps-run-s">${x[2]}</span><span class="ps-run-t"><em>${esc(x[3])}</em></span>
+    return `<button class="ps-run ps-r${x[2] === si ? " on" : ""}" data-v1cs="${x[2]}"><span class="ps-run-s">${x[2]}</span><span class="ps-run-t">${logoImg(x[3], null)}<em>${esc(x[3])}</em></span>
       <span class="ps-run-b">${x[4]} MPG · ${x[5].toLocaleString()} poss</span><span class="ps-run-c"><strong>${pm(x[8])}</strong>${qq != null ? `<em class="${psTier(qq)}">${ord(qq)}</em>` : ""}</span></button>`; }).join("");
   return `<div class="ps ps-v1" style="${psVars(ab)}">${hero}
     <section class="ps-sec" id="v1-card"><header class="ps-h"><span class="ps-k">01</span><h3>The card</h3>
@@ -4076,7 +4077,7 @@ function v1PlayerBox(name, k, compact){
     ${allS.map(s => { const r = mine.find(x => x[2] === s), q = pom.get(s), pq = (j, rows, min) => { const r_ = rows === CL.po ? q : r; if (!r_ || r_[5] < min) return "";
         const arr = v1Pool(rows, s, j, min), v = r_[j]; let lo = 0, eq = 0; for (const x of arr){ if (x < v) lo++; else if (x === v) eq++; }
         return pctlQ(Math.min(99, Math.round(100 * (lo + eq / 2) / arr.length)), `among ${arr.length} players with ${min.toLocaleString()}+ ${rows === CL.po ? "playoff " : ""}possessions in ${s}`); };
-      return `<tr><td class="l">${s}</td><td class="l">${esc((r || q)[3])}</td><td>${r ? r[4] : "–"}</td><td class="nw">${r ? sg(r[6]) + pq(6, CL.rs, 1000) : "–"}</td><td class="nw">${r ? sg(r[7]) + pq(7, CL.rs, 1000) : "–"}</td><td class="nw">${r ? `<b>${sg(r[8])}</b>${pq(8, CL.rs, 1000)}` : `<span class="muted">–</span>`}</td><td class="nw">${q ? sg(q[8]) + pq(8, CL.po, 300) : "–"}</td></tr>`; }).join("")}</tbody></table></div>
+      return `<tr><td class="l">${s}</td><td class="l"><div class="who">${logoImg((r || q)[3], null)}${esc((r || q)[3])}</div></td><td>${r ? r[4] : "–"}</td><td class="nw">${r ? sg(r[6]) + pq(6, CL.rs, 1000) : "–"}</td><td class="nw">${r ? sg(r[7]) + pq(7, CL.rs, 1000) : "–"}</td><td class="nw">${r ? `<b>${sg(r[8])}</b>${pq(8, CL.rs, 1000)}` : `<span class="muted">–</span>`}</td><td class="nw">${q ? sg(q[8]) + pq(8, CL.po, 300) : "–"}</td></tr>`; }).join("")}</tbody></table></div>
     ${compact ? `<p class="mlink"><a href="#" data-clpl="${esc(name)}">All of his 1980-96 seasons, his 1980-96 box scores and the leaderboards ›</a></p>` : ""}</div>${compact ? "" : `<div id="v1-stats" data-pid="${(mine[0] || [...pom.values()][0])[0]}"></div>`}`;
 }
 function fillV1Stats(){
@@ -4106,7 +4107,7 @@ async function renderClassic(){
   const chg = (a, b) => { const d = a - b; return Math.abs(d) < 0.005 ? `<span class="muted">–</span>` : `<span class="muted">${sg(b)}</span> <span style="color:${d > 0 ? "var(--good,#3ecf8e)" : "var(--bad,#ff2a3d)"}">${d > 0 ? "▲" : "▼"}${Math.abs(d).toFixed(2)}</span>`; };
   const RS = CL.rs, PO = CL.po;   // rs: pid name season team mpg poss off def total before; po: pid name season team gp poss off def total
   const seasonTable = (rows, before) => `<div class="tscroll"><table><thead><tr><th>#</th><th class="l">Player</th><th class="l">Season</th><th class="l">Team</th><th>Total</th><th>Off</th><th>Def</th>${before ? `<th>MPG</th>` : `<th>GP</th>`}</tr></thead><tbody>
-    ${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="l">${who(r[1])}</td><td class="l"><a href="#" class="plink" data-clse="${r[2]}">${r[2]}</a></td><td class="l">${esc(r[3])}</td><td${cls(r[8])}><b>${sg(r[8])}</b></td><td>${sg(r[6])}</td><td>${sg(r[7])}</td><td>${r[4]}</td></tr>`).join("")}</tbody></table></div>`;
+    ${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="l">${who(r[1])}</td><td class="l"><a href="#" class="plink" data-clse="${r[2]}">${r[2]}</a></td><td class="l"><div class="who">${logoImg(r[3], null)}${esc(r[3])}</div></td><td${cls(r[8])}><b>${sg(r[8])}</b></td><td>${sg(r[6])}</td><td>${sg(r[7])}</td><td>${r[4]}</td></tr>`).join("")}</tbody></table></div>`;
   const stretch = (rows, need, ranked) => { const by = new Map(); for (const r of rows) { const y = +r[2].slice(0, 4), m = by.get(r[1]) || new Map(); m.set(y, Math.max(m.get(y) ?? -99, r[8])); by.set(r[1], m); }
     const out = []; for (const [n, m] of by) { let best = null; for (const y0 of m.keys()) { const v = [...m].filter(([y]) => y >= y0 && y < y0 + 5);
       if (v.length >= need) { const vs = v.map(x => x[1]).sort((p, q) => q - p), w = vs.map((_, i) => ranked ? Math.pow(0.4, i) : 1), a = vs.reduce((s, x, i) => s + x * w[i], 0) / w.reduce((s, x) => s + x, 0); if (!best || a > best[2]) best = [n, `${Math.min(...v.map(x => x[0]))}-${String(Math.max(...v.map(x => x[0])) + 1).slice(2)}`, a, v.length]; } }
@@ -4142,7 +4143,7 @@ async function renderClassic(){
         <div class="field"><label for="cl-min">Min. possessions</label><select id="cl-min">${[500, 1000, 1500, 2500].map(v => `<option value="${v}" ${v === CL_MIN ? "selected" : ""}>${v.toLocaleString()}</option>`).join("")}</select></div></div>
       <div class="tscroll"><table><thead><tr><th>#</th><th class="l">Player</th><th class="l">Team</th>${th("m", "MPG")}${th("p", "Poss", "Possessions he was on the floor for (estimated)")}${th("r", "Chip Equity")}${th("o", "Off")}${th("d", "Def")}${th("q", "Playoffs", "Playoff-only Chip Equity v1 (300+ playoff possessions)")}${B80 ? th("pts", "PTS") + th("reb", "REB") + th("ast", "AST") + th("ts", "TS%") : ""}</tr></thead><tbody>
       ${rows.map(r => { const q = poM.get(r[0]), a = bx.get(r[0]);
-        return `<tr><td>${rk.get(r[0])}</td><td class="l">${who(r[1])}</td><td class="l">${esc(r[3])}</td><td>${r[4]}</td><td>${r[5].toLocaleString()}</td><td class="nw"><b>${sg(r[8])}</b>${pq(8, r[8])}</td><td class="nw">${sg(r[6])}${pq(6, r[6])}</td><td class="nw">${sg(r[7])}${pq(7, r[7])}</td><td class="nw">${q ? sg(q[8]) + pb("q", q[8]) : "–"}</td>${B80 ? (a ? `<td class="nw">${f1(a.pts / a.gp)}${pb("pts", K.pts(r))}</td><td class="nw">${f1(a.reb / a.gp)}${pb("reb", K.reb(r))}</td><td class="nw">${f1(a.ast / a.gp)}${pb("ast", K.ast(r))}</td><td class="nw">${(100 * K.ts(r)).toFixed(1)}${pb("ts", K.ts(r))}</td>` : `<td>–</td><td>–</td><td>–</td><td>–</td>`) : ""}</tr>`; }).join("")}</tbody></table></div>
+        return `<tr><td>${rk.get(r[0])}</td><td class="l">${who(r[1])}</td><td class="l"><div class="who">${logoImg(r[3], null)}${esc(r[3])}</div></td><td>${r[4]}</td><td>${r[5].toLocaleString()}</td><td class="nw"><b>${sg(r[8])}</b>${pq(8, r[8])}</td><td class="nw">${sg(r[6])}${pq(6, r[6])}</td><td class="nw">${sg(r[7])}${pq(7, r[7])}</td><td class="nw">${q ? sg(q[8]) + pb("q", q[8]) : "–"}</td>${B80 ? (a ? `<td class="nw">${f1(a.pts / a.gp)}${pb("pts", K.pts(r))}</td><td class="nw">${f1(a.reb / a.gp)}${pb("reb", K.reb(r))}</td><td class="nw">${f1(a.ast / a.gp)}${pb("ast", K.ast(r))}</td><td class="nw">${(100 * K.ts(r)).toFixed(1)}${pb("ts", K.ts(r))}</td>` : `<td>–</td><td>–</td><td>–</td><td>–</td>`) : ""}</tr>`; }).join("")}</tbody></table></div>
       <p class="note"># is the rank by Chip Equity that season; click a column to sort by it. Percentiles are against the players listed. Box numbers per game, from NBA.com.</p></div>`;
     if (!B80) loadBox80().then(() => { if (current === "classic" && CL_VIEW === "se") renderClassic(); }).catch(() => {});
   } else if (CL_VIEW === "po") {
