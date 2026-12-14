@@ -3769,13 +3769,21 @@ function openMethod(sec){ show("method"); setTimeout(()=>{ const t = document.ge
 document.addEventListener("click", e => { const a = e.target.closest("[data-method]"); if (!a) return; e.preventDefault(); openMethod(a.dataset.method); });
 
 /* ---------------- patch notes ---------------- */
-const PATCH_VERSION = "1.2.2";
+const PATCH_VERSION = "1.2.3";
 function renderPatch(){
   const out = document.getElementById("pn-out"); if (out.dataset.done) return; out.dataset.done = 1;
   const row = (a, b, c) => `<tr><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;
   out.innerHTML = `<div class="method">
   <div class="box"><h2>Patch notes <small>what changed in Chip Equity, version by version</small></h2>
     <p>Current version: <b>${PATCH_VERSION}</b>. Every change is tested on seasons the model didn't see before it ships, and the results are listed with it.</p></div>
+  <div class="box" id="pn-1-2-3"><h2>1.2.3 <small>December 13, 2026</small></h2>
+    <h3>Steadier ratings while the season is played</h3>
+    <ul>
+      <li><b>What changed.</b> The regression behind each season's ratings picks how strongly to smooth by cross-validation: it splits the games into groups and tests each setting on games it held out. Each new game reshuffled those groups, so the chosen setting could jump and move players who weren't in that game, by up to 0.4 points at a time. While the regular season is being played, the setting is now fixed: 1,000 for the single season and 2,000 for the 3-season window. Once all 1,230 games are in, it goes back to cross-validation, as for every finished season.</li>
+      <li><b>How it was tested.</b> 2023-24, 2024-25 and 2025-26 were replayed one game at a time at this point of the schedule. For the top 20 players who were not in the game just added, the average move per game fell from 0.12–0.71 points to 0.01–0.02. On 2020-21 to 2025-26, fitting on the first 150, 360 and 700 games and predicting the rest of the season, a fixed 1,000 did as well as or better than cross-validation at 16 of 18 checkpoints, and better on average at each stage. A fixed 2,000 or 4,000 did worse. Over the last 30 seasons, the 3-season window chose 2,000 in 29.</li>
+      <li><b>Effect.</b> A player's rating now changes when he plays, and hardly at all when he doesn't. Finished seasons are unchanged.</li>
+    </ul>
+  </div>
   <div class="box" id="pn-1-2-2"><h2>1.2.2 <small>December 13, 2026</small></h2>
     <h3>1980-96: game logs join the box score</h3>
     <ul>
