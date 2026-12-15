@@ -949,6 +949,10 @@ const POC_CAREER = (() => { const by = new Map();
   for (const e of by.values()){ e.r = e.w/e.p; e.o = +(e.o/e.p).toFixed(1); e.d = +(+e.r.toFixed(1) - e.o).toFixed(1); }
   const q = [...by.values()].filter(e => e.p >= 2000); M.tieRank(q).forEach(e => { e.n = q.length; }); M.tieRank(q, e => e.o, "orank"); M.tieRank(q, e => e.d, "drank");
   return by; })();
+// inside a tie on the shown value, the player with the higher playoff Chip Equity (that postseason, else career) goes first
+M.setTieBreak(x => { const it = x.v || x.rv || x, k = it.k ?? x.k, s = it.s ?? x.s;
+  if (k == null) return 0; const ps = Number.isInteger(s) ? POC.get(k * 64 + s) : null; if (ps) return ps.r;
+  const c = POC_CAREER.get(k); return c ? c.r - 100 : -1000; });
 const pslByPlayer = new Map(), pslBySeries = new Map();
 for (const r of PSL){ (pslByPlayer.get(r[0]) || pslByPlayer.set(r[0], []).get(r[0])).push(r); (pslBySeries.get(r[1]) || pslBySeries.set(r[1], []).get(r[1])).push(r); }
 const pcepmMap = new Map(); for (const r of PCEPM) pcepmMap.set(r[0]*64 + r[1], {v:r[2], o:r[3], d:r[4], poss:r[5], rank:r[6], n:r[7]});
