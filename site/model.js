@@ -4,6 +4,7 @@
    teams from different seasons, and the top two players' decade Chip Equity as a stand-in for player strength (wDec).
    Game margins ~ Normal; series = best-of-7.  */
 function buildModel(DATA, PARAMS_IN){
+  let TIEBREAK = null;   // order inside a tie (set by the page)
   const S = DATA.seasons, P = DATA.P, T = DATA.T;
   const NP = P.p.length, NT = T.a.length;
   const key = (s,t) => s*2 + t;
@@ -112,7 +113,8 @@ function buildModel(DATA, PARAMS_IN){
   // ranks on the number as shown (one decimal): equal shown values share a rank, the next one skips (1, 1, 3)
   const shown = (v, dec = 1) => Number.isFinite(v) ? +v.toFixed(dec) : -Infinity;
   function tieRank(items, key = x => x.r, field = "rank", dec = 1){
-    const a = items.slice().sort((x, y) => shown(key(y), dec) - shown(key(x), dec));
+    const tb = TIEBREAK || (() => 0);
+    const a = items.slice().sort((x, y) => (shown(key(y), dec) - shown(key(x), dec)) || (tb(y) - tb(x)));
     let prev = null, rk = 0; a.forEach((x, i) => { const v = shown(key(x), dec); if (v !== prev){ rk = i + 1; prev = v; } x[field] = rk; });
     return a;
   }
@@ -432,7 +434,7 @@ function buildModel(DATA, PARAMS_IN){
             single:{neutral:Phi(m/PARAMS.sigma), homeA:Phi((m+PARAMS.hca)/PARAMS.sigma), homeB:Phi((m-PARAMS.hca)/PARAMS.sigma)}};
   }
 
-  return {tieRank, S, P, T, tm, lg, LGA, leagueOf, rel, z, teamIdx, teamRow, MIN_SEC, possv, PEAK_DS, peakOf, decOf, decadesOf, rwOf, rwSeries,
+  return {tieRank, setTieBreak: f => { TIEBREAK = f; }, S, P, T, tm, lg, LGA, leagueOf, rel, z, teamIdx, teamRow, MIN_SEC, possv, PEAK_DS, peakOf, decOf, decadesOf, rwOf, rwSeries,
           rowsByPlayer, rowsOf, rsRowOf, sumRows, rapmOf, rapmRow, rapmPool, rapmSeasons, hasRapm, rapmSummary, RAPM_SRC: CEPM.src,
           roster, matchup, probs, backtest, homeFor, needFor, Phi, seriesDist, ordinal,
           SERIES, seriesIn, teamPath, findSeries, playoffResume, ROUND_NAME, PARAMS, lgTS};
