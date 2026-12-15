@@ -3403,9 +3403,11 @@ function teamPlayers(ab){
   const T = CUR.state().teams[ab]; if (!T) return [];
   return T.players.map(p => {
     // a player who missed last season (e.g. injury) is shown with his last season that has games
-    const k = p.k, ls = lastSeasonOf(k) || lastSeasonOf(k, LS - 1), c = k != null ? (M.rwOf(k, LS, 1) || M.rwOf(k, LS - 1, 1) || M.rwOf(k, LS, 3)) : null;   // single-season Chip Equity (last season played; 3-year if none)
+    const k = p.k, ls = lastSeasonOf(k) || lastSeasonOf(k, LS - 1), cl = k != null ? (M.rwOf(k, LS, 1) || M.rwOf(k, LS - 1, 1) || M.rwOf(k, LS, 3)) : null;   // single-season Chip Equity (last season played; 3-year if none)
+    // while a season is being played: this season's Chip Equity so far; last season's only for players under the possession floor
+    const cn = INPROG && k != null ? M.rwOf(k, LATEST, 1) : null, c = cn || cl;
     const pid = p.rec ? p.rec[0] : null;
-    return {...p, k, ls, cepm: c, starts: pid != null ? (STARTS[pid] || 0) : 0,
+    return {...p, k, ls, cepm: c, cepmLS: cl, cOld: INPROG && !cn && !!cl, starts: pid != null ? (STARTS[pid] || 0) : 0,
             impact: c ? c.r : -Infinity};      // Chip Equity already counts minutes
   });
 }
@@ -3640,7 +3642,7 @@ function teamProfile(ab){
     return `<div class="s5-card">${p.k != null ? faceImg(p.k) : `<span class="face"></span>`}
       <div class="nm">${nameCell(p)}</div>
       <div class="sub">${p.pos ? esc(p.pos) + " · " : ""}${s5Starts(p) != null ? `${s5Starts(p)} of ${S5x.games} starts this season` : ls && ls.si !== LS ? `missed ${S[LS]} · ${S[ls.si]} stats` : `${p.starts} starts in ${S[LS]}${moved ? ` (${esc(ls.team)})` : ""}`}</div>
-      <div class="s5-cepm">${c ? sgn(c.r) : "–"}<span>Chip Equity</span></div>
+      <div class="s5-cepm">${c ? sgn(c.r) : "–"}<span>${p.cOld ? S[LS] + " Chip Equity" : INPROG ? S[LATEST] + " Chip Equity" : "Chip Equity"}</span></div>
       <div class="sub">${c ? `o ${sgn(c.o)} · d ${sgn(c.d)}` : "no Chip Equity yet"}</div>
       <div class="s5-line">${(cl => cl ? `${cl.pts.toFixed(1)} pts · ${cl.reb.toFixed(1)} reb · ${cl.ast.toFixed(1)} ast <span class="sub">this season</span>` : ls ? `${ls.pts.toFixed(1)} pts · ${ls.reb.toFixed(1)} reb · ${ls.ast.toFixed(1)} ast` : "no NBA games last season")(curL(p))}</div>
       ${p.status ? `<div class="sub">${esc(p.status)}</div>` : ""}</div>`; };
@@ -3648,9 +3650,9 @@ function teamProfile(ab){
   const top = ps.filter(p => Number.isFinite(p.impact)).sort((x,y)=>y.impact-x.impact).slice(0, 3);
   const topRow = (p, j) => { const ls = p.ls, moved = ls.team !== ab;
     return `<tr><td>${j+1}</td><td class="l"><div class="who">${face(p)}${nameCell(p)}</div></td><td class="l">${ls.si !== LS ? `<span class="sub">missed ${S[LS]} · ${S[ls.si]}</span>` : moved ? `<span class="res">new · from ${esc(ls.team)}</span>` : esc(ls.team)}</td>
-      <td class="nw"><strong>${sgn(p.cepm.r)}</strong>${pctl(p.cepm)}</td><td class="nw">${sgn(p.cepm.o)}${pctlO(p.cepm)}</td><td class="nw">${sgn(p.cepm.d)}${pctlD(p.cepm)}</td><td>${ls.mpg.toFixed(1)}</td><td>${ls.pts.toFixed(1)}</td><td>${ls.reb.toFixed(1)}</td><td>${ls.ast.toFixed(1)}</td><td>${(ls.ts*100).toFixed(1)}%</td></tr>`; };
+      <td class="nw"><strong>${sgn(p.cepm.r)}</strong>${pctl(p.cepm)}${p.cOld ? ` <span class="sub">${S[LS]}</span>` : ""}</td><td class="nw">${sgn(p.cepm.o)}${pctlO(p.cepm)}</td><td class="nw">${sgn(p.cepm.d)}${pctlD(p.cepm)}</td><td>${ls.mpg.toFixed(1)}</td><td>${ls.pts.toFixed(1)}</td><td>${ls.reb.toFixed(1)}</td><td>${ls.ast.toFixed(1)}</td><td>${(ls.ts*100).toFixed(1)}%</td></tr>`; };
   const projMin = p => PRJ && PRJ.mins.has(T.players.find(q=>q.name===p.name && q.espnId===p.espnId)) ? PRJ.mins.get(T.players.find(q=>q.name===p.name && q.espnId===p.espnId)).toFixed(1) : (p.out ? "0" : "–");
-  const rosterRows = ps.slice().sort((x,y) => useCur ? (((curL(y)||{}).mpg||0) - ((curL(x)||{}).mpg||0)) || ((y.ls?y.ls.mpg:0)-(x.ls?x.ls.mpg:0)) : ((y.ls?y.ls.mpg:0)-(x.ls?x.ls.mpg:0))).map(p => { const ls = p.ls, c = useCur ? (p.k != null ? M.rwOf(p.k, LATEST, 1) : null) : p.cepm, q = useCur ? curL(p) : null;
+  const rosterRows = ps.slice().sort((x,y) => useCur ? (((curL(y)||{}).mpg||0) - ((curL(x)||{}).mpg||0)) || ((y.ls?y.ls.mpg:0)-(x.ls?x.ls.mpg:0)) : ((y.ls?y.ls.mpg:0)-(x.ls?x.ls.mpg:0))).map(p => { const ls = p.ls, c = useCur ? (p.k != null ? M.rwOf(p.k, LATEST, 1) : null) : p.cepmLS, q = useCur ? curL(p) : null;
     const st = useCur ? (q ? {gp: q.gp, gs: s5Starts(p) || 0, mpg: q.mpg, pts: q.pts, reb: q.reb, ast: q.ast, ts: q.ts} : null) : (ls ? {gp: ls.gp, gs: p.starts || 0, mpg: ls.mpg, pts: ls.pts, reb: ls.reb, ast: ls.ast, ts: ls.ts} : null);
     return `<tr><td class="l"><div class="who">${face(p)}${nameCell(p)}</div></td><td class="l">${p.pos ? esc(p.pos) : ""}</td>
       <td class="l">${p.seasonOut ? `<span class="res">Out for season</span>` : p.tw ? `<span class="sub">Two-way</span>` : p.status ? `<span class="sub">${esc(p.status)}</span>` : ""}</td>
@@ -3675,7 +3677,7 @@ function teamProfile(ab){
         <div class="tile"><div class="v">${r ? r.pace.toFixed(1) : "–"}</div><div class="k">Pace</div></div></div></div>
     <div class="box s5-box"><h2>${s5Live ? `Starting five <small>most-used this season · together in ${S5x.n} of ${S5x.games} game${S5x.games === 1 ? "" : "s"}</small>` : `Projected starting five <small>top performers on the current roster</small>`}</h2>
       <div class="s5">${five.map(fiveCard).join("")}</div></div>
-    <div class="box"><h2>Top performers <small>current roster · ranked by single-season Chip Equity</small></h2><div class="tscroll"><table>
+    <div class="box"><h2>Top performers <small>current roster · ranked by single-season Chip Equity${INPROG ? `, ${S[LATEST]} so far (${S[LS]} for players under ${ipFloor().toLocaleString()} possessions)` : ""}</small></h2><div class="tscroll"><table>
       <thead><tr><th>#</th><th class="l">Player</th><th class="l">${S[LS]} team</th><th>Chip Equity</th><th>Off</th><th>Def</th><th>MPG</th><th>PTS</th><th>REB</th><th>AST</th><th>TS%</th></tr></thead>
       <tbody>${top.map(topRow).join("") || `<tr><td colspan="11" class="muted">No players with Chip Equity yet.</td></tr>`}</tbody></table></div></div>
     <div class="box"><h2>Roster <small>${useCur ? `${CUR.C.season} stats per game so far (live from ESPN box scores, ${BX.games} game${BX.games === 1 ? "" : "s"})` : `${S[LS]} regular-season stats per game`} · single-season Chip Equity, ${useCur ? `${S[LATEST]} so far (players with ${ipFloor().toLocaleString()}+ possessions)` : S[LS]} · click a column to sort</small></h2>
@@ -3751,7 +3753,7 @@ function renderMethod(){
       <li><b>Preseason projection:</b> last season's results count only as far as last season's core is back. The model then adjusts for who came and went, gives a bonus for a lead star with good support around him, and counts returning stars who missed last season at full value.</li>
       <li><b>During the season</b> the projection leans more on real results with every game. The standings show the real record, and <b>projected finish</b> = wins so far plus the projection for the games left.</li>
       <li><b>Starting five:</b> before the season, the best healthy lineup with realistic positions. Once games are played, the five the team has started together most this season.</li>
-      <li><b>Player numbers</b> on team pages are ${CUR.C.prior} single-season Chip Equity.</li></ul>
+      <li><b>Player numbers</b> on team pages are ${INPROG ? `${S[LATEST]} single-season Chip Equity so far (${CUR.C.prior} for players who haven't reached the possession floor yet)` : `${CUR.C.prior} single-season Chip Equity`}.</li></ul>
     <p>How close the projection has been, tested on past seasons:</p>
     <div class="tscroll"><table><thead><tr><th>Games played</th><th>Avg miss on final wins</th><th>Within 5 wins</th></tr></thead><tbody>
       ${PJ.backtest.in_season.map(c=>`<tr><td>${c.games_played}</td><td>${c.wins_mae_82.toFixed(1)}</td><td>${Math.round(c.within_5*100)}%</td></tr>`).join("")}</tbody></table></div>
