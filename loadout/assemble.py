@@ -44,7 +44,7 @@ design_js=open('design.js').read().rstrip('\n')
 out=headmeta+fonts+theme+extra_css+'\n'+design_css+'\n</head>\n<body>\n'+scene+body_main.strip()+'\n'+extra+'\n'+design_js+'\n</body></html>\n'
 # trophy in the centre of the basketball
 out=out.replace('<div class="ballwrap"><div class="ball"><div class="seams"><i class="h"></i><i class="v"></i><i class="l"></i><i class="r"></i></div></div></div>',
-                '<div class="ballwrap"><div class="ball"><div class="seams"><i class="h"></i><i class="v"></i><i class="l"></i><i class="r"></i></div></div><img class="ball-trophy" src="trophy.png" alt=""></div>',1)
+                '<div class="ballwrap"><div class="ball"><div class="seams"><i class="h"></i><i class="v"></i><i class="l"></i><i class="r"></i></div></div><img class="ball-trophy" src="trophy-hero.svg" alt=""></div>',1)
 # gold / black: every red in the theme maps to a gold of the same weight (team colours are upper-case hex and untouched)
 import re
 # reds that mean "bad" (negative numbers, the bottom percentile tier) stay red
