@@ -611,3 +611,11 @@ details.about>summary:hover{color:var(--accent)}
 .lf-hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .lf-hrow .lf-h{margin:0}
 .lf-src{margin:6px 0 12px}
+
+/* the hero basketball: black leather, gold seams and glow, the Larry O'Brien trophy in the centre */
+body .scene .ballwrap .ball{background:radial-gradient(circle at 34% 28%,#4a3a12 0%,#1c160a 34%,#0b0906 70%,#000 100%)!important;
+  box-shadow:0 0 0 2px rgba(242,182,50,.55),0 0 70px 8px rgba(242,182,50,.35),0 0 180px 40px rgba(242,182,50,.18),inset -30px -40px 80px rgba(0,0,0,.8)!important}
+body .scene .ballwrap .ball::before{background-image:radial-gradient(rgba(242,182,50,.10) 1px,transparent 1.6px)!important}
+body .scene .seams i{border-color:#f2b632!important;opacity:.85}
+.scene .ballwrap .ball-trophy{position:absolute;left:50%;top:50%;height:62%;width:auto;transform:translate(-50%,-50%);
+  filter:drop-shadow(0 0 26px rgba(242,182,50,.7)) drop-shadow(0 6px 14px rgba(0,0,0,.7));pointer-events:none;z-index:2}
