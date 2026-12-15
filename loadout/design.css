@@ -91,7 +91,6 @@ a{color:var(--accent)} a:hover{color:#fff}
    PHONE + TABLET (also any touch-only device): fast, flat, thumb-friendly
    ===================================================================== */
 @media (max-width:899px), (hover:none) and (pointer:coarse){
-  .scene{display:none!important}
   .wrap{padding-left:max(16px,env(safe-area-inset-left,0px))!important;padding-right:max(16px,env(safe-area-inset-right,0px))!important}
 
   /* header: brand + season toggle on one line, every tab visible below it (wrapping rows) */
@@ -620,8 +619,16 @@ body .scene .seams i{border-color:#f2b632!important;opacity:.85}
 .scene .ballwrap .ball-trophy{position:absolute;left:50%;top:50%;height:62%;width:auto;transform:translate(-50%,-50%);
   filter:drop-shadow(0 0 26px rgba(242,182,50,.7)) drop-shadow(0 6px 14px rgba(0,0,0,.7));pointer-events:none;z-index:2}
 
-/* phones and tablets skip the 3D scene, so the trophy sits above the home title instead */
+/* phones and tablets: the same scene as desktop (floor, court, ball, trophy), drawn once and held still.
+   It is a fixed layer with no animation and lighter glows, so scrolling only moves the content over it. */
 @media (max-width:899px), (hover:none) and (pointer:coarse){
-  .home-title::before{content:"";display:block;width:64px;height:115px;margin:0 auto 12px;
-    background:url(trophy-hero.svg) center/contain no-repeat;filter:drop-shadow(0 0 18px rgba(242,182,50,.55))}
+  .scene{display:block!important;contain:strict;transform:translateZ(0)}
+  .scene *{animation:none!important}
+  .scene .ceil,.scene .dust,.scene .noise,.scene .beam,.scene .rig,.scene .orbit,.scene .scan,.scene .ring.r2{display:none!important}
+  body .scene .ballwrap{width:78vw!important;top:50%!important;transform:translate(-50%,-64%)!important}
+  .scene .shadow{width:70vw!important;top:50%!important}
+  body .scene .ballwrap .ball{box-shadow:0 0 0 2px rgba(242,182,50,.55),0 0 36px 4px rgba(242,182,50,.3),inset -20px -26px 50px rgba(0,0,0,.8)!important}
+  .scene .horizon{box-shadow:0 0 14px 2px rgba(242,182,50,.55)!important}
+  .scene .floor{background-size:48px 48px!important}
+  .scene .ballwrap .ball-trophy{filter:drop-shadow(0 0 12px rgba(242,182,50,.6))}
 }
