@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 360" width="200" height="360">
+  <defs>
+    <linearGradient id="g" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#7a5306"/>
+      <stop offset=".22" stop-color="#e3a51e"/>
+      <stop offset=".42" stop-color="#fff1b8"/>
+      <stop offset=".58" stop-color="#f2b632"/>
+      <stop offset=".85" stop-color="#9a6f0a"/>
+      <stop offset="1" stop-color="#4a3404"/>
+    </linearGradient>
+    <radialGradient id="b" cx=".36" cy=".3" r=".75">
+      <stop offset="0" stop-color="#fff6cc"/>
+      <stop offset=".35" stop-color="#f2c14e"/>
+      <stop offset=".75" stop-color="#b07d0c"/>
+      <stop offset="1" stop-color="#5a3f05"/>
+    </radialGradient>
+    <linearGradient id="d" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#1a1306"/>
+      <stop offset=".5" stop-color="#3a2b0c"/>
+      <stop offset="1" stop-color="#120d04"/>
+    </linearGradient>
+  </defs>
+  <!-- ball -->
+  <circle cx="100" cy="58" r="46" fill="url(#b)"/>
+  <g fill="none" stroke="#6b4a05" stroke-width="2.6" stroke-linecap="round" opacity=".85">
+    <path d="M54 58h92"/>
+    <path d="M100 12v92"/>
+    <path d="M70 22c14 12 14 60 0 72"/>
+    <path d="M130 22c-14 12-14 60 0 72"/>
+  </g>
+  <ellipse cx="84" cy="38" rx="14" ry="8" fill="#fff" opacity=".35" transform="rotate(-30 84 38)"/>
+  <!-- collar the ball rests in -->
+  <path d="M62 100c10 12 66 12 76 0l-6 14c-10 8-54 8-64 0z" fill="url(#g)"/>
+  <!-- tapering body -->
+  <path d="M68 112c8 6 56 6 64 0L112 268H88z" fill="url(#g)"/>
+  <path d="M96 120h8l-2 144h-4z" fill="#fff6cc" opacity=".35"/>
+  <!-- neck rings -->
+  <rect x="80" y="266" width="40" height="8" rx="3" fill="url(#g)"/>
+  <rect x="74" y="276" width="52" height="7" rx="3" fill="url(#g)"/>
+  <!-- base -->
+  <path d="M60 286h80l8 26H52z" fill="url(#d)"/>
+  <path d="M60 286h80" stroke="url(#g)" stroke-width="3"/>
+  <path d="M46 314h108l6 26H40z" fill="url(#d)"/>
+  <path d="M46 314h108M40 340h120" stroke="url(#g)" stroke-width="3"/>
+</svg>
