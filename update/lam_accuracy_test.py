@@ -1,4 +1,4 @@
-"""(1.3 test; needs stints/ and box priors for each season, e.g. cepm/prior_w1.csv built with ONLY_END) Per season and checkpoint: fit the single-season regression on the first N games with the lambda picked by
+"""(1.2 test, steadier ratings; needs stints/ and box priors for each season, e.g. cepm/prior_w1.csv built with ONLY_END) Per season and checkpoint: fit the single-season regression on the first N games with the lambda picked by
 cross-validation (as before 1.3) or fixed, then (a) predict every later stint's margin and (b) pick the next 150 games
 (players + home court only; no in-game score effects). Box priors for that season."""
 import sys, numpy as np, pandas as pd
