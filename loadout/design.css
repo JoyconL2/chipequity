@@ -632,3 +632,13 @@ body .scene .seams i{border-color:#f2b632!important;opacity:.85}
   .scene .floor{background-size:48px 48px!important}
   .scene .ballwrap .ball-trophy{filter:drop-shadow(0 0 12px rgba(242,182,50,.6))}
 }
+
+/* iPhone Safari doesn't always clip 3D-tilted children to overflow:hidden, which let the page slide sideways:
+   clip the page horizontally, and clip the scene and the player hero with clip-path, which Safari always honours */
+html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
+.scene{clip-path:inset(0)}
+.ps-hero{clip-path:inset(0 round 24px)}
+@media (max-width:599px){.ps-hero{clip-path:inset(0 round 20px)}}
+/* name suggestions open above whatever comes next on the page (the player card was covering them) */
+.box:has(.sg-box),.controls:has(.sg-box){position:relative;z-index:40}
+.sg-box{z-index:60}
