@@ -42,4 +42,24 @@ headmeta=headmeta.replace('<title>NBA Chip Equity</title>','<title>NBA Chip Equi
 design_css='<style>\n'+open('design.css').read()+'</style>'
 design_js=open('design.js').read().rstrip('\n')
 out=headmeta+fonts+theme+extra_css+'\n'+design_css+'\n</head>\n<body>\n'+scene+body_main.strip()+'\n'+extra+'\n'+design_js+'\n</body></html>\n'
+# trophy in the centre of the basketball
+out=out.replace('<div class="ballwrap"><div class="ball"><div class="seams"><i class="h"></i><i class="v"></i><i class="l"></i><i class="r"></i></div></div></div>',
+                '<div class="ballwrap"><div class="ball"><div class="seams"><i class="h"></i><i class="v"></i><i class="l"></i><i class="r"></i></div></div><img class="ball-trophy" src="trophy.png" alt=""></div>',1)
+# gold / black: every red in the theme maps to a gold of the same weight (team colours are upper-case hex and untouched)
+import re
+# reds that mean "bad" (negative numbers, the bottom percentile tier) stay red
+KEEP=["#st-out .neg{color:#ff9393}", ".t0{--pc:#ff4d4d;--pct:#ff9393;--pcs:rgba(255,77,77,.2)}"]
+for i,k in enumerate(KEEP): out=out.replace(k, f"@@KEEP{i}@@")
+GOLD={"#ff2a3d":"#f2b632","#ff1838":"#e0a21c","#c4001c":"#8a6408","#ff6b78":"#f7cf6b","#ff8a94":"#f9da8a","#ff9393":"#f9db8c",
+      "#ff7a86":"#f8d47c","#ffc2c8":"#fbe8b8","#f6c4bd":"#f6e2b4","#d98a82":"#d9b36e","#fff3ef":"#fff8e6","#ff7a2a":"#ffd36a",
+      "#f06a1c":"#e3a51e","#c2410c":"#9c6c08","#ffb070":"#ffe08a","#6a1a04":"#4a3404","#1a0104":"#120d02","#1c0402":"#140e02","#a3162a":"#9a6f0a","#e0142a":"#d99a17","#7a0612":"#7a5306","#1a0003":"#1a1100","#3d0009":"#2e2205"}
+for k,v in GOLD.items(): out=re.sub(re.escape(k)+r"(?![0-9a-fA-F])", v, out)
+RGB={(255,42,61):(242,182,50),(255,60,60):(242,182,50),(255,40,60):(242,182,50),(255,77,77):(242,182,50),(255,24,56):(224,162,28),
+     (255,30,50):(242,182,50),(255,90,30):(242,170,40),(255,120,90):(255,205,100),(196,0,28):(138,100,8),(31,2,6):(22,16,3),
+     (40,0,0):(30,20,0),(60,10,0):(50,35,0)}
+def _rgb(m):
+    t=tuple(int(x) for x in m.group(2).split(","))
+    return m.group(1)+",".join(map(str,RGB[t])) if t in RGB else m.group(0)
+out=re.sub(r"(rgba?\()\s*(\d+\s*,\s*\d+\s*,\s*\d+)", lambda m: _rgb(type("M",(object,),{"group":lambda self,i: m.group(1) if i==1 else re.sub(r"\s","",m.group(2))})()), out)
+for i,k in enumerate(KEEP): out=out.replace(f"@@KEEP{i}@@", k)
 open(sys.argv[1],'w').write(out); print('wrote', len(out))
