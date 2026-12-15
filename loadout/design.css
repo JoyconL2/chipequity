@@ -619,3 +619,9 @@ body .scene .ballwrap .ball::before{background-image:radial-gradient(rgba(242,18
 body .scene .seams i{border-color:#f2b632!important;opacity:.85}
 .scene .ballwrap .ball-trophy{position:absolute;left:50%;top:50%;height:62%;width:auto;transform:translate(-50%,-50%);
   filter:drop-shadow(0 0 26px rgba(242,182,50,.7)) drop-shadow(0 6px 14px rgba(0,0,0,.7));pointer-events:none;z-index:2}
+
+/* phones and tablets skip the 3D scene, so the trophy sits above the home title instead */
+@media (max-width:899px), (hover:none) and (pointer:coarse){
+  .home-title::before{content:"";display:block;width:64px;height:115px;margin:0 auto 12px;
+    background:url(trophy-hero.svg) center/contain no-repeat;filter:drop-shadow(0 0 18px rgba(242,182,50,.55))}
+}
