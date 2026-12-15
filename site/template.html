@@ -1520,10 +1520,17 @@ function psHero(k, si, tag){
     <a href="#ps-card" class="ps-cue" aria-label="Scroll to his numbers"><i></i>Scroll</a>
   </section>`;
 }
+// per game or per 75 possessions (the same switch as the stats tables)
+const psPer = x => plMode === "p75" && x.pos ? 75 / x.pos : 1 / (x.gp || 1);
+const psPerLab = () => plMode === "p75" ? "per 75 possessions" : "per game";
+const psModeSeg = () => `<div class="seg sm ps-mode" role="group" aria-label="Per game or per 75 possessions"><button type="button" data-psmode="pg" aria-pressed="${plMode === "pg"}">Per game</button><button type="button" data-psmode="p75" aria-pressed="${plMode === "p75"}">Per 75</button></div>`;
+function psModeBind(root, redraw){ root.querySelectorAll("[data-psmode]").forEach(b => b.onclick = () => { if (plMode === b.dataset.psmode) return; plMode = b.dataset.psmode;
+  document.getElementById("pl-pg").setAttribute("aria-pressed", plMode === "pg"); document.getElementById("pl-75").setAttribute("aria-pressed", plMode === "p75"); const y = scrollY; redraw(); window.scrollTo(0, y); }); }
 function psCardSec(k, si){
   const a = psAgg(psSeasonRows(k, si)), g = a.gp || 1, car = psAgg((rowsByPlayer[k] || []).filter(i => P.t[i] === 0)), cg = car.gp || 1, c1 = M.rwOf(k, si, 1), one = ONE_PK.get(k);
   const ts = x => psTsa(x) ? 100 * x.pts / (2 * psTsa(x)) : NaN;
-  const st = [["PTS", a.pts / g, "1"], ["REB", a.reb / g, "1"], ["AST", a.ast / g, "1"], ["STL", a.stl / g, "1"], ["BLK", a.blk / g, "1"], ["TS%", ts(a), "pct"],
+  const f = psPer(a), F = psPer(car);
+  const st = [["PTS", a.pts * f, "1"], ["REB", a.reb * f, "1"], ["AST", a.ast * f, "1"], ["STL", a.stl * f, "1"], ["BLK", a.blk * f, "1"], ["TS%", ts(a), "pct"],
     ["3P%", a.fg3a >= 50 ? 100 * a.fg3m / a.fg3a : NaN, "pct"], ["MIN", a.sec / 60 / g, "1"], ["GP", a.gp, "int"]];
   const cell = ([l, v, kd], j) => `<div class="ps-st ps-r" style="--d:${j * 45}ms">${Number.isFinite(v) ? psCnt(v, kd) : "<b>–</b>"}<span>${l}</span></div>`;
   const pc = c1 ? pctOf(c1) : null, R = 46, C = 2 * Math.PI * R;
@@ -1541,9 +1548,9 @@ function psCardSec(k, si){
     </div>` : `<div class="ps-panel ps-ce ps-r"><p class="muted">Not enough possessions in ${S[si]} for a Chip Equity rating.</p></div>`;
   return `<div class="ps-cards">
     <div class="ps-panel ps-box ps-r">
-      <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} per game</span>${seasonLink(k, si, "Season page ›")}</div>
+      <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} ${psPerLab()}</span>${psModeSeg()}</div>
       <div class="ps-stats">${st.map(cell).join("")}</div>
-      <p class="ps-foot">Career: <strong>${(car.pts / cg).toFixed(1)}</strong> pts · <strong>${(car.reb / cg).toFixed(1)}</strong> reb · <strong>${(car.ast / cg).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp.toLocaleString()} games</p>
+      <p class="ps-foot">Career: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp.toLocaleString()} games</p>
     </div>${ceP}</div>`;
 }
 function psTraitSec(k, si){
@@ -1591,7 +1598,7 @@ function psBind(k){
   const root = plOut.querySelector(".ps"); if (!root) return;
   root.querySelectorAll("[data-pspart]").forEach(b => b.onclick = () => { PLV.part = b.dataset.pspart; root.querySelectorAll("[data-pspart]").forEach(x => x.setAttribute("aria-pressed", x === b)); psChart(k, true); });
   root.querySelector(".ps-cue").onclick = e => { e.preventDefault(); const t = document.getElementById("ps-card"); if (t) window.scrollTo({top: t.getBoundingClientRect().top + scrollY - 70, behavior: "smooth"}); };
-  psBind2(k); psObserve(root); psChart(k, false); psHeroFx(); psDeepBind(k, PLV.s);
+  psBind2(k); psModeBind(root, () => renderStory(k)); psObserve(root); psChart(k, false); psHeroFx(); psDeepBind(k, PLV.s);
 }
 function psBind2(k){ const sel = document.getElementById("ps-season"); if (sel) sel.onchange = () => { PLV.s = +sel.value; const y = scrollY; renderStory(k); window.scrollTo(0, y); }; }
 /* reveal on scroll: fade/rise, count-ups, meters, ring */
@@ -1670,7 +1677,8 @@ function psCardSecPO(k, si){
   const rows = (rowsByPlayer[k] || []).filter(i => P.s[i] === si && P.t[i] === 1), a = psAgg(rows), g = a.gp || 1;
   const car = psAgg((rowsByPlayer[k] || []).filter(i => P.t[i] === 1)), cg = car.gp || 1, pc = POC.get(k * 64 + si), CC = POC_CAREER.get(k);
   const ts = x => psTsa(x) ? 100 * x.pts / (2 * psTsa(x)) : NaN;
-  const st = [["PTS", a.pts / g, "1"], ["REB", a.reb / g, "1"], ["AST", a.ast / g, "1"], ["STL", a.stl / g, "1"], ["BLK", a.blk / g, "1"], ["TS%", ts(a), "pct"],
+  const f = psPer(a), F = psPer(car);
+  const st = [["PTS", a.pts * f, "1"], ["REB", a.reb * f, "1"], ["AST", a.ast * f, "1"], ["STL", a.stl * f, "1"], ["BLK", a.blk * f, "1"], ["TS%", ts(a), "pct"],
     ["3P%", a.fg3a >= 20 ? 100 * a.fg3m / a.fg3a : NaN, "pct"], ["MIN", a.sec / 60 / g, "1"], ["GP", a.gp, "int"]];
   const cell = ([l, v, kd], j) => `<div class="ps-st ps-r" style="--d:${j * 45}ms">${Number.isFinite(v) ? psCnt(v, kd) : "<b>–</b>"}<span>${l}</span></div>`;
   const pq = pc ? pctOf(pc) : null, R = 46, Cc = 2 * Math.PI * R;
@@ -1688,9 +1696,9 @@ function psCardSecPO(k, si){
     </div>` : `<div class="ps-panel ps-ce ps-r"><p class="muted">Not enough playoff possessions in ${S[si]} for a playoff Chip Equity rating (300 needed).</p></div>`;
   return `<div class="ps-cards">
     <div class="ps-panel ps-box ps-r">
-      <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} playoffs per game</span>${seasonLink(k, si, "Season page ›")}</div>
+      <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} playoffs ${psPerLab()}</span>${psModeSeg()}</div>
       <div class="ps-stats">${st.map(cell).join("")}</div>
-      <p class="ps-foot">Career playoffs: <strong>${(car.pts / cg).toFixed(1)}</strong> pts · <strong>${(car.reb / cg).toFixed(1)}</strong> reb · <strong>${(car.ast / cg).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp} games</p>
+      <p class="ps-foot">Career playoffs: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp} games</p>
     </div>${ceP}</div>`;
 }
 function psRunsSec(k){
@@ -1724,7 +1732,7 @@ function renderStoryPO(k){
   const cue = root.querySelector(".ps-cue"); if (cue) cue.onclick = e => { e.preventDefault(); const t = document.getElementById("ps-card"); if (t) window.scrollTo({top: t.getBoundingClientRect().top + scrollY - 70, behavior: "smooth"}); };
   const sel = document.getElementById("ps-poseason"); sel.onchange = () => { PLV.po = +sel.value; const y = scrollY; renderStoryPO(k); window.scrollTo(0, y); };
   root.querySelectorAll("[data-psrun]").forEach(b => b.onclick = () => { PLV.po = +b.dataset.psrun; renderStoryPO(k); const t = document.getElementById("ps-card"); if (t) window.scrollTo({top: t.getBoundingClientRect().top + scrollY - 70, behavior: "smooth"}); });
-  psObserve(root); psHeroFx(); psDeepBind(k, si);
+  psModeBind(root, () => renderStoryPO(k)); psObserve(root); psHeroFx(); psDeepBind(k, si);
   return true;
 }
 /* "In depth": the rest of the numbers live inside the card, split into tabs (this season / every season), no page jumps */

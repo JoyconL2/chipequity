@@ -647,3 +647,5 @@ html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
 .ps-deepsec .ps-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}
 .ps-deep{min-width:0}
 .ps-deep>.box,.ps-deep .box{margin-left:0;margin-right:0}
+.ps-ceh .ps-mode{margin-left:auto;flex:none}
+.ps-ceh .ps-mode button{padding:4px 10px;font-size:11px}
