@@ -1578,6 +1578,9 @@ function renderStory(k){
       <div class="ps-panel ps-r"><div class="seg sm ps-parts" role="group" aria-label="Side of the ball">${[["r","Total"],["o","Offense"],["d","Defense"]].map(([q, l]) => `<button data-pspart="${q}" aria-pressed="${PLV.part === q}">${l}</button>`).join("")}</div>
       <div class="ps-chart" id="ps-chart"></div></div></section>
     ${psDeepSec(k, si, "04")}
+    <section class="ps-sec ps-endsec"><button class="ps-more ps-r" id="ps-more" type="button">
+      <span class="ps-mlogo">${psLogo(ab, si, 1)}</span>
+      <span class="ps-mt"><small>Career</small><strong>Open the full profile</strong><em>Every season · career totals · peaks · play types</em></span><span class="ps-arrow" aria-hidden="true">›</span></button></section>
   </div>`;
   plOut.dataset.psk = k;
   psBind(k);
@@ -1712,6 +1715,9 @@ function renderStoryPO(k){
       ${psCardSecPO(k, si)}</section>
     <section class="ps-sec"><header class="ps-h"><span class="ps-k">02</span><h3>Every postseason <small>per game · playoff Chip Equity · tap one for its card</small></h3></header>${psRunsSec(k)}</section>
     ${psDeepSec(k, si, "03")}
+    <section class="ps-sec ps-endsec"><button class="ps-more ps-r" id="ps-more" type="button">
+      <span class="ps-mlogo">${psLogo(ab, si, 1)}</span>
+      <span class="ps-mt"><small>Career</small><strong>Open the full playoff profile</strong><em>Every postseason · career totals · peaks</em></span><span class="ps-arrow" aria-hidden="true">›</span></button></section>
   </div>`;
   plOut.dataset.psk = k;
   const root = plOut.querySelector(".ps");
@@ -1724,22 +1730,19 @@ function renderStoryPO(k){
 /* "In depth": the rest of the numbers live inside the card, split into tabs (this season / every season), no page jumps */
 let PS_TAB = "season", PS_EMBED = false, PS_DS = null, PS_DEEP = null;
 function psDeepSec(k, si, num){
-  const tabs = [["season", `${S[si]} in full`], ["career", "Every season"]];
-  return `<section class="ps-sec ps-deepsec"><header class="ps-h"><span class="ps-k">${num}</span><h3>In depth <small>${TYPE ? "playoffs" : "regular season and playoffs"}</small></h3></header>
-    <div class="seg sm ps-tabs" role="tablist">${tabs.map(([t, l]) => `<button type="button" role="tab" data-pstab="${t}" aria-pressed="${PS_TAB === t}">${l}</button>`).join("")}</div>
+  return `<section class="ps-sec ps-deepsec"><header class="ps-h"><span class="ps-k">${num}</span><h3>${S[si]} in full <small>${TYPE ? "playoffs" : "regular season and playoffs"}</small></h3></header>
     <div id="ps-deep" class="ps-deep"></div></section>`;
 }
 function psDeepFill(){
   const host = document.getElementById("ps-deep"); if (!host || !PS_DEEP) return; const {k, si} = PS_DEEP;
   const real = plOut; plOut = host; PS_EMBED = true; PL_SEASON = null;
-  try { if (PS_TAB === "career") renderPlayerFull(); else renderPlayerSeason(k, si); }
+  try { renderPlayerSeason(k, si); }
   finally { plOut = real; PS_EMBED = false; PL_SEASON = null; }
-  plStat.closest(".field").hidden = PS_TAB !== "career";
+  plStat.closest(".field").hidden = true;
 }
 function psDeepBind(k, si){
-  PS_DEEP = {k, si}; const sec = plOut.querySelector(".ps-deepsec"); if (!sec) return;
-  sec.querySelectorAll("[data-pstab]").forEach(b => b.onclick = () => { PS_TAB = b.dataset.pstab; sec.querySelectorAll("[data-pstab]").forEach(x => x.setAttribute("aria-pressed", x === b)); psDeepFill(); });
-  psDeepFill();
+  PS_DEEP = {k, si}; psDeepFill();
+  const mb = plOut.querySelector("#ps-more"); if (mb) mb.onclick = () => psWarp(k, "Full profile", () => { PLV.full = true; renderPlayer(); pushNav(); window.scrollTo({top: 0}); });
 }
 // a compact hero + quick actions on top of the full profile and the season page (same look as the card)
 function psPageTop(k, si, ab, actions){
@@ -1758,16 +1761,25 @@ function psBindTop(k){
 /* the page: card first; the full profile after "Open the full profile" */
 function renderPlayer(){
   const pan = document.getElementById("p-players");
-  // every player link opens his card; a link that carries a season opens the card at that season
+  // every player link opens his card (at its season if the link carries one); the full profile opens from the card's last button
   const k = findPlayer(plQ.value);
-  if (k >= 0 && PL_SEASON != null){ const s0 = PL_SEASON; if (PLV.k !== k) PLV = {k, full: false, s: null, part: "r"}; if (TYPE) PLV.po = s0; else PLV.s = s0; }
+  if (k >= 0 && PL_SEASON != null){ const s0 = PL_SEASON; if (PLV.k !== k) PLV = {k, full: false, s: null, part: "r"}; PLV.full = false; if (TYPE) PLV.po = s0; else PLV.s = s0; }
   PL_SEASON = null;
   syncPlStat(); syncCurTeams();
-  if (TYPE === 0 && k >= 0 && (rowsByPlayer[k] || []).some(i => P.t[i] === 0)) { if (PLV.k !== k) PLV = {k, full: false, s: null, part: "r"}; return renderStory(k); }
-  if (TYPE === 1 && k >= 0 && renderStoryPO(k)) return;
+  const full = k >= 0 && PLV.k === k && PLV.full;
+  if (!full){
+    if (TYPE === 0 && k >= 0 && (rowsByPlayer[k] || []).some(i => P.t[i] === 0)) { if (PLV.k !== k) PLV = {k, full: false, s: null, part: "r"}; return renderStory(k); }
+    if (TYPE === 1 && k >= 0 && renderStoryPO(k)) return;
+  }
   pan.classList.remove("ps-story");
   plOut.className = ""; plOut.removeAttribute("style");
   renderPlayerFull();
+  if (full){
+    const h = homeTeamOf(k), ab = h ? h.ab : "", si = TYPE ? (psPoSeasons(k).slice(-1)[0] ?? psFocus(k)) : psFocus(k), best = (ONE_PK.get(k) || {s: si}).s, wt = (psSeasonTeam(k, si) || {}).ab;
+    plOut.className = "ps-fullv"; plOut.setAttribute("style", psVars(ab));
+    plOut.insertAdjacentHTML("afterbegin", psPageTop(k, si, ab, [["Player card", `data-pscard="${TYPE ? si : psFocus(k)}"`, TYPE ? "playoff card" : "back to the card"], ["Best season", `data-pssea="${best}"`, S[best]], ["WOWY", `data-pswv="${wt}|${si}"`, `${S[si]} with and without him`]]));
+    psBindTop(k);
+  }
 }
 
 /* ---------------- ONE PLAYER, ONE SEASON ---------------- */
@@ -2082,7 +2094,7 @@ function renderPlayerSeason(k, s){
 }
 plQ.addEventListener("change", () => { PL_SEASON = null; renderPlayer(); pushNav(); });
 plQ.addEventListener("keydown", e=>{ if(e.key==="Enter"){ PL_SEASON = null; renderPlayer(); pushNav(); } });
-plStat.addEventListener("change", () => { if (document.getElementById("ps-deep") && PS_TAB === "career") psDeepFill(); else renderPlayer(); });
+plStat.addEventListener("change", renderPlayer);
 
 /* ---------------- COMPARE ---------------- */
 const cmIn = [1,2,3,4].map(i=>document.getElementById("cm-"+i)), cmSeas = [1,2,3,4].map(i=>document.getElementById("cm-s"+i));
@@ -3889,7 +3901,7 @@ document.addEventListener("click", e => {          // any player link opens his 
   const a = e.target.closest && e.target.closest("[data-player]"); if (!a || e.defaultPrevented) return;
   e.preventDefault(); const k = +a.dataset.player, s = a.dataset.season != null ? +a.dataset.season : null;
   // a season of the player whose card is open: switch the card to it in place
-  if (current === "players" && s != null && a.closest("#pl-out .ps") && PLV.k === k){
+  if (current === "players" && s != null && a.closest("#pl-out:not(.ps-fullv) .ps") && PLV.k === k){
     if (TYPE) PLV.po = s; else PLV.s = s; PS_TAB = "season"; renderPlayer(); pushNav();
     const t = document.getElementById("ps-card"); if (t) window.scrollTo({top: t.getBoundingClientRect().top + scrollY - 70, behavior: "smooth"}); return; }
   openPlayer(k, s);
@@ -4208,7 +4220,7 @@ function show(tab){
 // browser's back button returns to the page before (e.g. Leaders -> a team -> back to Leaders), at the same scroll spot.
 let NAV_ON = false, NAV_Y = 0;     // NAV_Y: scroll position before the page changed (scroll events arrive after a re-render)
 window.addEventListener("scroll", () => { NAV_Y = window.scrollY; }, {passive: true});
-const navSnap = () => ({tab: current, pl: plQ.value, ps: PLV.k >= 0 && PLV.k === findPlayer(plQ.value) ? (TYPE ? PLV.po : PLV.s) ?? null : null, ts: tmSeason.value, tr: tmRoster});
+const navSnap = () => ({tab: current, pl: plQ.value, ps: PLV.k >= 0 && PLV.k === findPlayer(plQ.value) && !PLV.full ? (TYPE ? PLV.po : PLV.s) ?? null : null, pf: PLV.full && PLV.k === findPlayer(plQ.value), ts: tmSeason.value, tr: tmRoster});
 function pushNav(){
   if (!NAV_ON) return;
   const st = navSnap(), cur = history.state;
@@ -4219,7 +4231,7 @@ window.addEventListener("popstate", e => {
   const st = e.state; if (!st || !st.tab) return;
   NAV_ON = false;
   try {
-    plQ.value = st.pl; PL_SEASON = st.ps;
+    plQ.value = st.pl; PL_SEASON = st.ps; { const k0 = findPlayer(st.pl); if (k0 >= 0) PLV = st.pf ? {k: k0, full: true, s: null, part: "r"} : {...PLV, k: k0, full: false}; }
     if (tmSeason.value !== st.ts){ tmSeason.value = st.ts; fillTeamSelects(); }
     tmRoster = st.tr; if (tmRoster) loadWowy();
     show(st.tab);
