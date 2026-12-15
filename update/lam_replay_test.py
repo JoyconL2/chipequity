@@ -1,4 +1,4 @@
-"""(1.3 test; needs stints/ and cepm/prior_w1.csv for the season) Replay a past season one game at a time: single-season regression with the lambda picked by cross-validation each
+"""(1.2 test, steadier ratings; needs stints/ and cepm/prior_w1.csv for the season) Replay a past season one game at a time: single-season regression with the lambda picked by cross-validation each
 run (as now) vs a fixed lambda. Reports how much players who were NOT in the added game move."""
 import sys, numpy as np, pandas as pd
 import os; ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT); import rapm_engine as E
