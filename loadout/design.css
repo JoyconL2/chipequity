@@ -642,3 +642,8 @@ html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
 /* name suggestions open above whatever comes next on the page (the player card was covering them) */
 .box:has(.sg-box),.controls:has(.sg-box){position:relative;z-index:40}
 .sg-box{z-index:60}
+
+/* the card's "In depth" tabs: this season in full / every season, inside the card */
+.ps-deepsec .ps-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}
+.ps-deep{min-width:0}
+.ps-deep>.box,.ps-deep .box{margin-left:0;margin-right:0}
