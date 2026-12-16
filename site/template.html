@@ -2520,7 +2520,7 @@ function renderWowy(){
   if (!WOWY){ wvOut.innerHTML = `<div class="msg">${WOWY_ERR ? `Couldn't load the on/off data (${esc(WOWY_ERR)}). wowy.json must be deployed next to index.html (open the site from its Netlify link).` : "Loading on/off data…"}</div>`;
     if (!WOWY_ERR) loadWowy().then(() => { if (current === "wowy") renderWowy(); }); return; }
   const T_ = WV.t, tLab = ["regular season", "playoffs", "regular season + playoffs"][T_];
-  const tSeg = `<div class="seg" role="group" aria-label="Games" style="margin:0 0 12px">${["Regular season", "Playoffs", "Cumulative"].map((l, i) => `<button data-wvt="${i}" aria-pressed="${T_ === i}">${l}</button>`).join("")}</div>`;
+  const tSeg = `<div class="seg" role="group" aria-label="Games">${["Regular season", "Playoffs", "Cumulative"].map((l, i) => `<button data-wvt="${i}" aria-pressed="${T_ === i}">${l}</button>`).join("")}</div>`;
   const bindT = () => wvOut.querySelectorAll("[data-wvt]").forEach(b => b.onclick = () => { WV.t = +b.dataset.wvt; WV.min = null; WV.more = 0; renderWowy(); });
   const mergeE = ty => { const tt = [0, 0, 0], mp = new Map(); let any = false;
     for (const x of SR) for (const i of aisOf(x)){ const q = WOWY[`${x}|${i}|${ty}`]; if (!q) continue; any = true; for (let j = 0; j < 3; j++) tt[j] += q[0][j];
@@ -2557,10 +2557,17 @@ function renderWowy(){
   const isW = WV.mode === "wowy", size = isW ? 0 : +WV.mode;
   const cap = isW ? 5 : size;
   const picker = pl.filter(x => x[1] >= 10).map(x => { const k = x[0], on = WV.sel.includes(k);
-    return `<button class="wv-p${on ? " sel" : ""}" data-wvp="${k}" ${!on && WV.sel.length >= cap ? "disabled" : ""}>${fS(k)}<span class="wv-pn" data-player="${k}" data-season="${s}" title="Open his ${S[s]} card">${nm(k)}</span><small>${Math.round(x[1]).toLocaleString()} poss</small></button>`; }).join("");
+    return `<button class="wv-p${on ? " sel" : ""}" data-wvp="${k}" ${!on && WV.sel.length >= cap ? "disabled" : ""}>${fS(k)}<span class="wv-pn" data-player="${k}" data-season="${s}" title="Open his ${S[s]} card">${nm(k)}</span><small>${Math.round(x[1]).toLocaleString()} poss</small><i class="wvx-pb" style="--s:${Math.min(100, 100 * x[1] / Math.max(1, tot[0])).toFixed(0)}%"></i></button>`; }).join("");
   const modes = [["wowy", "WOWY"], ["2", "2 Man"], ["3", "3 Man"], ["4", "4 Man"], ["5", "5 Man"]].map(([v, l]) => `<button data-wvm="${v}" aria-pressed="${WV.mode === v}">${l}</button>`).join("");
   const th = (k, l, t) => `<th data-wvs="${k}" class="sortable${WV.sort === k ? " sorted" : ""}" title="${t}">${l}</th>`;
   const head = `<thead><tr><th class="l">${isW ? "On / off" : size === 5 ? "Lineup" : size + "-man unit"}</th>${th("p", "Poss", "Possessions")}${th("o", "Off", "Points scored per 100 possessions (small: vs. league average)")}${th("d", "Def", "Points allowed per 100 possessions (small: vs. league average; green = fewer allowed)")}${th("n", "Net", "Net rating per 100 possessions")}${isW ? "" : th("w", "Swing", "Net with this group on together minus net on every other possession")}</tr></thead>`;
+  const WVX = {max: 10, hero: null};
+  const wvxSort = units => `<div class="wvx-sort"><span class="ps-tag">Sort</span><div class="seg sm" role="group" aria-label="Sort">${[["p", "Poss"], ["n", "Net"], ["o", "Off"], ["d", "Def"]].concat(units ? [["w", "Swing"]] : []).map(([k2, l]) => `<button type="button" data-wvs="${k2}" aria-pressed="${WV.sort === k2}">${l}</button>`).join("")}</div></div>`;
+  const wvxRow = (who, v0, extra = "", rank = 0) => { const v = av(v0), o = rtg(v[0], v[1]), d = rtg(v[0], v[2]), n = netOf(v), w = Math.min(50, 50 * Math.abs(n) / WVX.max);
+    return `<div class="wvx-row">${rank ? `<span class="wvx-rk">${rank}</span>` : ""}<div class="wvx-who">${who}</div>
+      <div class="wvx-mid"><div class="wvx-trk"><span class="${n >= 0 ? "p" : "n"}" style="${n >= 0 ? "left" : "right"}:50%;width:${Number.isFinite(w) ? w : 0}%"></span></div>
+        <div class="wvx-sub"><span><b>${Math.round(v[0]).toLocaleString()}</b> poss</span><span>Off <b>${fmt(o, 1)}</b>${dlt(o - tO)}</span><span>Def <b>${fmt(d, 1)}</b>${dlt(tD - d)}</span>${extra}</div></div>
+      <div class="wvx-net ${cls(n)}">${sgnf(n)}<small>net</small></div></div>`; };
   const ALL = luSum(L, [], []), restOf = v0 => ALL.map((x, j) => x - (v0[j] || 0)), swOf = v0 => { const r = restOf(v0); return r[0] > 0 ? netOf(av(v0)) - netOf(av(r)) : NaN; };
   const key = v0 => { const v = av(v0); return WV.sort === "p" ? v[0] : WV.sort === "o" ? rtg(v[0], v[1]) : WV.sort === "d" ? -rtg(v[0], v[2]) : WV.sort === "w" ? (Number.isFinite(swOf(v0)) ? swOf(v0) : -1e9) : netOf(v); };
   let body;
@@ -2592,12 +2599,23 @@ function renderWowy(){
       const swing = () => { const a = av(luSum(L, WV.sel, [])), b = av(luSum(L, [], WV.sel));
         const lab = `<td class="l"><strong>Swing</strong> <small class="muted">${n > 1 ? "all on vs. all off" : "on vs. off"}</small></td>`;
         if (!(a[0] > 0 && b[0] > 0)) return `<tr class="wv-tot">${lab}<td colspan="4" class="muted">${a[0] > 0 ? "Never all off the floor" : "Never all on the floor"} together</td></tr>`;
+        return null; };
+      const wvxSwing = () => { const a = av(luSum(L, WV.sel, [])), b = av(luSum(L, [], WV.sel)), lab = n > 1 ? "All on vs. all off" : "On vs. off";
+        if (!(a[0] > 0 && b[0] > 0)) return `<div class="wvx-row wvx-sw"><div class="wvx-who"><strong>Swing</strong><small>${a[0] > 0 ? "never all off the floor together" : "never all on the floor together"}</small></div></div>`;
+        const dO = rtg(a[0], a[1]) - rtg(b[0], b[1]), dD = rtg(a[0], a[2]) - rtg(b[0], b[2]), dN = netOf(a) - netOf(b);
+        WVX.hero = {dN, dO, dD, pa: a[0], pb: b[0], lab};
+        const sp = (v, good) => `<em class="${!Number.isFinite(v) || Math.abs(v) < 0.05 ? "" : good ? "wv-pos" : "wv-neg"}">${sgnf(v)}</em>`;
+        return `<div class="wvx-row wvx-sw"><div class="wvx-who"><strong>Swing</strong><small>${lab}</small></div>
+          <div class="wvx-mid"><div class="wvx-sub"><span><b>${Math.round(a[0]).toLocaleString()} / ${Math.round(b[0]).toLocaleString()}</b> poss</span><span>Scored ${sp(dO, dO > 0)}</span><span>Allowed ${sp(dD, dD < 0)}</span></div></div>
+          <div class="wvx-net ${cls(dN)}">${sgnf(dN)}<small>net swing</small></div></div>`; };
+      const _unused = () => { const a = [0], b = [0], lab = "";
         const dO = rtg(a[0], a[1]) - rtg(b[0], b[1]), dD = rtg(a[0], a[2]) - rtg(b[0], b[2]), dN = netOf(a) - netOf(b);
         const sp = (v, good) => `<span class="${!Number.isFinite(v) || Math.abs(v) < 0.05 ? "" : good ? "wv-pos" : "wv-neg"}">${sgnf(v)}</span>`;
         return `<tr class="wv-tot">${lab}<td class="nw">${Math.round(a[0]).toLocaleString()} / ${Math.round(b[0]).toLocaleString()}</td><td>${sp(dO, dO > 0)}</td><td>${sp(dD, dD < 0)}</td><td><strong>${sp(dN, dN > 0)}</strong></td></tr>`; };
-      body = `<div class="tscroll"><table class="wv-t">${head}<tbody>${rows.map(r => `<tr><td class="l"><div class="wv-l">${WV.sel.map(k => badge(k, r.on.includes(k))).join("")}</div></td>${cells(r.v)}</tr>`).join("")}
-        ${swing()}</tbody></table></div>${helpTbl}
-        <p class="note">Every on/off combination of the players picked (✓ on the floor, ✕ off); the rest of the roster as it played. The swing row is ${n > 1 ? "all of them on together minus all of them off" : "on minus off"}: possessions on / off, then the change in points scored, points allowed (green = fewer) and net per 100. Off and Def are per 100 possessions; the small number is the difference from the ${span} regular-season league average (${fmt(lg, 1)} per 100; green = better than average).${ADJ ? ` Playoff possessions are opponent-adjusted: each opponent's regular-season offense and defense vs. league that season is taken out${T_ === 2 ? " (regular-season possessions as played)" : ""}.` : ""} Garbage time out.</p>`;
+      WVX.max = Math.max(8, ...rows.map(r => Math.abs(netOf(av(r.v))) || 0));
+      body = `${wvxSort(false)}<div class="wvx-list">${rows.map(r => wvxRow(`<div class="wv-l">${WV.sel.map(k => badge(k, r.on.includes(k))).join("")}</div>`, r.v)).join("")}
+        ${wvxSwing()}</div>${helpTbl}
+        <p class="note wvx-note">Per 100 possessions · small numbers vs. league average (${fmt(lg, 1)})${ADJ ? " · playoffs opponent-adjusted" : ""} · garbage time out</p>`;
     }
   } else {
     const early = SR.reduce((t, x) => t + (x === LATEST && INPROG ? Math.min(1, INPROG.team_games / 82) : 1), 0);   // seasons' worth of games
@@ -2605,17 +2623,29 @@ function renderWowy(){
     const C = [...luCombos(L, size).entries()].map(([k, v]) => ({ks: k.split(".").map(Number), v})).filter(c => c.v[0] >= minP && WV.sel.every(k => c.ks.includes(k)));
     C.sort((a, b) => (key(b.v) - key(a.v)) || 0);
     const shown = C.slice(0, 10 * (1 + WV.more));
-    body = `<div class="controls" style="margin:0 0 10px"><div class="field"><label for="wv-min">Min. possessions</label><input type="number" id="wv-min" min="0" step="10" value="${minP}"></div></div>
-      ${C.length ? `<div class="tscroll"><table class="wv-t">${head}<tbody>${shown.map(c => `<tr><td class="l"><div class="wv-l">${c.ks.map(k => `<a href="#" class="wv-b on" data-player="${k}" data-season="${s}" title="${nm(k)} · open his ${S[s]} card">${fS(k)}<em>${last(k)}</em></a>`).join("")}</div></td>${cells(c.v)}<td><strong class="${cls(swOf(c.v))}">${sgnf(swOf(c.v))}</strong></td></tr>`).join("")}</tbody></table></div>
+    body = `<div class="wvx-minp"><label for="wv-min">Min. possessions</label><input type="number" id="wv-min" min="0" step="10" value="${minP}"></div>
+      ${C.length ? `${wvxSort(true)}<div class="wvx-list">${(WVX.max = Math.max(8, ...shown.map(c => Math.abs(netOf(av(c.v))) || 0)), shown.map((c, j) => wvxRow(`<div class="wv-l">${c.ks.map(k => `<a href="#" class="wv-b on" data-player="${k}" data-season="${s}" title="${nm(k)} · open his ${S[s]} card">${fS(k)}<em>${last(k)}</em></a>`).join("")}</div>`, c.v, `<span>Swing <em class="${cls(swOf(c.v))}">${sgnf(swOf(c.v))}</em></span>`, j + 1)).join(""))}</div>
         ${C.length > shown.length ? `<p style="margin:8px 0 0"><button class="btn" id="wv-more">Show ${Math.min(10, C.length - shown.length)} more</button></p>` : ""}
-        <p class="note">${C.length.toLocaleString()} ${size === 5 ? "lineups" : size + "-man units"} with ${minP.toLocaleString()}+ possessions${WV.sel.length ? ` that include ${WV.sel.map(nm).join(", ")}` : ""}. Swing: the unit's net together minus the team's net on every other possession. Small numbers under Off and Def: vs. the ${span} regular-season league average (${fmt(lg, 1)} per 100).${ADJ ? ` Playoff possessions are opponent-adjusted: each opponent's regular-season offense and defense vs. league that season is taken out${T_ === 2 ? " (regular-season possessions as played)" : ""}.` : ""} Pick players above to narrow it down.</p>`
+        <p class="note wvx-note">${C.length.toLocaleString()} ${size === 5 ? "lineups" : "units"} with ${minP.toLocaleString()}+ possessions · swing = net together minus every other possession · small numbers vs. league average (${fmt(lg, 1)})${ADJ ? " · playoffs opponent-adjusted" : ""}</p>`
         : `<div class="msg">No ${size === 5 ? "lineup" : size + "-man unit"} ${WV.sel.length ? "with those players " : ""}reached ${minP.toLocaleString()} possessions. Try a lower minimum.</div>`}`;
   }
-  wvOut.innerHTML = `<div class="box"><h2>${logoImg(ab, s)} ${tn} <small>${span} · ${tLab}${ADJ ? " · playoffs opponent-adjusted" : ""} · with or without you</small></h2>
-      ${tSeg}${T_ !== 0 ? `<div class="seg sm" role="group" aria-label="Playoff possessions" style="margin:0 0 12px 8px"><button data-wvr="0" aria-pressed="${!WV.raw}" title="Playoff results adjusted for the opponents' regular-season strength">Opponent-adjusted</button><button data-wvr="1" aria-pressed="${WV.raw}">Raw</button></div>` : ""}<div class="seg" role="group" aria-label="WOWY mode" style="margin:0 0 12px">${modes}</div>
-      <div class="wv-lab">Players${WV.sel.length ? ` (${WV.sel.length}) · <a href="#" id="wv-clear">clear</a>` : ` · pick up to ${cap}`}</div>
-      <div class="wv-pick">${picker}</div></div>
-    <div class="box">${body}</div>`;
+  // hero: the swing of the players picked (WOWY), else the team's net over the span
+  const tv = av(ALL), tNet = netOf(tv), tOff = rtg(tv[0], tv[1]), tDef = rtg(tv[0], tv[2]);
+  const Hh = isW && WVX.hero ? WVX.hero : null;
+  const odBar = (lab, v, good) => { const w = Math.min(50, 50 * Math.abs(v) / 10); return `<div class="wvx-od"><div class="ps-odl"><span>${lab}</span><strong class="${!Number.isFinite(v) || Math.abs(v) < 0.05 ? "" : good ? "wv-pos" : "wv-neg"}">${Number.isFinite(v) ? sgnf(v) : "–"}</strong></div><div class="ps-odt"><i class="${good ? "p" : "n"}" style="${v >= 0 ? "left" : "right"}:50%;width:${Number.isFinite(w) ? w : 0}%"></i></div></div>`; };
+  const heroNum = Hh ? `<div class="wvx-big"><span class="ps-tag">Net swing · ${Hh.lab.toLowerCase()}</span><b class="${cls(Hh.dN)}">${sgnf(Hh.dN)}</b><small>points per 100 possessions, ${WV.sel.map(last).join(" + ")} on the floor vs. off it</small></div>
+      <div class="wvx-ods">${odBar("Points scored", Hh.dO, Hh.dO > 0)}${odBar("Points allowed", Hh.dD, Hh.dD < 0)}</div>`
+    : `<div class="wvx-big"><span class="ps-tag">Team net rating</span><b class="${cls(tNet)}">${sgnf(tNet)}</b><small>${Math.round(tv[0]).toLocaleString()} possessions · ${fmt(tOff, 1)} scored, ${fmt(tDef, 1)} allowed per 100${isW ? " · pick players to see the team with and without them" : ""}</small></div>`;
+  wvOut.innerHTML = `<div class="ps wvx" style="${psVars(ab)}">
+    <section class="ps-panel wvx-hero"><div class="wvx-id">${psLogo(ab, s, 1)}<div><h2>${tn}</h2><span class="ps-tag">${span} · ${tLab}${ADJ ? " · opponent-adjusted" : ""}</span></div></div>
+      <div class="wvx-hnum">${heroNum}</div></section>
+    <section class="ps-panel wvx-tools">
+      <div class="wvx-tg"><span class="ps-tag">Games</span>${tSeg}${T_ !== 0 ? `<div class="seg sm" role="group" aria-label="Playoff possessions"><button data-wvr="0" aria-pressed="${!WV.raw}" title="Playoff results adjusted for the opponents' regular-season strength">Opponent-adjusted</button><button data-wvr="1" aria-pressed="${WV.raw}">Raw</button></div>` : ""}</div>
+      <div class="wvx-tg"><span class="ps-tag">View</span><div class="seg" role="group" aria-label="WOWY mode">${modes}</div></div></section>
+    <section class="ps-sec"><header class="ps-h"><span class="ps-k">01</span><h3>${isW ? "Pick players" : "Narrow it down"} <small>${WV.sel.length ? `${WV.sel.length} picked · <a href="#" id="wv-clear">clear</a>` : isW ? `up to ${cap} · bars show each player's share of the team's possessions` : `optional · only ${size === 5 ? "lineups" : "units"} that include everyone picked`}</small></h3></header>
+      <div class="wv-pick">${picker}</div></section>
+    <section class="ps-sec"><header class="ps-h"><span class="ps-k">02</span><h3>${isW ? "With and without" : size === 5 ? "Best lineups" : `Best ${size}-man units`} <small>${isW ? "every on/off combination · ✓ on the floor, ✕ off" : "net per 100 possessions together"}</small></h3></header>
+      <div class="ps-panel wvx-res">${body}</div></section></div>`;
   bindT();
   wvOut.querySelectorAll("[data-wvr]").forEach(b => b.onclick = () => { WV.raw = b.dataset.wvr === "1"; renderWowy(); });
   wvOut.querySelectorAll("[data-wvp]").forEach(b => b.onclick = ev => { if (ev.target.closest("[data-player]")) return; const k = +b.dataset.wvp; WV.sel = WV.sel.includes(k) ? WV.sel.filter(x => x !== k) : WV.sel.concat([k]); WV.more = 0; renderWowy(); });
