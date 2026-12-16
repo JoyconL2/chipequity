@@ -4472,9 +4472,11 @@ function renderWowy(){
   const L = [], LS = new WeakMap(); for (const x of SR){ const Lx = LU.get(x) || {}; for (const i of aisOf(x)) for (const ty of (T_ === 2 ? [0, 1] : [T_])){ const r = Lx[`${i}|${ty}`]; if (r) for (const q of r){ L.push(q); LS.set(q, x); } } }
   const bad = SR.find(x => LU_ERR.has(x));
   if (!L.length){ wvOut.innerHTML = `<div class="msg">Couldn't load lineups/${S[bad != null ? bad : s]}.json${bad != null ? ` (${esc(LU_ERR.get(bad))})` : ""}. It must be deployed next to index.html.</div>`; return; }
-  // playoff possessions, opponent-adjusted (default): + each opponent's regular-season defense vs league to our points,
+  // playoff possessions, opponent-adjusted (default): the five opponents on the floor in each stint, their regular-season
+  // ratings summed (lineup files marked _adj "lineup"; older files: the opponent team's regular-season offense/defense),
+  // + their defense to our points,
   // - its offense vs league from points allowed, so a run through strong teams isn't marked down for it
-  const ADJ = T_ !== 0 && !WV.raw, av = v => ADJ ? [v[0], v[1] + (v[4] || 0) / 100, v[2] - (v[3] || 0) / 100] : v;
+  const ADJ = T_ !== 0 && !WV.raw, ADJL = SR.every(x => (LU.get(x) || {})._adj === "lineup"), adjTxt = ADJL ? "playoffs adjusted for the opposing five on the floor" : "playoffs opponent-adjusted", av = v => ADJ ? [v[0], v[1] + (v[4] || 0) / 100, v[2] - (v[3] || 0) / 100] : v;
   const tot = T_ === 0 ? e[0] : luSum(L, [], []), pl = e[1], nm = k => esc(DATA.names[k]), last = k => esc(DATA.names[k].split(" ").slice(1).join(" ") || DATA.names[k]);
   WV.sel = WV.sel.filter(k => pl.some(x => x[0] === k));
   // league average that regular season: every team's points per 100 possessions (wowy.json team totals)
@@ -4548,7 +4550,7 @@ function renderWowy(){
       WVX.max = Math.max(8, ...rows.map(r => Math.abs(netOf(av(r.v))) || 0));
       body = `${wvxSort(false)}<div class="wvx-list">${rows.map(r => wvxRow(`<div class="wv-l">${WV.sel.map(k => badge(k, r.on.includes(k))).join("")}</div>`, r.v)).join("")}
         ${wvxSwing()}</div>${helpTbl}
-        <p class="note wvx-note">Per 100 possessions · small numbers vs. league average (${fmt(lg, 1)})${ADJ ? " · playoffs opponent-adjusted" : ""} · garbage time out</p>`;
+        <p class="note wvx-note">Per 100 possessions · small numbers vs. league average (${fmt(lg, 1)})${ADJ ? ` · ${adjTxt}` : ""} · garbage time out</p>`;
     }
   } else {
     const early = SR.reduce((t, x) => t + (x === LATEST && INPROG ? Math.min(1, INPROG.team_games / 82) : 1), 0);   // seasons' worth of games
@@ -4559,7 +4561,7 @@ function renderWowy(){
     body = `<div class="wvx-minp"><label for="wv-min">Min. possessions</label><input type="number" id="wv-min" min="0" step="10" value="${minP}"></div>
       ${C.length ? `${wvxSort(true)}<div class="wvx-list">${(WVX.max = Math.max(8, ...shown.map(c => Math.abs(netOf(av(c.v))) || 0)), shown.map((c, j) => wvxRow(`<div class="wv-l">${c.ks.map(k => `<a href="#" class="wv-b on" data-player="${k}" data-season="${s}" title="${nm(k)} · open his ${S[s]} card">${fS(k)}<em>${last(k)}</em></a>`).join("")}</div>`, c.v, `<span>Swing <em class="${cls(swOf(c.v))}">${sgnf(swOf(c.v))}</em></span>`, j + 1)).join(""))}</div>
         ${C.length > shown.length ? `<p style="margin:8px 0 0"><button class="btn" id="wv-more">Show ${Math.min(10, C.length - shown.length)} more</button></p>` : ""}
-        <p class="note wvx-note">${C.length.toLocaleString()} ${size === 5 ? "lineups" : "units"} with ${minP.toLocaleString()}+ possessions · swing = net together minus every other possession · small numbers vs. league average (${fmt(lg, 1)})${ADJ ? " · playoffs opponent-adjusted" : ""}</p>`
+        <p class="note wvx-note">${C.length.toLocaleString()} ${size === 5 ? "lineups" : "units"} with ${minP.toLocaleString()}+ possessions · swing = net together minus every other possession · small numbers vs. league average (${fmt(lg, 1)})${ADJ ? ` · ${adjTxt}` : ""}</p>`
         : `<div class="msg">No ${size === 5 ? "lineup" : size + "-man unit"} ${WV.sel.length ? "with those players " : ""}reached ${minP.toLocaleString()} possessions. Try a lower minimum.</div>`}`;
   }
   // hero: the swing of the players picked (WOWY), else the team's net over the span
@@ -4573,7 +4575,7 @@ function renderWowy(){
     <section class="ps-panel wvx-hero"><div class="wvx-id">${psLogo(ab, s, 1)}<div><h2>${tn}</h2><span class="ps-tag">${span} · ${tLab}${ADJ ? " · opponent-adjusted" : ""}</span></div></div>
       <div class="wvx-hnum">${heroNum}</div></section>
     <section class="ps-panel wvx-tools">
-      <div class="wvx-tg"><span class="ps-tag">Games</span>${tSeg}${T_ !== 0 ? `<div class="seg sm" role="group" aria-label="Playoff possessions"><button data-wvr="0" aria-pressed="${!WV.raw}" title="Playoff results adjusted for the opponents' regular-season strength">Opponent-adjusted</button><button data-wvr="1" aria-pressed="${WV.raw}">Raw</button></div>` : ""}</div>
+      <div class="wvx-tg"><span class="ps-tag">Games</span>${tSeg}${T_ !== 0 ? `<div class="seg sm" role="group" aria-label="Playoff possessions"><button data-wvr="0" aria-pressed="${!WV.raw}" title="${ADJL ? "Each stint adjusted for the five opponents on the floor (their regular-season ratings)" : "Playoff results adjusted for the opponents' regular-season strength"}">Opponent-adjusted</button><button data-wvr="1" aria-pressed="${WV.raw}">Raw</button></div>` : ""}</div>
       <div class="wvx-tg"><span class="ps-tag">View</span><div class="seg" role="group" aria-label="WOWY mode">${modes}</div></div></section>
     <section class="ps-sec"><header class="ps-h"><span class="ps-k">01</span><h3>${isW ? "Pick players" : "Narrow it down"} <small>${WV.sel.length ? `${WV.sel.length} picked · <a href="#" id="wv-clear">clear</a>` : isW ? `up to ${cap} · bars show each player's share of the team's possessions` : `optional · only ${size === 5 ? "lineups" : "units"} that include everyone picked`}</small></h3></header>
       <div class="wv-pick">${picker}</div></section>
@@ -5784,7 +5786,7 @@ function renderPatch(){
   out.innerHTML = `<div class="method">
   <div class="box"><h2>Patch notes <small>what changed in Chip Equity, version by version</small></h2>
     <p>Current version: <b>${PATCH_VERSION}</b>. Every change is tested on seasons the model didn't see before it ships, and the results are listed with it.</p></div>
-  <div class="box" id="pn-1-2"><h2>1.2 <small>December 4, 2026 · updated December 14</small></h2>
+  <div class="box" id="pn-1-2"><h2>1.2 <small>December 4, 2026 · updated December 16</small></h2>
     <h3>1980-96: Chip Equity v1</h3>
     <ul>
       <li><b>Its own section.</b> Play-by-play starts in 1996-97, so 1979-80 to 1995-96 use the box-score estimate (Chip Equity v1): a model trained on real Chip Equity from 1996-97 on predicts it from each player's box score and his team's results. It has its own tab with regular-season, playoff and 5-year-stretch leaderboards, a page for every 1980-96 player, and a 1980-96 box on the pages of players whose careers cross 1996-97.</li>
@@ -5807,6 +5809,12 @@ function renderPatch(){
       <li><b>Steadiness.</b> 2023-24, 2024-25 and 2025-26 were replayed one game at a time at this point of the schedule. For the top 20 players who were not in the game just added, the average move per game fell from 0.09–0.22 points to about 0.01.</li>
       <li><b>Accuracy.</b> On 2020-21 to 2025-26, fitting on the first 150, 360 and 700 games of each season: predicting every later possession, the fixed setting did as well as or better than cross-validation at 14 of 18 checkpoints and better on average; picking the next 150 games' winners, it got 1,795 of 2,700 right against 1,789 for cross-validation. A fixed 1,000 did worse on possessions (1,791 games). Over the last 30 seasons, the 3-season window chose 2,000 in 29.</li>
       <li><b>Effect.</b> A player's rating now changes when he plays, and hardly at all when he doesn't. Predictions are about the same. Finished seasons are unchanged.</li>
+    </ul>
+    <h3>Opponent-adjusted playoff WOWY: the five on the floor</h3>
+    <ul>
+      <li><b>What changed.</b> Opponent-adjusted playoff results in WOWY used each opponent's regular-season offense and defense as a team. Each stint is now adjusted for the five opponents actually on the floor: their regular-season ratings (3-year window ending that season, no playoff possessions in it), summed.</li>
+      <li><b>Test.</b> Every playoff stint from 2020-21 to 2025-26 (94,239 possessions), fit on five postseasons and scored on the sixth. The opposing five explains 0.169% of the variance in points scored per possession beyond the scoring unit itself; the opponent team explains 0.026%, about six times less. The fitted weight on the opposing five is −1.00, so a one-for-one adjustment is the right size, and adding the team on top adds nothing.</li>
+      <li><b>Where it applies.</b> 2020-21 on, and every postseason from now on. Earlier postseasons keep the team-level adjustment.</li>
     </ul>
   </div>
   <div class="box" id="pn-1-1"><h2>1.1 <small>November 30, 2026</small></h2>
