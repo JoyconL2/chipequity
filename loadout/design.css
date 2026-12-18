@@ -747,3 +747,14 @@ html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
 .wvx .wv-b{position:relative}
 .wvx .wv-b i{transform:none;left:36px;top:34px;width:19px;height:19px;font-size:11px;line-height:19px}
 @media (max-width:760px){.wvx .wv-b i{left:31px;top:29px}}
+
+/* live-feed game cards: size to their content (the square cards left a big empty gap before the pick) */
+.game{aspect-ratio:auto!important;gap:2px}
+.game .pred{margin-top:8px!important;padding-top:8px!important;border-top:1px solid #222}
+.games{align-items:start}
+@media (max-width:599px){
+  .games{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+  .game{padding:12px 14px!important}
+  .game .tn{font-size:14px}
+  .game .pred{flex-direction:row!important;flex-wrap:wrap;justify-content:space-between;align-items:center!important;font-size:12px!important}
+}
