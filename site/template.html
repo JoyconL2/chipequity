@@ -471,9 +471,9 @@ const LATEST = S.length - 1;
 const INPROG = DATA.inprog && !DATA.inprog.done && DATA.inprog.season === S[LATEST] ? DATA.inprog : null;
 const HEAD = LATEST;
 const LS = INPROG ? LATEST - 1 : LATEST;              // last finished season: front page, team pages' "last season", projections                                   // the season being played is the default from day one
-// single-season floor (update/run.py): 35 possessions per game, counting 67% of the most games any team has played
+// single-season floor (update/run.py): 50 possessions per game, counting 67% of the most games any team has played
 const ipMost = () => { let m = 0; const T = DATA.T; for (let i = 0; i < T.a.length; i++) if (T.s[i] === LATEST && T.t[i] === 0) m = Math.max(m, T.gp[i]); return m; };
-const ipFloor = () => INPROG ? Math.min(1000, Math.max(50, Math.round(35 * 0.67 * ipMost()))) : 1000;
+const ipFloor = () => INPROG ? Math.min(1000, Math.max(50, Math.round(50 * 0.67 * ipMost()))) : 1000;
 const ipMinGp = () => INPROG ? Math.max(1, Math.floor(INPROG.team_games / 2)) : 40;   // "enough games" this early in a season
 const ipDate = () => INPROG && INPROG.through ? new Date(INPROG.through + "T12:00:00").toLocaleDateString(undefined, {month:"short", day:"numeric"}) : "";
 const ipNote = () => INPROG ? `${S[LATEST]} in progress · through ${ipDate()} · ${Math.round(INPROG.team_games)} games per team` : "";
