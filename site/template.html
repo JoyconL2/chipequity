@@ -512,8 +512,18 @@ const ROUND_LONG = {1:"first round", 2:"conference semifinals", 3:"conference fi
 
 /* images: NBA CDN with no referrer; big photo -> small photo -> initials; logo -> badge */
 window.__imgFail = function(el){
+  if (!el.hasAttribute("data-src0")) el.setAttribute("data-src0", el.getAttribute("src") + "|" + (el.getAttribute("data-alt") || ""));
   const alts = (el.getAttribute("data-alt")||"").split("|").filter(Boolean);
   if (alts.length){ el.setAttribute("data-alt", alts.slice(1).join("|")); el.src = alts[0]; return; }
+  // a phone on a busy connection often drops a few of many photos at once: try the whole chain again (twice, a moment
+  // apart) before falling back to initials
+  const tries = +(el.getAttribute("data-try") || 0);
+  if (tries < 2 && el.getAttribute("data-kind") !== "logo"){
+    const chain = el.getAttribute("data-src0").split("|").filter(Boolean);
+    el.setAttribute("data-try", tries + 1);
+    setTimeout(() => { if (!el.isConnected) return; el.setAttribute("data-alt", chain.slice(1).join("|")); el.src = chain[0] + (chain[0].includes("?") ? "&" : "?") + "r=" + (tries + 1); }, 900 * (tries + 1));
+    return;
+  }
   const logo = el.getAttribute("data-kind")==="logo";
   const d = document.createElement(logo ? "span" : "div");
   d.className = el.className + (logo ? " badge" : " initials");
@@ -2565,11 +2575,18 @@ function renderWowy(){
   const head = `<thead><tr><th class="l">${isW ? "On / off" : size === 5 ? "Lineup" : size + "-man unit"}</th>${th("p", "Poss", "Possessions")}${th("o", "Off", "Points scored per 100 possessions (small: vs. league average)")}${th("d", "Def", "Points allowed per 100 possessions (small: vs. league average; green = fewer allowed)")}${th("n", "Net", "Net rating per 100 possessions")}${isW ? "" : th("w", "Swing", "Net with this group on together minus net on every other possession")}</tr></thead>`;
   const WVX = {max: 10, hero: null};
   const wvxSort = units => `<div class="wvx-sort"><span class="ps-tag">Sort</span><div class="seg sm" role="group" aria-label="Sort">${[["p", "Poss"], ["n", "Net"], ["o", "Off"], ["d", "Def"]].concat(units ? [["w", "Swing"]] : []).map(([k2, l]) => `<button type="button" data-wvs="${k2}" aria-pressed="${WV.sort === k2}">${l}</button>`).join("")}</div></div>`;
-  const wvxRow = (who, v0, extra = "", rank = 0) => { const v = av(v0), o = rtg(v[0], v[1]), d = rtg(v[0], v[2]), n = netOf(v), w = Math.min(50, 50 * Math.abs(n) / WVX.max);
+  // the big number and the bar follow the sort: Off / Def show that side against the league average, Swing the swing
+  const wvxPrim = v0 => { const v = av(v0); return WV.sort === "o" ? {x: rtg(v[0], v[1]) - tO, l: "off"} : WV.sort === "d" ? {x: tD - rtg(v[0], v[2]), l: "def"} : WV.sort === "w" ? {x: swOf(v0), l: "swing"} : {x: netOf(v), l: "net"}; };
+  const wvxRow = (who, v0, extra = "", rank = 0, foot = "") => { const v = av(v0), o = rtg(v[0], v[1]), d = rtg(v[0], v[2]), n = netOf(v), P = wvxPrim(v0), w = Math.min(50, 50 * Math.abs(P.x) / WVX.max);
+    const subs = [`<span><b>${Math.round(v[0]).toLocaleString()}</b> poss</span>`];
+    if (P.l !== "net") subs.push(`<span>Net <b class="${cls(n)}">${sgnf(n)}</b></span>`);
+    if (P.l !== "off") subs.push(`<span>Off <b>${fmt(o, 1)}</b>${dlt(o - tO)}</span>`);
+    if (P.l !== "def") subs.push(`<span>Def <b>${fmt(d, 1)}</b>${dlt(tD - d)}</span>`);
+    if (P.l !== "swing" && extra) subs.push(extra);
     return `<div class="wvx-row">${rank ? `<span class="wvx-rk">${rank}</span>` : ""}<div class="wvx-who">${who}</div>
-      <div class="wvx-mid"><div class="wvx-trk"><span class="${n >= 0 ? "p" : "n"}" style="${n >= 0 ? "left" : "right"}:50%;width:${Number.isFinite(w) ? w : 0}%"></span></div>
-        <div class="wvx-sub"><span><b>${Math.round(v[0]).toLocaleString()}</b> poss</span><span>Off <b>${fmt(o, 1)}</b>${dlt(o - tO)}</span><span>Def <b>${fmt(d, 1)}</b>${dlt(tD - d)}</span>${extra}</div></div>
-      <div class="wvx-net ${cls(n)}">${sgnf(n)}<small>net</small></div></div>`; };
+      <div class="wvx-mid"><div class="wvx-trk"><span class="${P.x >= 0 ? "p" : "n"}" style="${P.x >= 0 ? "left" : "right"}:50%;width:${Number.isFinite(w) ? w : 0}%"></span></div>
+        <div class="wvx-sub">${subs.join("")}</div></div>
+      <div class="wvx-net ${cls(P.x)}">${sgnf(P.x)}<small>${P.l === "off" ? "off vs avg" : P.l === "def" ? "def vs avg" : P.l}</small></div>${foot}</div>`; };
   const ALL = luSum(L, [], []), restOf = v0 => ALL.map((x, j) => x - (v0[j] || 0)), swOf = v0 => { const r = restOf(v0); return r[0] > 0 ? netOf(av(v0)) - netOf(av(r)) : NaN; };
   const key = v0 => { const v = av(v0); return WV.sort === "p" ? v[0] : WV.sort === "o" ? rtg(v[0], v[1]) : WV.sort === "d" ? -rtg(v[0], v[2]) : WV.sort === "w" ? (Number.isFinite(swOf(v0)) ? swOf(v0) : -1e9) : netOf(v); };
   let body;
@@ -2593,11 +2610,11 @@ function renderWowy(){
       const s2 = v => Number.isFinite(v) ? (v >= 0 ? "+" : "") + v.toFixed(1) : "–";
       const hc = v => `<td><span class="${cls(v)}">${s2(v)}</span></td>`;
       const hA = helpOf(WV.sel), hB = helpOf([]);
-      const helpTbl = H.length ? `<details class="wv-help" ${WV.help ? "open" : ""}><summary><b>Estimated team help</b> <small class="muted">Chip Equity of everyone else on the floor</small></summary>
-        <div class="tscroll" style="margin-top:8px"><table class="wv-t"><thead><tr><th class="l">On / off</th><th>Poss</th><th title="Teammates' offensive Chip Equity, summed over the floor">Help off</th><th title="Teammates' defensive Chip Equity, summed over the floor">Help def</th><th title="Teammates' total Chip Equity">Help all</th><th title="The picked players' own Chip Equity on the floor">Picked</th><th title="All five on the floor: what Chip Equity expects the lineup's net to be">All five</th></tr></thead><tbody>
-        ${H.map(({on, h}) => `<tr><td class="l"><div class="wv-l">${WV.sel.map(k => badge(k, on.includes(k))).join("")}</div></td><td>${Math.round(h.p).toLocaleString()}</td>${hc(h.ho)}${hc(h.hd)}<td><strong class="${cls(h.ho + h.hd)}">${s2(h.ho + h.hd)}</strong></td>${hc(h.po + h.pd)}${hc(h.ho + h.hd + h.po + h.pd)}</tr>`).join("")}
-        ${hA && hB ? `<tr class="wv-tot"><td class="l"><strong>Swing</strong> <small class="muted">${n > 1 ? "all on vs. all off" : "on vs. off"}</small></td><td></td>${hc(hA.ho - hB.ho)}${hc(hA.hd - hB.hd)}<td><strong class="${cls(hA.ho + hA.hd - hB.ho - hB.hd)}">${s2(hA.ho + hA.hd - hB.ho - hB.hd)}</strong></td>${hc(hA.po + hA.pd - hB.po - hB.pd)}${hc(hA.ho + hA.hd + hA.po + hA.pd - hB.ho - hB.hd - hB.po - hB.pd)}</tr>` : ""}</tbody></table></div>
-        <p class="note">Each player's ${multi ? "own-season " : ""}single-season Chip Equity (regular season), in points per 100 above average, summed over the players on the floor and averaged over the possessions. Help is everyone except the players picked; Picked is the picked players who were on. A positive help swing means the players picked shared the floor with better teammates than the lineups without them had, so part of their on/off swing came from the help. A player with too few possessions for a single-season number takes his 2- or 3-year one; with none, he counts as −2 (−1 offense, −1 defense)${H.some(x => x.h.miss > 0.01) ? `: ${Math.round(100 * Math.max(...H.map(x => x.h.miss)))}% of teammate minutes here at most` : ""}.</p></details>` : "";
+      const helpG = (h, sw) => `<div class="wvx-hg"><span><small>Help off</small><b class="${cls(h.ho)}">${s2(h.ho)}</b></span><span><small>Help def</small><b class="${cls(h.hd)}">${s2(h.hd)}</b></span><span><small>Help all</small><b class="${cls(h.ho + h.hd)}">${s2(h.ho + h.hd)}</b></span><span><small>Picked</small><b class="${cls(h.po + h.pd)}">${s2(h.po + h.pd)}</b></span><span><small>All five</small><b class="${cls(h.ho + h.hd + h.po + h.pd)}">${s2(h.ho + h.hd + h.po + h.pd)}</b></span></div>`;
+      const HK = new Map(H.map(x => [x.on.join("."), x.h]));
+      const helpFoot = on => { const h = HK.get(on.join(".")); return h ? `<details class="wvx-rh"${WV.help ? " open" : ""}><summary>Estimated team help</summary>${helpG(h)}</details>` : ""; };
+      const helpSwFoot = hA && hB ? `<details class="wvx-rh"${WV.help ? " open" : ""}><summary>Estimated team help · swing</summary>${helpG({ho: hA.ho - hB.ho, hd: hA.hd - hB.hd, po: hA.po - hB.po, pd: hA.pd - hB.pd}, true)}</details>` : "";
+      const helpTbl = H.length ? `<details class="wv-help wvx-hn"><summary><b>What is estimated team help?</b></summary><p class="note" style="margin-top:8px">Each player's ${multi ? "own-season " : ""}single-season Chip Equity (regular season), in points per 100 above average, summed over the players on the floor and averaged over the possessions. Help is everyone except the players picked; Picked is the picked players who were on. A positive help swing means the players picked shared the floor with better teammates than the lineups without them had, so part of their on/off swing came from the help. A player with too few possessions for a single-season number takes his 2- or 3-year one; with none, he counts as −2 (−1 offense, −1 defense)${H.some(x => x.h.miss > 0.01) ? `: ${Math.round(100 * Math.max(...H.map(x => x.h.miss)))}% of teammate minutes here at most` : ""}.</p></details>` : "";
       const swing = () => { const a = av(luSum(L, WV.sel, [])), b = av(luSum(L, [], WV.sel));
         const lab = `<td class="l"><strong>Swing</strong> <small class="muted">${n > 1 ? "all on vs. all off" : "on vs. off"}</small></td>`;
         if (!(a[0] > 0 && b[0] > 0)) return `<tr class="wv-tot">${lab}<td colspan="4" class="muted">${a[0] > 0 ? "Never all off the floor" : "Never all on the floor"} together</td></tr>`;
@@ -2608,14 +2625,14 @@ function renderWowy(){
         WVX.hero = {dN, dO, dD, pa: a[0], pb: b[0], lab};
         const sp = (v, good) => `<em class="${!Number.isFinite(v) || Math.abs(v) < 0.05 ? "" : good ? "wv-pos" : "wv-neg"}">${sgnf(v)}</em>`;
         return `<div class="wvx-row wvx-sw"><div class="wvx-who"><strong>Swing</strong><small>${lab}</small></div>
-          <div class="wvx-mid"><div class="wvx-sub"><span><b>${Math.round(a[0]).toLocaleString()} / ${Math.round(b[0]).toLocaleString()}</b> poss</span><span>Scored ${sp(dO, dO > 0)}</span><span>Allowed ${sp(dD, dD < 0)}</span></div></div>
-          <div class="wvx-net ${cls(dN)}">${sgnf(dN)}<small>net swing</small></div></div>`; };
+          <div class="wvx-mid"><div class="wvx-sub"><span><b>${Math.round(a[0]).toLocaleString()} / ${Math.round(b[0]).toLocaleString()}</b> poss</span>${WV.sort === "o" ? "" : `<span>Scored ${sp(dO, dO > 0)}</span>`}${WV.sort === "d" ? "" : `<span>Allowed ${sp(dD, dD < 0)}</span>`}${WV.sort === "o" || WV.sort === "d" ? `<span>Net ${sp(dN, dN > 0)}</span>` : ""}</div></div>
+          ${WV.sort === "o" ? `<div class="wvx-net ${cls(dO)}">${sgnf(dO)}<small>scored swing</small></div>` : WV.sort === "d" ? `<div class="wvx-net ${cls(-dD)}">${sgnf(-dD)}<small>def swing</small></div>` : `<div class="wvx-net ${cls(dN)}">${sgnf(dN)}<small>net swing</small></div>`}${helpSwFoot}</div>`; };
       const _unused = () => { const a = [0], b = [0], lab = "";
         const dO = rtg(a[0], a[1]) - rtg(b[0], b[1]), dD = rtg(a[0], a[2]) - rtg(b[0], b[2]), dN = netOf(a) - netOf(b);
         const sp = (v, good) => `<span class="${!Number.isFinite(v) || Math.abs(v) < 0.05 ? "" : good ? "wv-pos" : "wv-neg"}">${sgnf(v)}</span>`;
         return `<tr class="wv-tot">${lab}<td class="nw">${Math.round(a[0]).toLocaleString()} / ${Math.round(b[0]).toLocaleString()}</td><td>${sp(dO, dO > 0)}</td><td>${sp(dD, dD < 0)}</td><td><strong>${sp(dN, dN > 0)}</strong></td></tr>`; };
-      WVX.max = Math.max(8, ...rows.map(r => Math.abs(netOf(av(r.v))) || 0));
-      body = `${wvxSort(false)}<div class="wvx-list">${rows.map(r => wvxRow(`<div class="wv-l">${WV.sel.map(k => badge(k, r.on.includes(k))).join("")}</div>`, r.v)).join("")}
+      WVX.max = Math.max(WV.sort === "o" || WV.sort === "d" ? 6 : 8, ...rows.map(r => Math.abs(wvxPrim(r.v).x) || 0));
+      body = `${wvxSort(false)}<div class="wvx-list">${rows.map(r => wvxRow(`<div class="wv-l">${WV.sel.map(k => badge(k, r.on.includes(k))).join("")}</div>`, r.v, "", 0, helpFoot(r.on))).join("")}
         ${wvxSwing()}</div>${helpTbl}
         <p class="note wvx-note">Per 100 possessions · small numbers vs. league average (${fmt(lg, 1)})${ADJ ? ` · ${adjTxt}` : ""} · garbage time out</p>`;
     }
@@ -2626,7 +2643,7 @@ function renderWowy(){
     C.sort((a, b) => (key(b.v) - key(a.v)) || 0);
     const shown = C.slice(0, 10 * (1 + WV.more));
     body = `<div class="wvx-minp"><label for="wv-min">Min. possessions</label><input type="number" id="wv-min" min="0" step="10" value="${minP}"></div>
-      ${C.length ? `${wvxSort(true)}<div class="wvx-list">${(WVX.max = Math.max(8, ...shown.map(c => Math.abs(netOf(av(c.v))) || 0)), shown.map((c, j) => wvxRow(`<div class="wv-l">${c.ks.map(k => `<a href="#" class="wv-b on" data-player="${k}" data-season="${s}" title="${nm(k)} · open his ${S[s]} card">${fS(k)}<em>${last(k)}</em></a>`).join("")}</div>`, c.v, `<span>Swing <em class="${cls(swOf(c.v))}">${sgnf(swOf(c.v))}</em></span>`, j + 1)).join(""))}</div>
+      ${C.length ? `${wvxSort(true)}<div class="wvx-list">${(WVX.max = Math.max(WV.sort === "o" || WV.sort === "d" ? 6 : 8, ...shown.map(c => Math.abs(wvxPrim(c.v).x) || 0)), shown.map((c, j) => wvxRow(`<div class="wv-l">${c.ks.map(k => `<a href="#" class="wv-b on" data-player="${k}" data-season="${s}" title="${nm(k)} · open his ${S[s]} card">${fS(k)}<em>${last(k)}</em></a>`).join("")}</div>`, c.v, `<span>Swing <em class="${cls(swOf(c.v))}">${sgnf(swOf(c.v))}</em></span>`, j + 1)).join(""))}</div>
         ${C.length > shown.length ? `<p style="margin:8px 0 0"><button class="btn" id="wv-more">Show ${Math.min(10, C.length - shown.length)} more</button></p>` : ""}
         <p class="note wvx-note">${C.length.toLocaleString()} ${size === 5 ? "lineups" : "units"} with ${minP.toLocaleString()}+ possessions · swing = net together minus every other possession · small numbers vs. league average (${fmt(lg, 1)})${ADJ ? ` · ${adjTxt}` : ""}</p>`
         : `<div class="msg">No ${size === 5 ? "lineup" : size + "-man unit"} ${WV.sel.length ? "with those players " : ""}reached ${minP.toLocaleString()} possessions. Try a lower minimum.</div>`}`;
@@ -2645,7 +2662,7 @@ function renderWowy(){
       <div class="wvx-tg"><span class="ps-tag">Games</span>${tSeg}${T_ !== 0 ? `<div class="seg sm" role="group" aria-label="Playoff possessions"><button data-wvr="0" aria-pressed="${!WV.raw}" title="${ADJL ? "Each stint adjusted for the five opponents on the floor (their regular-season ratings)" : "Playoff results adjusted for the opponents' regular-season strength"}">Opponent-adjusted</button><button data-wvr="1" aria-pressed="${WV.raw}">Raw</button></div>` : ""}</div>
       <div class="wvx-tg"><span class="ps-tag">View</span><div class="seg" role="group" aria-label="WOWY mode">${modes}</div></div></section>
     <section class="ps-sec"><header class="ps-h"><span class="ps-k">01</span><h3>${isW ? "Pick players" : "Narrow it down"} <small>${WV.sel.length ? `${WV.sel.length} picked · <a href="#" id="wv-clear">clear</a>` : isW ? `up to ${cap} · bars show each player's share of the team's possessions` : `optional · only ${size === 5 ? "lineups" : "units"} that include everyone picked`}</small></h3></header>
-      <div class="wv-pick">${picker}</div></section>
+      <details class="wvx-pk" ${WV.pk != null ? (WV.pk ? "open" : "") : (WV.sel.length ? "" : "open")}><summary><span class="wvx-pkt">${WV.sel.length ? WV.sel.map(k => `${fS(k)}`).join("") : ""}<b>${WV.sel.length ? "Change players" : "Show players"}</b></span></summary><div class="wv-pick">${picker}</div></details></section>
     <section class="ps-sec"><header class="ps-h"><span class="ps-k">02</span><h3>${isW ? "With and without" : size === 5 ? "Best lineups" : `Best ${size}-man units`} <small>${isW ? "every on/off combination · ✓ on the floor, ✕ off" : "net per 100 possessions together"}</small></h3></header>
       <div class="ps-panel wvx-res">${body}</div></section></div>`;
   bindT();
@@ -2654,7 +2671,8 @@ function renderWowy(){
   wvOut.querySelectorAll("[data-wvm]").forEach(b => b.onclick = () => { WV.mode = b.dataset.wvm; WV.min = null; WV.more = 0; const c = WV.mode === "wowy" ? 5 : +WV.mode; WV.sel = WV.sel.slice(0, c); renderWowy(); });
   wvOut.querySelectorAll("[data-wvs]").forEach(t => t.onclick = () => { WV.sort = t.dataset.wvs; renderWowy(); });
   const cl = document.getElementById("wv-clear"); if (cl) cl.onclick = ev => { ev.preventDefault(); WV.sel = []; renderWowy(); };
-  const hd = wvOut.querySelector("details.wv-help"); if (hd) hd.addEventListener("toggle", () => { WV.help = hd.open; });
+  const pkd = wvOut.querySelector("details.wvx-pk"); if (pkd) pkd.querySelector("summary").addEventListener("click", () => { WV.pk = !pkd.open; });
+  wvOut.querySelectorAll("details.wvx-rh > summary").forEach(sm => sm.addEventListener("click", () => { WV.help = !sm.parentElement.open; }));
   const mo = document.getElementById("wv-more"); if (mo) mo.onclick = () => { WV.more++; renderWowy(); };
   const mn = document.getElementById("wv-min"); if (mn) mn.onchange = ev => { WV.min = Math.max(0, +ev.target.value || 0); WV.more = 0; renderWowy(); };
 }
@@ -2782,6 +2800,12 @@ function getPicks(){            // picks.json for this season, or null; loaded o
   return PICKS_P;
 }
 // the pick saved before tip-off for a game (by ESPN id, or by date and teams for the NBA.com feed): P(home wins), or null
+// a finished game's pick from the season replay (model_stats.json): the current model with only what was known before tip-off
+function replayPick(MS, g){
+  if (!MS || !MS.picks) return null; const d = isoDay(g.start);
+  const x = MS.picks[`${d}|${g.home.ab}|${g.away.ab}`]; if (x != null) return x;
+  const y = MS.picks[`${d}|${g.away.ab}|${g.home.ab}`]; return y != null ? 1 - y : null;
+}
 function savedPick(PK, g){
   if (!PK || !PK.games) return null;
   let x = PK.games[g.id];
@@ -2814,7 +2838,14 @@ function modelRecord(){
 function fillRec(r){
   const txt = r ? `${r.w}-${r.l} <span class="muted">(${(100 * r.w / (r.w + r.l)).toFixed(1)}% of games picked right, through ${r.last.toLocaleDateString(undefined, {month: "short", day: "numeric"})}${r.gaps ? `; ${r.gaps} day${r.gaps > 1 ? "s" : ""} couldn't be loaded` : ""})</span>` : `<span class="muted">couldn't be counted right now (the game feed didn't load)</span>`;
   document.querySelectorAll(".m-rec").forEach(e => { e.innerHTML = txt; });
+  modelStats().then(M => { if (!M) return;
+    const nx = `<span class="m-net"> · net error <b>${M.net_error.toFixed(2)}</b> <span class="muted" title="Each team's average pre-game rating against its opponent-adjusted margin (least squares with home court, as in SRS), points per game, centered on the league average. Lower is better. Every game replayed with the current model using only what was known before it.">(${M.games} games through ${new Date(M.through + "T12:00:00").toLocaleDateString(undefined, {month: "short", day: "numeric"})}; lower is better)</span></span>`;
+    const thru = new Date(M.through + "T12:00:00").toLocaleDateString(undefined, {month: "short", day: "numeric"});
+    const rt = Number.isFinite(M.w) ? `${M.w}-${M.l} <span class="muted" title="Every game replayed with the current model, each using only what was known before tip-off (that morning's ratings, the team's results before that day, the players who dressed). NBA Cup final included.">(${(100 * M.w / (M.w + M.l)).toFixed(1)}% of games picked right, through ${thru})</span>` : null;
+    document.querySelectorAll(".m-rec").forEach(e => { if (rt) e.innerHTML = rt; else e.querySelectorAll(".m-net").forEach(x => x.remove()); e.insertAdjacentHTML("beforeend", nx); }); });
 }
+let MSTATS_P = null;
+function modelStats(){ if (!MSTATS_P) MSTATS_P = getJSON("model_stats.json").then(M => (M && M.season === DATA.seasons[DATA.seasons.length - 1] && Number.isFinite(M.net_error)) ? M : null, () => null); return MSTATS_P; }
 async function feedNBA(day){
   const today = new Date(); if (isoDay(day) !== isoDay(today)) throw new Error("NBA feed only has today");
   const d = await getJSON("https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json");
@@ -2855,13 +2886,13 @@ async function renderGames(){
   const when = day.toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"});
   if (!games.length){ gmOut.innerHTML = `<div class="msg">No NBA games on ${esc(when)}.</div>`; return; }
   games.sort((a,b)=>a.start-b.start); window.__gmList = games;
-  const PK = games.some(g => g.state === "post") ? await getPicks() : null;
+  const PK = games.some(g => g.state === "post") ? await getPicks() : null, MS = games.some(g => g.state === "post") ? await modelStats() : null;
   const baseThrough = PK && PK.base ? PK.base.through : null;
   const logo = t => t.logo ? `<img src="${esc(t.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'logo badge',textContent:'${esc(t.ab)}'}))">` : logoImg(t.ab, LATEST);
   const card = g => {
     const done = g.state==="post", live = g.state==="in";
     // a finished game shows the pick saved before tip-off, the one the season record counts; today's ratings would grade it with hindsight
-    const sp = done ? savedPick(PK, g) : null, p = sp != null ? {pHome: sp, margin: null} : gamePred(g);
+    const rp = done ? replayPick(MS, g) : null, sp = done ? (rp != null ? rp : savedPick(PK, g)) : null, p = sp != null ? {pHome: sp, margin: null} : gamePred(g);
     const hind = done && sp == null && p;     // no saved pick: today's model, which the record does not use for this game
     const win = done ? (g.home.score > g.away.score ? "home" : "away") : null;
     const row = (t, side) => `<div class="tr ${win && win!==side ? "lose" : ""}">${logo(t)}<div class="tn">${esc(t.name)}<small>${esc(t.rec)}</small></div><div class="sc">${t.score==null ? "" : t.score}</div></div>`;
@@ -3479,6 +3510,17 @@ function allocMin(raw, cap){
     if (free <= 0) break; m = m.map(v => v<cap-1e-9 ? v*(240-capped)/free : v); if (m.every(v=>v<=cap+1e-9)) break; m = m.map(v=>Math.min(v,cap)); }
   return m; }
 let PROJ = null, PROJ_AT = null;
+// Aging (projections only): the expected change by years in the league, against a player with the same rating, fit on
+// every season 1997-2026 (next-season team net rating: 3.104 -> 3.044, better in 21 of 28 seasons). Published Chip
+// Equity and the game picks don't use it.
+const AGE_STEPS = [[1, 0.21], [3, 0.15], [6, -0.10], [10, -0.29], [14, -0.56]];
+const FIRST_SEASON = rowsByPlayer.map(r => r.length ? Math.min(...r.map(i => P.s[i])) : null);
+function ageShift(k, si){
+  if (k == null || FIRST_SEASON[k] == null) return AGE_STEPS[0][1];       // no NBA seasons yet: a first-year player
+  const yrs = si - FIRST_SEASON[k]; let v = AGE_STEPS[0][1];
+  for (const [lo, x] of AGE_STEPS) if (yrs >= lo) v = x;
+  return v;
+}
 function projectAll(){
   const st = CUR.state(); if (!PJ || !st.teams) return null;
   if (PROJ && PROJ_AT === st.updated) return PROJ;
@@ -3490,7 +3532,8 @@ function projectAll(){
     const known = p => star(p) || (p.rec && p.rec[5] != null && p.rec[3] != null && p.rec[4] >= PJ.min_gp);
     const HF = PJ.healthy_form || {max_gp_last: -1, min_gp_last: 0};
     const healthy = p => p.rec && p.rec[8] != null && p.rec[4] >= HF.min_gp_last && p.rec[4] <= HF.max_gp_last;   // short season: use the window before it
-    const val = p => star(p) ? p.rec[5] * SR.shrink : healthy(p) ? Math.max(p.rec[5], p.rec[8]) : p.rec[5], rawMin = p => star(p) ? p.rec[6] : p.rec[3];
+    const val0 = p => star(p) ? p.rec[5] * SR.shrink : healthy(p) ? Math.max(p.rec[5], p.rec[8]) : p.rec[5], rawMin = p => star(p) ? p.rec[6] : p.rec[3];
+    const val = p => val0(p) + ageShift(p.k, S.indexOf(CUR.C.season));
     // 15-man roster: live preseason rosters carry training-camp invitees (no NBA data, not on the two-way list) who
     // never make an opening-night rotation; keep the 15 most likely to play: players with NBA data first (by minutes),
     // then newcomers on the built-in roster (draft picks, signings), then everyone else
@@ -3665,7 +3708,12 @@ function teamProfile(ab){
   // once the season has started: the starting five used most this season (ties: the most recent game)
   const S5x = CUR.startersOf(ab), s5Live = !!S5x, s5Starts0 = p => S5x && p.espnId != null ? (S5x.starts.get(String(p.espnId)) || 0) : 0;
   if (S5x){ const got = S5x.ids.map(id => ps.find(p => String(p.espnId) === id)).filter(Boolean);
-    const rest = five.filter(p => !got.includes(p)); five = got.concat(rest).slice(0, 5);
+    // pickFive can hand back copies of the same players, so match by identity, not by object, or a starter who is
+    // also in the healthy five shows twice when one of the season's starters isn't on the roster list
+    const pid = p => p.espnId != null ? "e" + p.espnId : p.k != null ? "k" + p.k : "n" + p.name;
+    const seen = new Set(got.map(pid)), rest = five.filter(p => !seen.has(pid(p)) && seen.add(pid(p)));
+    five = got.concat(rest).slice(0, 5);
+    if (five.length < 5) for (const p of ps) { if (five.length >= 5) break; if (!seen.has(pid(p)) && !p.out) { seen.add(pid(p)); five.push(p); } }
     // lay the real starting five out guard-guard-forward-forward-center (or the closest allowed shape)
     const g = five.map(p => ({...p, opts: posOpts(p.pos)})), slots = g.every(p => p.opts.length) ? fitShape(g) : null;
     const slot = (p, j) => slots ? slots[j] : (p.opts[0] || "F"), rank = x => "GFC".indexOf(x);
@@ -3767,7 +3815,7 @@ function renderMethod(){
 
   <div class="box" id="m-read"><h2>5. How we know it works</h2>
     <p>Every version of the model was tested on seasons it never saw: it was fit on all the other seasons, then asked to predict the missing one.</p>
-    <ul><li><b>This season's games:</b> picking the side it favored before tip-off, the model is <span class="m-rec">counting…</span>. Each game counts the pick shown here before tip-off, saved when the game starts, so later rating changes and injury news never change it.</li>
+    <ul><li><b>This season's games:</b> picking the side it favored before tip-off, the model is <span class="m-rec">counting…</span>. Every game is replayed with the current model using only what was known before it tipped off: that morning's ratings, the team's results before that day and the players who dressed (the NBA Cup final is included). Net error compares each team's average pre-game rating with its opponent-adjusted margin (points per game, lower is better).</li>
       <li><b>Playoff series:</b> it picks about 76% of the 450 series since 1997 correctly, and its probabilities are well calibrated (when it says 70%, those teams win about 70% of the time).</li>
       <li><b>Next season:</b> rating each roster with Chip Equity predicts teams' next-season results to within about 7 wins on average.</li>
       <li><b>What didn't make it:</b> a lot was tried and dropped because it didn't predict better: weighting by usage or shot volume, raw on/off numbers, play-type creation as a value input (play-type scoring made it in 1.1), splitting the whole lead margin proportionally (only the defensive half has its own player: the best defender), and style matchups (rebounding, turnovers, rim protection, pace, threes). A change was kept only when it held up.</li></ul></div>
@@ -3786,7 +3834,7 @@ function renderMethod(){
 
   ${CUR ? `<div class="box" id="m-cur"><h2>8. ${CUR.C.season}: projections and standings</h2>
     <ul><li><b>Rosters and injuries</b> load from ESPN each time the page opens.</li>
-      <li><b>Preseason projection:</b> last season's results count only as far as last season's core is back. The model then adjusts for who came and went, gives a bonus for a lead star with good support around him, and counts returning stars who missed last season at full value.</li>
+      <li><b>Preseason projection:</b> last season's results count only as far as last season's core is back. The model then adjusts for who came and went, gives a bonus for a lead star with good support around him, and counts returning stars who missed last season at full value. Each player's value also carries an aging step by years in the league (about +0.2 in his first five seasons, then −0.1, −0.3 and −0.6 from his 6th, 10th and 14th), fit on every season since 1997; it applies to projections only, not to Chip Equity or the game picks.</li>
       <li><b>During the season</b> the projection leans more on real results with every game. The standings show the real record, and <b>projected finish</b> = wins so far plus the projection for the games left.</li>
       <li><b>Starting five:</b> before the season, the best healthy lineup with realistic positions. Once games are played, the five the team has started together most this season.</li>
       <li><b>Player numbers</b> on team pages are ${INPROG ? `${S[LATEST]} single-season Chip Equity so far (${CUR.C.prior} for players who haven't reached the possession floor yet)` : `${CUR.C.prior} single-season Chip Equity`}. A player with no single-season grade in either season shows his 3-year rating, marked "low min."</li></ul>

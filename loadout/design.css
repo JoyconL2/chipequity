@@ -758,3 +758,28 @@ html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
   .game .tn{font-size:14px}
   .game .pred{flex-direction:row!important;flex-wrap:wrap;justify-content:space-between;align-items:center!important;font-size:12px!important}
 }
+/* WOWY: collapsible player picker, help as cards */
+.wvx-pk>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin-bottom:10px;border-radius:14px;background:#0d0d0d;border:1px solid #1d1d1d}
+.wvx-pk>summary::-webkit-details-marker{display:none}
+.wvx-pk>summary::after{content:"▾";color:var(--ink-3);font-size:14px;transition:transform .2s}
+.wvx-pk[open]>summary::after{transform:rotate(180deg)}
+.wvx-pkt{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wvx-pkt .face{width:30px;height:30px;border-radius:50%}
+.wvx-pkt b{font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);margin-left:4px}
+.wvx-hl{display:grid;gap:10px;margin-top:10px}
+.wvx-hc{padding:12px 14px;border-radius:14px;background:#0d0d0d;border:1px solid #1d1d1d;min-width:0}
+.wvx-hg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}
+.wvx-hg span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.wvx-hg small{font:500 9.5px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);white-space:nowrap}
+.wvx-hg b{font:700 italic 18px var(--display);color:#fff}
+.wvx-hsw{border-color:var(--accent)}
+.wvx-hw strong{font:700 italic 18px var(--display);text-transform:uppercase}
+@media (max-width:599px){.wvx-hg{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.wvx-rh{grid-column:1/-1;border-top:1px solid #1d1d1d;padding-top:10px;margin-top:2px}
+.wvx-rh>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;font:600 10.5px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
+.wvx-rh>summary::-webkit-details-marker{display:none}
+.wvx-rh>summary::after{content:"▾";transition:transform .2s}
+.wvx-rh[open]>summary::after{transform:rotate(180deg)}
+.wvx-rh .wvx-hg{margin-top:10px}
+.wvx-hn{margin-top:12px}
+.wvx .wv-b em{display:inline!important;white-space:nowrap}
