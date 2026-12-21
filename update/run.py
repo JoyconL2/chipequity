@@ -10,6 +10,7 @@ computed, with exactly the same scripts and settings as every earlier season:
       3-year fit (rapm_engine.py --only-end)
    6  lead margin, teammate adjustment, competitive minutes (load/), then Chip Equity (load/chip_build.py)
    7  current-season model, on/off and WOWY, and the pages (cur/export_current.py, wowy/, site/, loadout/)
+   8  this season's game-pick record and net error, every game replayed (update/save_games.py, model_stats.py)
 When the Finals are over, the finished season is folded into base/ so the next season builds on it.
 
 usage: python update/run.py [--season 2026-27] [--skip-fetch] [--site-url https://...]
@@ -233,6 +234,16 @@ def main():
     run([PY, "build.py"], cwd="site")
     run([PY, "assemble.py", os.path.join(DIST, "index.html"), a.site_url], cwd="loadout")
     if os.path.exists(os.path.join(ROOT, "site/preview.png")): shutil.copy(os.path.join(ROOT, "site/preview.png"), os.path.join(DIST, "preview.png"))
+    # this season's game-pick record and net error (dist/model_stats.json): save the finished games and who played,
+    # then replay every game with the current model using only what was known before it. A failure here only
+    # leaves the record out; the site falls back to counting saved picks.
+    f = os.path.join(ROOT, f"stints/stints_{CUR}_rs.csv"); live = os.path.join(ROOT, "cur", "live")
+    if os.path.exists(f):
+        try:
+            run([PY, "update/save_games.py", wd, CUR, f, live], out=os.path.join(tmp, "save_games.log"))
+            run([PY, "update/model_stats.py", DIST, os.path.join(live, f"games_{CUR}.csv"), os.path.join(live, f"minutes_{CUR}.csv")], out=os.path.join(tmp, "model_stats.log"))
+        except SystemExit as e:
+            print(f"::warning::game-pick record not updated ({e})")
     json.dump({"season": CUR, "games": inprog["games"], "through": inprog["through"], "team_games": inprog["team_games"],
                "built": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())}, open(os.path.join(DIST, "update.json"), "w"), indent=1)
     log(f"site built: {CUR} through {inprog['through']} ({inprog['games']} games)")
