@@ -72,12 +72,14 @@ that shows it: leaderboards, player and team pages, playoff odds, team projectio
 
 `run_pipeline.sh` runs it all in order, with comments.
 
-## Results (as of Oct 2026)
+## Results (as of Dec 2026)
 
-- Stints: about 36,600 games parsed; 99.9% match the real final score. About 1.2 million stints.
-- Box component alone explains about 50% of 3-year RAPM out of sample.
-- Next-season team net rating, correlation: pure RAPM 0.773, CEPM 0.791.
-- Playoff series, leave-one-season-out over 450 series: net rating alone 72.4%; full model 75.3%, log loss 0.496. Feeding the model who actually played in each series (hindsight) reaches only about 76%.
+- Stints: about 36,600 games parsed through 2025-26; 99.9% match the real final score. About 1.2 million stints. The 2026-27 season is added daily.
+- Box component alone explains about 51% of 3-year RAPM out of sample.
+- Next-season team net rating (863 team-seasons, 1997-98 to 2025-26): Chip Equity misses by 2.99 points per 100 (3.00 on 2012-13 onward, fit only on earlier seasons). For scale: every team average 5.22, last season's net rating 4.14, players' raw on-court net 3.66; the season-to-season sampling noise alone is about 1.64.
+- Playoff series, leave-one-season-out over 450 series: net rating alone 72.7%; full model 76.4%, Brier score 0.160. Feeding the model who actually played in each series (hindsight) reaches only about 76%.
+- Preseason team projection, 1998-99 to 2025-26 held out: net rating RMSE 3.44, average miss 6.85 wins (every team average: 4.84 / 10.2). Since Dec 2026 the projection carries an aging step by years in the league (28 seasons: next-season team miss 3.104 to 3.044, better in 21); Chip Equity itself and the game picks don't use it.
+- 2026-27 game picks, every game replayed with the current model using only what was known before tip-off (`update/model_stats.py`): 281-144 (66.1%) through Dec 20, net error 2.51 (each team's average pre-game rating against its opponent-adjusted margin), average miss on the final margin 11.0 points.
 
 ## What CEPM is
 
