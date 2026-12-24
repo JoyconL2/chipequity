@@ -51,3 +51,11 @@ for f in a.files:
         o.write(ht.tobytes()); o.write(at.tobytes())
         for c in ("home_poss", "away_poss", "home_pts", "away_pts"): o.write(u8(c).tobytes())
     print(f"{season}: {len(games)} games, {len(df)} stints, {len(site) - 1} players, era {REF / lg:.3f}, {os.path.getsize(dst) / 1e6:.2f} MB")
+# each season's first and last regular-season day, for the WOWY date slider: dist/stretch/days.json
+days = {}
+for fn in sorted(os.listdir(a.out)):
+    if not fn.endswith(".bin"): continue
+    with open(os.path.join(a.out, fn), "rb") as fh:
+        n_, g_ = struct.unpack("<5I", fh.read(20))[2:4]; fh.seek(24 + 4 * n_); d_ = np.frombuffer(fh.read(2 * g_), np.uint16)
+    if len(d_): days[fn[:-4]] = [int(d_.min()), int(d_.max())]
+json.dump(days, open(os.path.join(a.out, "days.json"), "w"), separators=(",", ":"))
