@@ -229,6 +229,10 @@ def main():
     W = json.load(open(os.path.join(ROOT, "wowy/wowy_base.json"))); W.update(json.load(open(os.path.join(ROOT, "wowy/wowy.json"))))
     os.makedirs(DIST, exist_ok=True)
     json.dump(W, open(os.path.join(DIST, "wowy.json"), "w"), separators=(",", ":"))
+    # team ratings with garbage time out, regular season and playoffs: [abbr index, season index, type, points for, against per 100]
+    D = json.load(open(os.path.join(ROOT, "site/data.json")))        # export_current.py has added this season's model to it
+    D["tng"] = [[int(a), int(s), int(t), round(100 * e[0][1] / e[0][0], 2), round(100 * e[0][2] / e[0][0], 2)] for (s, a, t), e in ((k.split("|"), e) for k, e in W.items()) if e[0][0] > 0]
+    json.dump(D, open(os.path.join(ROOT, "site/data.json"), "w"), separators=(",", ":"), allow_nan=False)
     os.makedirs(os.path.join(DIST, "lineups"), exist_ok=True)       # history's lineup files are already in dist/lineups
     shutil.copy(os.path.join(ROOT, f"wowy/lineups/{CUR}.json"), os.path.join(DIST, "lineups", f"{CUR}.json"))
     # this season's lineup file for stretch Chip Equity (earlier seasons are already in dist/stretch)
