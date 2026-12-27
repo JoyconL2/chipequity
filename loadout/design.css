@@ -815,3 +815,6 @@ html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
 .wvx-dth .btn{padding:5px 12px!important;min-height:0!important;font-size:11px!important}
 .wvx-dti input{font-size:14px!important;padding:8px 10px!important}
 @media (max-width:760px){.wvx-dti label{flex-direction:column;align-items:stretch;gap:5px}.wvx-dti input{font-size:16px!important;width:100%}}
+/* player pages: on the ball */
+table.trk-t{width:100%!important}
+table.trk-t td.l{white-space:normal!important;max-width:none!important;overflow:visible!important;text-overflow:clip!important;min-width:130px;line-height:1.35}

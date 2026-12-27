@@ -244,6 +244,9 @@ def main():
             run([PY, "update/model_stats.py", DIST, os.path.join(live, f"games_{CUR}.csv"), os.path.join(live, f"minutes_{CUR}.csv")], out=os.path.join(tmp, "model_stats.log"))
         except SystemExit as e:
             print(f"::warning::game-pick record not updated ({e})")
+    # time on the ball and passing for the player pages; keeps the last saved rows if the source can't be read
+    try: run([PY, "update/tracking.py", "site/data.json", "dist", CUR], cwd=ROOT, out=os.path.join(tmp, "tracking.log"))
+    except SystemExit as e: print(f"::warning::tracking not updated ({e})")
     json.dump({"season": CUR, "games": inprog["games"], "through": inprog["through"], "team_games": inprog["team_games"],
                "built": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())}, open(os.path.join(DIST, "update.json"), "w"), indent=1)
     log(f"site built: {CUR} through {inprog['through']} ({inprog['games']} games)")
