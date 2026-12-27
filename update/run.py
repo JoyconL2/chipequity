@@ -213,6 +213,9 @@ def main():
     for n in LOAD_FILES:
         new = pd.read_csv(os.path.join(ROOT, f"load/{n}.csv")); old = pd.read_csv(os.path.join(ROOT, f"load/{n}_base.csv"))
         pd.concat([old[old.season != CUR], new[new.season == CUR]], ignore_index=True).to_csv(os.path.join(ROOT, f"load/{n}.csv"), index=False)
+    # 3-point luck (1.3): change in this season's regression ratings when both teams' threes are set to the shooters' normal rates
+    run([PY, "update/luck3.py", os.path.join(wd, "pbp_rs"), CUR], cwd=ROOT, out=os.path.join(tmp, "luck3.log"))
+    print(open(os.path.join(tmp, "luck3.log")).read()[-600:])
     run([PY, "chip_build.py"], cwd="load", out=os.path.join(tmp, "chip_build.log"))
     print(open(os.path.join(tmp, "chip_build.log")).read()[-1500:])
     D = json.load(open(os.path.join(ROOT, "site/data.json"))); S = D["seasons"]; si = S.index(CUR); kidx = {int(p): k for k, p in enumerate(D["ids"])}
@@ -247,10 +250,6 @@ def main():
     # time on the ball and passing for the player pages; keeps the last saved rows if the source can't be read
     try: run([PY, "update/tracking.py", "site/data.json", "dist", CUR], cwd=ROOT, out=os.path.join(tmp, "tracking.log"))
     except SystemExit as e: print(f"::warning::tracking not updated ({e})")
-    # 3-point luck check (update/luck3.py): a test output in base/luck3, not used by the site
-    if glob.glob(os.path.join(wd, "pbp_rs", "*.json")):
-        try: run([PY, "update/luck3.py", os.path.join(wd, "pbp_rs"), CUR], cwd=ROOT, out=os.path.join(tmp, "luck3.log"))
-        except SystemExit as e: print(f"::warning::3-point luck check not updated ({e})")
     json.dump({"season": CUR, "games": inprog["games"], "through": inprog["through"], "team_games": inprog["team_games"],
                "built": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())}, open(os.path.join(DIST, "update.json"), "w"), indent=1)
     log(f"site built: {CUR} through {inprog['through']} ({inprog['games']} games)")
@@ -267,6 +266,8 @@ def main():
         for st in ("rs", "po"):
             f = os.path.join(ROOT, f"stints/stints_{CUR}_{st}.csv")
             if os.path.exists(f): xz(f, os.path.join(BASE, "stints", f"stints_{CUR}_{st}.csv.xz"))
+        xz(os.path.join(ROOT, "load/luck3.csv"), os.path.join(BASE, "luck3", "delta.csv.xz"))
+        xz(os.path.join(ROOT, "load/luck3_stints.csv"), os.path.join(BASE, "luck3", f"{CUR}.csv.xz"))
         run([PY, "team_feats.py"], cwd="pomodel", out=os.path.join(tmp, "team_feats.log"))
         x = pd.read_csv(os.path.join(ROOT, "pomodel/player_game.csv"), dtype={"game_id": str}); x = x[(x.season == CUR) & (x.stype == "rs")]
         x.to_csv(os.path.join(tmp, "pg.csv"), index=False); xz(os.path.join(tmp, "pg.csv"), os.path.join(BASE, "player_game_last.csv.xz"))

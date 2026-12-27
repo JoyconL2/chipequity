@@ -25,13 +25,13 @@ that shows it: leaderboards, player and team pages, playoff odds, team projectio
   - preseason and in-season team projections (`cur/`)
   - each player's effect on the four factors at both ends (`factors/`)
   - on/off and lineup tools (`wowy/`)
-- **Current version:** 1.2. See the Patch Notes tab on the site.
+- **Current version:** 1.3. See the Patch Notes tab on the site.
 
 ## Repository map
 
 | Path | What it holds | Used by |
 |---|---|---|
-| `update/` | The daily update: download games (`fetch_season.py`), add the season (`add_season.py`, `features_season.py`), run every step (`run.py`), commit (`commit.py`); model-picks snapshots (`snap_picks.mjs`, `bets_snap.py`) | daily / hourly Actions |
+| `update/` | The daily update: download games (`fetch_season.py`), add the season (`add_season.py`, `features_season.py`), run every step (`run.py`), commit (`commit.py`); 3-point luck (`luck3.py`; history built once by `luck3_history.py`); model-picks snapshots (`snap_picks.mjs`, `bets_snap.py`) | daily / hourly Actions |
 | `stintbuild/` | Play-by-play to stints (same 10 players on the floor) and box totals | daily + history |
 | `rapm_engine.py` | The ridge regression (offense/defense, priors, garbage time, controls) | daily + history |
 | `rapm_engine_lw.py` | Same engine with lighter shrinkage for high-minute players (frozen single-season history) | history |

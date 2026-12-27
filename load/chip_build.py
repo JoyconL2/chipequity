@@ -1,6 +1,7 @@
 """Chip Equity (v3, version A): the site's one impact stat (replaces CEPM in every display).
   Chip Equity = (0.60 x CEPM + 0.40 x LeadMargin) x (0.5 + 0.5 x CompShare)        (offense and defense the same way)
-  CEPM       = the ridge regression (cepm/disp{w}.csv), points per 100 possessions on the floor
+  CEPM       = the ridge regression (cepm/disp{w}.csv), points per 100 possessions on the floor,
+               with 3-point luck taken out (1.3, update/luck3.py)
   LeadMargin = offense: his team's points scored vs league per 100 in the stints where he is the lead (best player on the
                floor, load/lead_map.py), shrunk x n/(n+K); defense: points allowed vs league, credited to the best defender on
                the floor by 3-year defensive rating (load/def_share.py), shrunk the same way, x n/(n+K)
@@ -82,6 +83,14 @@ def comps(p, seas, K, po_seas=None, pw=None):
     lo = so / (no + K) if no + K > 0 else 0.0; ld = sd / (nd + K * KD) if nd + K * KD > 0 else 0.0
     return lo + ld, lo, ld, ca / cb
 disp = {w: pd.read_csv(f"../cepm/disp{w}.csv") for w in (1, 2, 3, 4, 5)}
+# 3-point luck (1.3): change in the 1- and 3-season regression (and decades) when both teams' threes are set to what the
+# shooters normally make (update/luck3.py). Lead margin, and who counts as the lead, are unchanged.
+LUCK = pd.read_csv("luck3.csv", dtype={"w": str})
+def unluck(d, w):
+    m = d[["player", "window_end"]].merge(LUCK[LUCK.w == str(w)], on=["player", "window_end"], how="left"); d = d.copy()
+    for c, e in (("rapm", "dr"), ("o_rapm", "do"), ("d_rapm", "dd")): d[c] = d[c].values + m[e].fillna(0).values
+    return d
+for w in (1, 3): disp[w] = unluck(disp[w], w)
 c3 = disp[3]; C3 = {(int(p), s): (r, o, d) for p, s, r, o, d in zip(c3.player, c3.window_end, c3.rapm, c3.o_rapm, c3.d_rapm)}
 SOFT = lambda sh: 0.5 + 0.5 * sh          # half the minutes-share penalty
 def po_lead(q):
@@ -211,7 +220,7 @@ for j, name in enumerate(DS):
         w = int(name.split()[1][0]); items = sorted(((v[0], k, v) for (k, ww), v in best.items() if ww == w), reverse=True)
     else:
         f = {"1990s CEPM": ("ddec1990.csv", "1996-97", "1999-00"), "2000s CEPM": ("ddec2000.csv", "2000-01", "2009-10"), "2010s CEPM": ("ddec2010.csv", "2010-11", "2019-20"), "2020s CEPM": ("ddec2020.csv", "2020-21", S[-1])}[name]
-        dd_ = pd.read_csv(f"../cepm/{f[0]}"); dd_ = dd_[dd_.poss >= 3000]; seas = [S[x] for x in range(SI[f[1]], SI[f[2]] + 1)]; items = []
+        dd_ = unluck(pd.read_csv(f"../cepm/{f[0]}"), f[0][1:-4]); dd_ = dd_[dd_.poss >= 3000]; seas = [S[x] for x in range(SI[f[1]], SI[f[2]] + 1)]; items = []
         for p, r, o, de in zip(dd_.player, dd_.rapm, dd_.o_rapm, dd_.d_rapm):
             k = kOf.get(int(p)); c = comps(int(p), seas, K1) if k is not None else None
             if c: sh_ = SOFT(c[3]); items.append((((1 - WL) * r + WL * c[0]) * sh_, k, (((1 - WL) * r + WL * c[0]) * sh_, ((1 - WL) * o + WL * c[1]) * sh_, ((1 - WL) * de + WL * c[2]) * sh_)))

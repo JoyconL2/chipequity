@@ -3901,7 +3901,7 @@ function renderMethod(){
 
   <div class="box" id="m-what"><h2>1. What Chip Equity is</h2>
     <p><b>Chip Equity</b> is how many points per 100 possessions a player is worth to his team compared with an average player, counting how much of the game he actually carries. <b>0 is average.</b> In a typical season about 25 players reach +2 (All-Star level), about 5 reach +4 (top-five player) and about one reaches +6 (an MVP-level season). It's built from three things:</p>
-    <ul><li><b>Regression (60%).</b> For every stretch of every game, the model knows the ten players on the floor and the score. A regression solves for all players at once, so a player isn't credited for great teammates or blamed for bad ones. Where a player has little court time, it leans on his box score instead.</li>
+    <ul><li><b>Regression (60%).</b> For every stretch of every game, the model knows the ten players on the floor and the score. A regression solves for all players at once, so a player isn't credited for great teammates or blamed for bad ones. Where a player has little court time, it leans on his box score instead. Hot and cold 3-point shooting is taken out first: both teams' threes count at the rate each shooter normally makes them, not what happened to go in.</li>
       <li><b>Lead margin (40%).</b> How his team does with him on the floor, end by end. <b>Offense</b>: how his team scores in the stretches where he's the main man: the best player on the floor, judged on his last three seasons, with near-ties going to the one who creates the most shots for himself and his teammates and carries the most of the offense. <b>Defense</b>: how his team defends in the stretches where he's the best defender on the floor, judged on his three-year defensive rating, so the anchor of a defense gets the credit for it. Playoff stretches are adjusted for how good the opponent was and count extra: three times a regular-season stretch in that season's own number, six times when they steady the seasons after it, and the same as the regular season inside multi-year windows; in the playoffs, the main man keeps offense and half the defense, and the other half goes to the best defender on the floor. His teammates' quality is accounted for, offense and defense separately: where his help is good, half of it is taken back out so stars on stacked teams don't get their teammates' credit; where his help is poor, he gets twice the shortfall back, so a star carrying a thin roster isn't marked down for it.</li>
       <li><b>Minutes that matter.</b> The total is scaled by his share of his team's competitive minutes (garbage time out), so a star who carries a big load counts for more than a great role player in short minutes. Only half of that penalty applies: a player at 60% of the minutes keeps 80% of his value, not 60%. Tested on every season since 1997, the half penalty predicted next season's players and teams better than the full one.</li></ul>
     <p>Every number splits into <b>offense</b> and <b>defense</b>, and the two always add up to the total.</p></div>
@@ -4009,13 +4009,43 @@ function openMethod(sec){ show("method"); setTimeout(()=>{ const t = document.ge
 document.addEventListener("click", e => { const a = e.target.closest("[data-method]"); if (!a) return; e.preventDefault(); openMethod(a.dataset.method); });
 
 /* ---------------- patch notes ---------------- */
-const PATCH_VERSION = "1.2";
+const PATCH_VERSION = "1.3";
 function renderPatch(){
   const out = document.getElementById("pn-out"); if (out.dataset.done) return; out.dataset.done = 1;
   const row = (a, b, c) => `<tr><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;
   out.innerHTML = `<div class="method">
   <div class="box"><h2>Patch notes <small>what changed in Chip Equity, version by version</small></h2>
     <p>Current version: <b>${PATCH_VERSION}</b>. Every change is tested on seasons the model didn't see before it ships, and the results are listed with it.</p></div>
+  <div class="box" id="pn-1-3"><h2>1.3 <small>December 27, 2026</small></h2>
+    <h3>3-point luck taken out of the regression</h3>
+    <ul>
+      <li><b>Why.</b> Whether a three goes in is noisy, and nine other players share the floor with the shooter. Over a season, a player can look better or worse because teammates or opponents ran hot from three while he was out there.</li>
+      <li><b>What changed.</b> In every stretch, both teams' threes now count at the rate each shooter normally makes them. A shooter's normal rate is his makes that season pulled toward his previous three seasons (250 attempts), and those pulled toward the league (200 attempts), so a full-time shooter mostly sets his own.</li>
+      <li><b>Where it applies.</b> The regression (60% of Chip Equity), regular season, every season since 1996-97, plus windows and decades. The shots come from NBA.com play-by-play: 99.9% of 1.6 million threes were matched to the lineups on the floor. Lead margin and playoff stretches are unchanged, and so are the game picks, the series odds and stretch Chip Equity.</li>
+    </ul>
+    <h3>How it was tested</h3>
+    <p>Same question as before: how well each season's ratings predict every team's next-season net rating, 1998-99 to 2025-26, each season scored with a scale fit on the others. Misses are in points per 100 possessions.</p>
+    <div class="mscroll"><table><thead><tr><th>Typical miss</th><th>1.2</th><th>1.3</th></tr></thead><tbody>
+      ${row("All 28 seasons", "3.107", "3.088")}
+      ${row("2013-14 on", "3.226", "3.193")}
+      ${row("Seasons with the smaller miss", "9", "19")}
+    </tbody></table></div>
+    <ul>
+      <li><b>How sure.</b> The gain is small. Resampling the seasons puts the change between −0.041 and +0.005, so it may be partly chance.</li>
+      <li><b>Also tried.</b> Adjusting only opponents' threes predicted about the same. Adjusting lead margin too added nothing, so lead margin stays as it was. The 40% steadying was checked again with luck removed and stays.</li>
+    </ul>
+    <h3>What moved</h3>
+    <p>A typical full season moved by about 0.14, and the best seasons came down a little, since big years usually include some hot shooting. Some of the biggest changes among full seasons:</p>
+    <div class="mscroll"><table><thead><tr><th>Season</th><th>1.2</th><th>1.3</th></tr></thead><tbody>
+      ${row("Al Horford 2024-25", "+1.46", "+0.65")}
+      ${row("Kevin Durant 2024-25", "+2.24", "+1.45")}
+      ${row("Jayson Tatum 2017-18", "+2.36", "+1.64")}
+      ${row("Nic Claxton 2023-24", "−0.06", "+0.60")}
+      ${row("Donovan Clingan 2025-26", "+0.82", "+1.48")}
+      ${row("Josh Smith 2006-07", "+0.25", "+0.97")}
+    </tbody></table></div>
+    <ul><li>The top three single seasons are now LeBron James 2008-09 (+8.75), LeBron James 2011-12 (+8.58) and LeBron James 2015-16 (+8.45).</li></ul>
+  </div>
   <div class="box" id="pn-1-2"><h2>1.2 <small>December 4, 2026 · updated December 16</small></h2>
     <h3>1980-96: Chip Equity v1</h3>
     <ul>
@@ -4089,7 +4119,7 @@ function renderPatch(){
       ${row("Rudy Gobert 2020-21", "+5.35", "+3.93")}
     </tbody></table></div>
     <ul>
-      <li>The top three single seasons: LeBron James 2008-09 (+9.38), Stephen Curry 2016-17 (+8.52) and Nikola Jokić 2024-25 (+8.50).</li>
+      <li>The top three single seasons in 1.1, one per player: LeBron James 2008-09 (+9.38), Stephen Curry 2016-17 (+8.52) and Nikola Jokić 2024-25 (+8.50).</li>
       ${(() => { const L = S.length - 1, top = ((DATA.rw || {rows: []}).rows).filter(v => v[2] === 1 && v[1] === L).sort((a, b) => b[5] - a[5])[0]; return top ? `<li>This season, ${esc(DATA.names[top[0]])} leads at about ${pm(top[5])}.</li>` : ""; })()}
     </ul>
   </div>
