@@ -748,16 +748,27 @@ html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
 .wvx .wv-b i{transform:none;left:36px;top:34px;width:19px;height:19px;font-size:11px;line-height:19px}
 @media (max-width:760px){.wvx .wv-b i{left:31px;top:29px}}
 
-/* live-feed game cards: size to their content (the square cards left a big empty gap before the pick) */
-.game{aspect-ratio:auto!important;gap:2px}
-.game .pred{margin-top:8px!important;padding-top:8px!important;border-top:1px solid #222}
-.games{align-items:start}
+/* live-feed game cards: squares, two across on phones. The two teams sit centred in the space between the header line and
+   the pick, so a square has no empty gap; a card only grows past square if its text needs the room */
+.games{align-items:stretch}
+.game{aspect-ratio:1/1;min-height:min-content}
+.game .gh,.game .tr,.game .pred{flex:none}
+.game .gh{margin-bottom:0}
+.game .gh+.tr{margin-top:auto}
+.game .tr{padding:clamp(3px,.9vw,7px) 0!important}
+.game .tr img,.game .tr .logo{width:36px!important;height:36px!important}
+.game .pred{margin-top:auto!important;padding-top:7px!important;border-top:1px solid #222}
 @media (max-width:599px){
-  .games{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
-  .game{padding:12px 14px!important}
-  .game .tn{font-size:14px}
-  .game .pred{flex-direction:row!important;flex-wrap:wrap;justify-content:space-between;align-items:center!important;font-size:12px!important}
+  .game{padding:10px!important}
+  .game .tr{grid-template-columns:28px minmax(0,1fr) auto!important;gap:6px!important}
+  .game .tr img,.game .tr .logo{width:28px!important;height:28px!important}
+  .game .tn{font-size:clamp(10px,2.9vw,12px);letter-spacing:-.02em}
+  .game .sc{font-size:18px!important}
+  .game .pred{font-size:10px!important}
+  .game .pred .xl{display:none}
 }
+@media (max-width:380px){.game .pred .xm{display:none}.game .gh{font-size:9.5px}.game .tn{font-size:10.5px;letter-spacing:-.03em}.game .tr{gap:5px!important}.game .sc{font-size:17px!important}}
+@media (min-width:600px){.games{grid-template-columns:repeat(auto-fill,minmax(175px,1fr))!important}}
 /* WOWY: collapsible player picker, help as cards */
 .wvx-pk>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin-bottom:10px;border-radius:14px;background:#0d0d0d;border:1px solid #1d1d1d}
 .wvx-pk>summary::-webkit-details-marker{display:none}
