@@ -2169,7 +2169,7 @@ function fillCmSeason(j){
 const fillCmSeasons = () => cmIn.forEach((_,j)=>fillCmSeason(j));
 
 /* ---- head to head: two players, one row per stat, the leader's edge on his side ---- */
-let CX_TAB = "all", CX_OK = null, CX_SEL = null, CX_EDIT = false, AST_PTS = null, AST_REQ = 0;
+let CX_TAB = "all", CX_OK = null, AST_PTS = null, AST_REQ = 0;
 const cxLoad = () => { if (!AST_REQ){ AST_REQ = 1; fetch("ast_points.json").then(r => r.ok ? r.json() : []).catch(() => []).then(a => { AST_PTS = new Map(a.map(r => [(r[0]*64 + r[1])*2 + r[2], r[3]])); if (current === "compare" && CX_OK) cxDraw(); }); }
   if (!WOWY && !WOWY_ERR) loadWowy().then(() => { if (current === "compare" && CX_OK) cxDraw(); }); };
 const CX_LG = new Map();                       // league points per 100, garbage time out, by season and type: the zero for rORtg / rDRtg
@@ -2221,8 +2221,6 @@ function cxRows(){
       : [["rec","Team record","a",x => { const i = x.it.rows[x.it.rows.length-1]; return recTxt(AB(P.tm[i]), P.s[i]); },"txt",2], ["res","Team result","a",x => { const i = x.it.rows[x.it.rows.length-1]; return seasonResult(P.tm[i], P.s[i]).txt; },"txt",2]]),
     ["gp","Games","a",x => x.a.gp,"int",2], ["mpg","Minutes","a",x => val(x.a,"MPG"),1,2]];
 }
-const CX_DEF = ["poce","ce1","ce2","ce3","ce3o","ce3d","pts","ast","astp","oreb","dreb","tov","rts","ro","rd","onoff","fo1","fo2","fo3","fd1","fd2","fd3"];
-const cxSel = () => { if (!CX_SEL){ try { CX_SEL = JSON.parse(localStorage.getItem("cx-rows") || "null"); } catch(e){} if (!Array.isArray(CX_SEL) || !CX_SEL.length) CX_SEL = CX_DEF.slice(); } return CX_SEL; };
 // Team colors for the comparison card: [main, second], lightened where the real one is too dark for a black page. A third value = the last season (start year) that look was worn
 const TEAM_HEX = {ATL:[["#e8434f","#c8d944"]],BKN:[["#e6e6e6","#8f979c"]],BOS:[["#1fa855","#c9a55c"]],CHA:[["#f58233","#5b93d3",2013],["#1fb5bd","#8d6fd1"]],CHH:[["#1fb5bd","#8d6fd1"]],CHI:[["#e5304c","#e6e6e6"]],
   CLE:[["#f5823a","#4fa8dc",2002],["#c4314f","#fdbb30"]],DAL:[["#3b8ae6","#b8c4ca"]],DEN:[["#7a86d8","#d8a24a",2002],["#5b9be0","#fec524",2017],["#fec524","#4f86c6"]],DET:[["#1fa3a8","#c4314f",2000],["#3f74e0","#e5304c"]],
@@ -2242,15 +2240,26 @@ const CX_FULL = {ttl:4,fin:6,ser:20,pts:10,ast:6,astp:14,reb:6,dreb:5,oreb:2.5,s
 const CX_SECT = [["Chip Equity",/^(ce|poce)/],["Six factors",/^(fo\d|fd\d|fot|fdt|ft_)$/],["Boards and defense",/^(reb|oreb|dreb|stl|blk|brim|int|strip|pf|dfg)$/],["With him on the floor",/^(ro|rd|oo|od|net|onoff)$/],["Shooting",/^(ts|rts|p3r|p3|p3a|p3m|p2|ftr|ft|fta|rimr|rimp|rim|midr|midp|mid)$/],["Winning",/^(ttl|fin|ser|rec|res)$/],["Playing time",/^(gp|mpg)$/]];
 const cxSect = id => (CX_SECT.find(([, re]) => re.test(id)) || ["Scoring and passing"])[0];
 const cxFull = id => CX_FULL[id] || (/^(ce\d|poce)$/.test(id) ? 5 : /^ce/.test(id) ? 4 : /^f/.test(id) ? 2 : 5);
+// percentile of a shot rate among that season's regulars (same possession floors as the ratings tables; careers: 5,000+, 500+ in the playoffs)
+const CX_RATE = new Set(["p3r","ftr","rimr","midr"]), CX_POOL = new Map();
+function cxPool(s){ const key = s + "|" + TYPE; if (CX_POOL.has(key)) return CX_POOL.get(key);
+  const types = TYPE === 2 ? [0, 1] : [TYPE], by = new Map(), z = k => by.get(k) || by.set(k, {pos:0, f3:0, f:0, ft:0, rim:0, mid:0, all:0}).get(k);
+  for (let i = 0; i < P.p.length; i++) if ((s == null || P.s[i] === s) && types.includes(P.t[i])){ const e = z(P.p[i]); e.pos += P.pos[i]; e.f3 += P.fg3a[i]; e.f += P.fg2a[i] + P.fg3a[i]; e.ft += P.fta[i]; }
+  for (const t of types){ const Z = PTSETS[t], c = Z.PTC; for (const r of s == null ? Z.PT.rows : Z.SEASON.get(s) || []){ const e = by.get(r[0]); if (!e) continue; e.rim += r[c.rim_fga]; e.mid += r[c.mid_fga]; e.all += r[c.transition_fga] + r[c.putback_fga] + r[c.rim_fga] + r[c.mid_fga] + r[c.three_fga]; } }
+  const min = s == null ? (TYPE === 1 ? 500 : 5000) : TYPE === 1 ? 150 : s === LATEST && INPROG ? ipFloor() : 1000, F = {p3r: e => e.f3/e.f, ftr: e => e.ft/e.f, rimr: e => e.rim/e.all, midr: e => e.mid/e.all}, out = {};
+  for (const id in F){ const m = new Map(); for (const [k, e] of by) if (e.pos >= min){ const v = F[id](e); if (Number.isFinite(v)) m.set(k, v); } out[id] = {m, l: [...m.values()]}; }
+  CX_POOL.set(key, out); return out; }
+function cxPct(id, it){ const q = cxPool(it.s)[id], v = q.m.get(it.k); if (v == null || q.l.length < 20) return ""; let lo = 0, eq = -1; for (const x of q.l){ if (x < v) lo++; else if (x === v) eq++; }
+  return `<small class="cx-pc" title="percentile of ${q.l.length} players">${ord(Math.max(1, Math.min(99, Math.round(100*(lo + eq/2)/(q.l.length - 1)))))}<i> %ile</i></small>`; }
 function cxDraw(){
   const box = document.getElementById("cx"); if (!box || !CX_OK) return;
-  const X = CX_OK.map(cxData), N = X.length, many = N > 2, all = cxRows(), key = {all:"a", off:"o", def:"d", six:"f"}[CX_TAB], sel = cxSel(), F = (v, f) => f === "txt" ? esc(v || "–") : !Number.isFinite(v) ? "–" : f === "pm" ? sgn1(+v.toFixed(1) || 0) : f === "int" ? Math.round(v).toLocaleString() : v.toFixed(1);
+  const X = CX_OK.map(cxData), N = X.length, many = N > 2, all = cxRows(), key = {all:"a", off:"o", def:"d", six:"f"}[CX_TAB], F = (v, f) => f === "txt" ? esc(v || "–") : !Number.isFinite(v) ? "–" : f === "pm" ? sgn1(+v.toFixed(1) || 0) : f === "int" ? Math.round(v).toLocaleString() : v.toFixed(1);
   const ord = ["Chip Equity","Scoring and passing","Shooting","Boards and defense","With him on the floor","Six factors","Winning","Playing time"]; if (CX_TAB !== "six") all.sort((a, b) => ord.indexOf(cxSect(a[0])) - ord.indexOf(cxSect(b[0])));
-  let rows = CX_TAB === "custom" ? all.filter(r => sel.includes(r[0]) && (TYPE || !/^poce/.test(r[0]))) : all.filter(r => r[2].includes(key)), sec = null;
+  let rows = all.filter(r => r[2].includes(key)), sec = null;
   const body = rows.map(([id, lab, , f, ff, low, sub, sc]) => { const v = X.map(f); if (ff !== "txt" && !v.some(Number.isFinite)) return "";
     const p = v.map(z => ff === "txt" ? NaN : ff === "int" ? Math.round(z) : +z.toFixed(1)), d = p[0] - p[1], ok = v.every(Number.isFinite) && low !== 2 && Math.abs(d) > .04, sg = low === 1 ? -1 : 1, top = Math.max(...p.filter(Number.isFinite).map(z => z*sg));
     const w = many ? (low === 2 || p.filter(Number.isFinite).length < 2 || p.filter(z => z*sg === top).length !== 1 ? -1 : p.findIndex(z => z*sg === top)) : ok ? ((d > 0) !== (low === 1) ? 0 : 1) : -1;
-    const cell = j => `<td class="cx-v cx-v${j}${w === j ? " cx-w" : w >= 0 ? " cx-l" : ""}">${F(v[j], ff)}${sub && CX_TAB === "six" ? `<small>${esc(sub(X[j]))}</small>` : ""}${many && low !== 2 && Number.isFinite(p[j]) ? `<span class="cx-bar cx-m" aria-hidden="true"><i style="background:var(--c${j});width:${Math.max(6, 100 - 100*(top - p[j]*sg)/(2*cxFull(id))).toFixed(0)}%"></i></span>` : ""}</td>`;
+    const cell = j => `<td class="cx-v cx-v${j}${w === j ? " cx-w" : w >= 0 ? " cx-l" : ""}">${F(v[j], ff)}${CX_RATE.has(id) && Number.isFinite(v[j]) ? cxPct(id, CX_OK[j]) : ""}${sub && CX_TAB === "six" ? `<small>${esc(sub(X[j]))}</small>` : ""}${many && low !== 2 && Number.isFinite(p[j]) ? `<span class="cx-bar cx-m" aria-hidden="true"><i style="background:var(--c${j});width:${Math.max(6, 100 - 100*(top - p[j]*sg)/(2*cxFull(id))).toFixed(0)}%"></i></span>` : ""}</td>`;
     const sect = CX_TAB === "six" ? (sc === "Both" ? "Offense + defense" : sc) : cxSect(id), head = sect !== sec ? (sec = sect, `<tr class="cx-s"><td colspan="${many ? N + 1 : 3}"><span>${sect}</span></td></tr>`) : "";
     const big = /^(ce\d|poce)[od]?$/.test(id) && !(CX_TAB !== "off" && /o$/.test(id)) && !(CX_TAB !== "def" && /d$/.test(id));
     const bar = low === 2 ? "" : `<span class="cx-bar" aria-hidden="true">${w >= 0 ? `<i class="cx-b${w}" style="width:${Math.max(3, Math.min(50, 50*Math.abs(d)/cxFull(id))).toFixed(1)}%"></i>` : ""}</span>`;
@@ -2260,19 +2269,16 @@ function cxDraw(){
   const same = CX_OK.every(it => it.s === CX_OK[0].s);
   const who = j => { const it = CX_OK[j], last = it.rows[it.rows.length-1], ab = AB(P.tm[last]), tag = it.s == null ? "Career" : `${S[it.s].slice(2).replace("-", "–")}`;
     return `<div class="cx-c cx-c${j}"><div class="cx-ph"><span class="cx-lg">${logoImg(ab, Math.min(P.s[last], LATEST), "lg")}</span>${it.s == null ? faceImg(it.k) : faceAt(it.k, it.s)}${many ? "" : `<b>${esc(tag)}</b>`}</div><div class="cx-nm">${pLink(it.k, esc(DATA.names[it.k]), it.s)}</div>${many && !same ? `<div class="cx-yr">${esc(tag)}</div>` : ""}</div>`; };
-  const tabs = [["all","Overall"],["off","Offense"],["def","Defense"],["six","Six factors"],["custom","Custom"]];
+  const tabs = [["all","Overall"],["off","Offense"],["def","Defense"],["six","Six factors"]];
   const none = CX_TAB === "six" ? (TYPE === 1 ? "Six factors are regular season only." : "Six factors start in 2000-01.") : "Nothing to show here for these players.";
   box.classList.toggle("cx-many", many); box.style.setProperty("--np", N);
   box.innerHTML = `<div class="cx-hd">${many ? `<div class="cx-cor">${same ? (CX_OK[0].s == null ? "Career" : S[CX_OK[0].s].replace("-", "–")) : ""}</div>` + CX_OK.map((_, j) => who(j)).join("") : `${who(0)}<div class="cx-vs">vs</div>${who(1)}`}</div>
     <div class="cx-tabs" role="group" aria-label="Stat group">${tabs.map(([t, l]) => `<button type="button" data-cxt="${t}" aria-pressed="${CX_TAB === t}">${l}</button>`).join("")}</div>
-    <div class="cx-mode"><div class="seg sm" role="group" aria-label="Rate"><button type="button" data-cxm="p75" aria-pressed="${cmMode === "p75"}">Per 75</button><button type="button" data-cxm="pg" aria-pressed="${cmMode === "pg"}">Per game</button></div>${CX_TAB === "custom" ? `<button type="button" class="btn cx-b" id="cx-ed">${CX_EDIT ? "Done" : "Edit stats"}</button>` : ""}<button type="button" class="btn cx-b" id="cx-fs">${box.classList.contains("cx-full") ? "✕" : "Full screen"}</button></div>
-    ${CX_TAB === "custom" && CX_EDIT ? `<div class="cx-pick">${all.filter(r => TYPE || !/^poce/.test(r[0])).map((r, i, l) => `${!i || cxSect(l[i-1][0]) !== cxSect(r[0]) ? `<span>${cxSect(r[0])}</span>` : ""}<button type="button" data-cxr="${r[0]}" aria-pressed="${sel.includes(r[0])}">${esc(r[1])}</button>`).join("")}</div>` : ""}
+    <div class="cx-mode"><div class="seg sm" role="group" aria-label="Rate"><button type="button" data-cxm="p75" aria-pressed="${cmMode === "p75"}">Per 75</button><button type="button" data-cxm="pg" aria-pressed="${cmMode === "pg"}">Per game</button></div><button type="button" class="btn cx-b" id="cx-fs">${box.classList.contains("cx-full") ? "✕" : "Full screen"}</button></div>
     ${body ? `<table class="cx-t${CX_TAB === "six" ? " cx-6" : ""}"><colgroup>${many ? `<col class="cx-lk">${"<col>".repeat(N)}` : `<col class="cx-k"><col><col class="cx-k">`}</colgroup><tbody>${body}</tbody></table>` : `<div class="msg">${none}</div>`}
-    <div class="cx-ft"><b>NBA <span>Chip Equity</span></b><small>${typeName()}${CX_TAB === "six" ? " · points per 100 from each factor" : cmMode === "p75" ? " · per 75 possessions" : " · per game"}${CX_TAB === "all" || CX_TAB === "custom" || CX_TAB === "off" || CX_TAB === "def" ? "<span>" + (many ? "Full bar = best of the group" : "Longer bar = bigger lead") + " · rORtg / rDRtg = team rating with him on vs. league · factors in points per 100 · 3PR, FTr, rim and mid rate = per 100 shots · rim and mid leave out fast breaks and putbacks</span>" : ""}</small></div>`;
+    <div class="cx-ft"><b>NBA <span>Chip Equity</span></b><small>${typeName()}${CX_TAB === "six" ? " · points per 100 from each factor" : cmMode === "p75" ? " · per 75 possessions" : " · per game"}${CX_TAB === "all" || CX_TAB === "off" || CX_TAB === "def" ? "<span>" + (many ? "Full bar = best of the group" : "Longer bar = bigger lead") + " · rORtg / rDRtg = team rating with him on vs. league · factors in points per 100 · 3PR, FTr, rim and mid rate = per 100 shots · rim and mid leave out fast breaks and putbacks · %ile = where that rate ranks among regulars, not good or bad</span>" : ""}</small></div>`;
   box.querySelectorAll("[data-cxt]").forEach(b => b.onclick = () => { CX_TAB = b.dataset.cxt; cxDraw(); });
   box.querySelectorAll("[data-cxm]").forEach(b => b.onclick = () => { cmMode = b.dataset.cxm; for (const [i, m] of [["cm-pg","pg"],["cm-75","p75"]]) document.getElementById(i).setAttribute("aria-pressed", String(m === cmMode)); cxDraw(); });
-  box.querySelectorAll("[data-cxr]").forEach(b => b.onclick = () => { const q = b.dataset.cxr; CX_SEL = sel.includes(q) ? sel.filter(z => z !== q) : sel.concat([q]); try { localStorage.setItem("cx-rows", JSON.stringify(CX_SEL)); } catch(e){} cxDraw(); });
-  const ed = document.getElementById("cx-ed"); if (ed) ed.onclick = () => { CX_EDIT = !CX_EDIT; cxDraw(); };
   box.style.setProperty("--n", Math.max(12, box.querySelectorAll(".cx-t tr:not(.cx-s):not(.cx-txt)").length + box.querySelectorAll(".cx-big").length*.6));
   box.classList.toggle("cx-tight", box.querySelectorAll(".cx-t tr:not(.cx-s):not(.cx-txt)").length > 28);
   document.getElementById("cx-fs").onclick = () => { const on = box.classList.toggle("cx-full"); document.documentElement.classList.toggle("tb-lock", on); if (on) document.body.appendChild(box); else document.getElementById("cx-slot").appendChild(box); cxDraw(); };
