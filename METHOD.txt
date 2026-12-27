@@ -72,6 +72,7 @@ Before the ratings are shown, hot and cold 3-point shooting is taken out of the 
 - L = the league's 3P% that season; prev3 = his previous three seasons. The season's average over all threes is subtracted, so scoring levels don't change.
 - Summed by stint and side, that is the points a lineup scored or allowed through 3-point luck. The regression is linear in the points, so the change in every rating is the same ridge solution on minus the luck points; the box-score prior cancels out.
 - It applies to the single-season and 3-season regressions that make up each season, and to decades. Playoff stretches, lead margin, the choice of the lead, the odds models and stretch Chip Equity don't use it.
+- Scale: without luck the spread between players is about 4% smaller, so seasons, windows and decades are multiplied by 1.04, which puts the spread back at 1.2's (standard deviation of full seasons 1.60 in both). Ranks don't change. Playoff-only values keep their own scale.
 - Next-season team net rating, 1998-99 to 2025-26 (28 seasons, scale fit on the other seasons): RMSE 3.107 before, 3.088 after, better in 19 of 28 (95% range of the change −0.041 to +0.005, resampling seasons). Opponents' threes only: 3.088, 16 of 28, range −0.035 to −0.002. Lead margin adjusted as well: 3.088, 16 of 28.
 
 5. THE BOX-SCORE PRIOR

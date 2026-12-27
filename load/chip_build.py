@@ -83,6 +83,9 @@ def comps(p, seas, K, po_seas=None, pw=None):
     lo = so / (no + K) if no + K > 0 else 0.0; ld = sd / (nd + K * KD) if nd + K * KD > 0 else 0.0
     return lo + ld, lo, ld, ca / cb
 disp = {w: pd.read_csv(f"../cepm/disp{w}.csv") for w in (1, 2, 3, 4, 5)}
+# Taking out 3-point luck narrows the spread between players by about 4%; SCALE puts it back where it was in 1.2 (order unchanged).
+# Seasons, windows and decades; the playoff-only and playoff-model numbers keep their own scale.
+SCALE = 1.04
 # 3-point luck (1.3): change in the 1- and 3-season regression (and decades) when both teams' threes are set to what the
 # shooters normally make (update/luck3.py). Lead margin, and who counts as the lead, are unchanged.
 LUCK = pd.read_csv("luck3.csv", dtype={"w": str})
@@ -139,7 +142,7 @@ def value(p, si, w, r, o, d, b=None, win=False):
         a = blend * pc[3] / (pc[3] + POK); out = tuple((1 - a) * x + a * y for x, y in zip(out, pc[:3]))
     z = PTZ.get((p, si), 0.0) if w == 1 else 0.0
     if z: out = (out[0] + PTW * z, out[1] + PTW * z, out[2])
-    return out
+    return tuple(SCALE * x for x in out)
 def split(r, o, d):
     """Offense/defense scaled to add up to the total: the gap between the total fit and the split fit is shared in
     proportion to |o| and |d|, then rounded so the 1-decimal numbers on the site add up exactly."""
@@ -223,7 +226,7 @@ for j, name in enumerate(DS):
         dd_ = unluck(pd.read_csv(f"../cepm/{f[0]}"), f[0][1:-4]); dd_ = dd_[dd_.poss >= 3000]; seas = [S[x] for x in range(SI[f[1]], SI[f[2]] + 1)]; items = []
         for p, r, o, de in zip(dd_.player, dd_.rapm, dd_.o_rapm, dd_.d_rapm):
             k = kOf.get(int(p)); c = comps(int(p), seas, K1) if k is not None else None
-            if c: sh_ = SOFT(c[3]); items.append((((1 - WL) * r + WL * c[0]) * sh_, k, (((1 - WL) * r + WL * c[0]) * sh_, ((1 - WL) * o + WL * c[1]) * sh_, ((1 - WL) * de + WL * c[2]) * sh_)))
+            if c: sh_ = SCALE * SOFT(c[3]); items.append((((1 - WL) * r + WL * c[0]) * sh_, k, (((1 - WL) * r + WL * c[0]) * sh_, ((1 - WL) * o + WL * c[1]) * sh_, ((1 - WL) * de + WL * c[2]) * sh_)))
         items.sort(reverse=True)
     pn.append(len(items))
     for rk, (v, k, x) in enumerate(items, 1): prow.append([k, j, *split(x[0], x[1], x[2]), round(x[0], 2), rk])
