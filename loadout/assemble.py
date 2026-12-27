@@ -36,6 +36,11 @@ OG = f"""<meta name="description" content="{DESC}">
 <meta name="twitter:description" content="{DESC}">
 <meta name="twitter:image" content="{SITE}/preview.png">
 <meta name="theme-color" content="#050505">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
+<link rel="icon" href="favicon-96.png" type="image/png" sizes="96x96">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
 """
 headmeta=headmeta.replace('<title>NBA Chip Equity</title>','<title>NBA Chip Equity</title>\n'+OG)
 # design layer (black / red, mobile first): design.css after the other styles, design.js after the other scripts
