@@ -2198,7 +2198,7 @@ function cxRows(){
   const pg = cmMode === "pg", r = (x, v) => v == null ? NaN : pg ? v/x.a.gp : p75(x.a, v), ce = (w, f) => x => { const v = x.ce(w); return v ? v[f] : NaN; }, on = f => x => x.on ? x.on[f] : NaN, fa = f => x => x.f ? x.f[f] : NaN, fr = (f, t) => Object.assign(x => x.fr ? sgn1(+x.fr[f].toFixed(1) || 0) : "", {t}), n = v => v == null ? NaN : v;
   const car = CX_OK[0].s == null, y = w => car ? `Best ${w}Y` : `${w}Y`;
   // id, label, tabs (a all, o offense, d defense, f six factors), value, format, lower is better, small text, section
-  const fga = x => x.a.fg2a + x.a.fg3a, po = f => x => x.po ? x.po[f] : NaN, pl = car ? "Best playoff" : "Playoff";
+  const po = f => x => x.po ? x.po[f] : NaN, pl = car ? "Best playoff" : "Playoff";
   return [
     ["poce",pl+" CE",TYPE ? "a" : "",po("r"),"pm"], ["poceo",pl+" Off CE",TYPE ? "o" : "",po("o"),"pm"], ["poced",pl+" Def CE",TYPE ? "d" : "",po("d"),"pm"],
     ["ce1", y(1)+" Chip Equity","a",ce(1,"r"),"pm"], ["ce1o",y(1)+" Off CE","ao",ce(1,"o"),"pm"], ["ce1d",y(1)+" Def CE","ad",ce(1,"d"),"pm"],
@@ -2209,10 +2209,10 @@ function cxRows(){
     ["stl","Steals","ad",x => r(x,x.a.stl),1], ["blk","Blocks","ad",x => r(x,x.a.blk),1], ["tov","Turnovers","ao",x => r(x,x.a.tov),1,1],
     ["ato","AST / TOV","o",x => x.a.tov ? x.a.ast/x.a.tov : NaN,1], ["usg","Usage","ao",x => x.a.usg,1,2], ["trn","Transition points","o",x => x.pt ? r(x,x.pt.transition_pts) : NaN,1],
     ["ts","TS%","o",x => 100*val(x.a,"TS"),1], ["rts","rTS%","ao",x => 100*val(x.a,"RTS"),"pm"],
-    ["p3r","3PR","ao",x => fga(x) ? 100*x.a.fg3a/fga(x) : NaN,1,2], ["p3","3P%","ao",x => x.a.fg3a >= 20 ? 100*x.a.fg3m/x.a.fg3a : NaN,1], ["p3a","3PA","o",x => r(x,x.a.fg3a),1,2], ["p3m","3PM","o",x => r(x,x.a.fg3m),1], ["p2","2P%","o",x => x.a.fg2a ? 100*x.fg2m/x.a.fg2a : NaN,1],
-    ["ftr","FTr","ao",x => fga(x) ? 100*x.a.fta/fga(x) : NaN,1], ["ft","FT%","ao",x => x.a.fta ? 100*x.ftm/x.a.fta : NaN,1], ["fta","FTA","o",x => r(x,x.a.fta),1],
-    ["rimr","Rim rate","ao",x => x.pt && x.pt.fga ? 100*x.pt.rim_fga/x.pt.fga : NaN,1,2], ["rimp","Rim%","ao",x => x.pt && x.pt.rim_fga >= 20 ? 50*x.pt.rim_pts/x.pt.rim_fga : NaN,1], ["rim","Rim shots","o",x => x.pt ? r(x,x.pt.rim_fga) : NaN,1,2],
-    ["midr","Mid rate","ao",x => x.pt && x.pt.fga ? 100*x.pt.mid_fga/x.pt.fga : NaN,1,2], ["midp","Mid%","ao",x => x.pt && x.pt.mid_fga >= 20 ? 50*x.pt.mid_pts/x.pt.mid_fga : NaN,1], ["mid","Mid-range shots","o",x => x.pt ? r(x,x.pt.mid_fga) : NaN,1,2],
+    ["p3r","3PR","ao",x => cxPct("p3r", x.it),"pct",2], ["p3","3P%","ao",x => x.a.fg3a >= 20 ? 100*x.a.fg3m/x.a.fg3a : NaN,1], ["p3a","3PA","o",x => r(x,x.a.fg3a),1,2], ["p3m","3PM","o",x => r(x,x.a.fg3m),1], ["p2","2P%","o",x => x.a.fg2a ? 100*x.fg2m/x.a.fg2a : NaN,1],
+    ["ftr","FTr","ao",x => cxPct("ftr", x.it),"pct"], ["ft","FT%","ao",x => x.a.fta ? 100*x.ftm/x.a.fta : NaN,1], ["fta","FTA","o",x => r(x,x.a.fta),1],
+    ["rimr","Rim rate","ao",x => cxPct("rimr", x.it),"pct",2], ["rimp","Rim%","ao",x => x.pt && x.pt.rim_fga >= 20 ? 50*x.pt.rim_pts/x.pt.rim_fga : NaN,1], ["rim","Rim shots","o",x => x.pt ? r(x,x.pt.rim_fga) : NaN,1,2],
+    ["midr","Mid rate","ao",x => cxPct("midr", x.it),"pct",2], ["midp","Mid%","ao",x => x.pt && x.pt.mid_fga >= 20 ? 50*x.pt.mid_pts/x.pt.mid_fga : NaN,1], ["mid","Mid-range shots","o",x => x.pt ? r(x,x.pt.mid_fga) : NaN,1,2],
     ["brim","Rim blocks","d",x => x.dp ? r(x,x.dp.blk_rim) : NaN,1], ["int","Interceptions","d",x => x.dp ? r(x,x.dp.stl_int) : NaN,1], ["strip","Strips","d",x => x.dp ? r(x,x.dp.stl_strip) : NaN,1], ["pf","Fouls","d",x => r(x,x.pf),1,1], ["dfg","Matchup FG% vs. expected","d",x => n(x.dfg),"pm",1],
     ["ro","rORtg on","ao",on("ro"),"pm"], ["rd","rDRtg on","ad",on("rd"),"pm",1], ["oo","Off on-off","o",on("oo"),"pm"], ["od","Def on-off","d",on("od"),"pm",1], ["net","Net on","a",x => x.on ? x.on.o - x.on.d : NaN,"pm"], ["onoff","On-off","a",x => x.on ? x.on.oo - x.on.od : NaN,"pm"],
     ["fo1","Shooting factor","of",fa("oefg"),"pm",0,fr("oefg","eFG%"),"Offense"], ["fo2","TOV factor","of",fa("otov"),"pm",0,fr("otov","TOV%"),"Offense"], ["fo3","O-REB factor","of",fa("oorb"),"pm",0,fr("oorb","OREB%"),"Offense"], ["fo4","Free-throw factor","of",fa("oftr"),"pm",0,fr("oftr","FT rate"),"Offense"], ["fot","Offense total","f",fa("ot"),"pm",0,null,"Offense"],
@@ -2236,12 +2236,12 @@ function cxColors(...T){ const out = [], back = ["#e6e6e6","#6fb7ff","#f2b632","
   for (const t of T){ const gap = c => Math.min(1e9, ...out.map(o => hexGap(o, c))), all = [t[0], t[1], ...back]; out.push(all.find(c => gap(c) >= 170) || all.reduce((a, b) => gap(b) > gap(a) ? b : a)); }
   return out; }
 // how big a gap fills the bar, and which heading a row sits under
-const CX_FULL = {ttl:4,fin:6,ser:20,pts:10,ast:6,astp:14,reb:6,dreb:5,oreb:2.5,stl:1.5,blk:2,tov:2,ts:8,rts:8,p3m:2.5,p3:10,p2:10,ft:15,ftr:25,ato:2,rimp:12,midp:12,brim:1.5,int:1,strip:1,pf:1.5,dfg:4,ro:8,rd:8,oo:14,od:14,net:14,onoff:16,fot:4,fdt:4,ft_:6};
+const CX_FULL = {ttl:4,fin:6,ser:20,pts:10,ast:6,astp:14,reb:6,dreb:5,oreb:2.5,stl:1.5,blk:2,tov:2,ts:8,rts:8,p3m:2.5,p3:10,p2:10,ft:15,ftr:50,ato:2,rimp:12,midp:12,brim:1.5,int:1,strip:1,pf:1.5,dfg:4,ro:8,rd:8,oo:14,od:14,net:14,onoff:16,fot:4,fdt:4,ft_:6};
 const CX_SECT = [["Chip Equity",/^(ce|poce)/],["Six factors",/^(fo\d|fd\d|fot|fdt|ft_)$/],["Boards and defense",/^(reb|oreb|dreb|stl|blk|brim|int|strip|pf|dfg)$/],["With him on the floor",/^(ro|rd|oo|od|net|onoff)$/],["Shooting",/^(ts|rts|p3r|p3|p3a|p3m|p2|ftr|ft|fta|rimr|rimp|rim|midr|midp|mid)$/],["Winning",/^(ttl|fin|ser|rec|res)$/],["Playing time",/^(gp|mpg)$/]];
 const cxSect = id => (CX_SECT.find(([, re]) => re.test(id)) || ["Scoring and passing"])[0];
 const cxFull = id => CX_FULL[id] || (/^(ce\d|poce)$/.test(id) ? 5 : /^ce/.test(id) ? 4 : /^f/.test(id) ? 2 : 5);
 // percentile of a shot rate among that season's regulars (same possession floors as the ratings tables; careers: 5,000+, 500+ in the playoffs)
-const CX_RATE = new Set(["p3r","ftr","rimr","midr"]), CX_POOL = new Map();
+const CX_POOL = new Map();
 function cxPool(s){ const key = s + "|" + TYPE; if (CX_POOL.has(key)) return CX_POOL.get(key);
   const types = TYPE === 2 ? [0, 1] : [TYPE], by = new Map(), z = k => by.get(k) || by.set(k, {pos:0, f3:0, f:0, ft:0, rim:0, mid:0, all:0}).get(k);
   for (let i = 0; i < P.p.length; i++) if ((s == null || P.s[i] === s) && types.includes(P.t[i])){ const e = z(P.p[i]); e.pos += P.pos[i]; e.f3 += P.fg3a[i]; e.f += P.fg2a[i] + P.fg3a[i]; e.ft += P.fta[i]; }
@@ -2249,17 +2249,17 @@ function cxPool(s){ const key = s + "|" + TYPE; if (CX_POOL.has(key)) return CX_
   const min = s == null ? (TYPE === 1 ? 500 : 5000) : TYPE === 1 ? 150 : s === LATEST && INPROG ? ipFloor() : 1000, F = {p3r: e => e.f3/e.f, ftr: e => e.ft/e.f, rimr: e => e.rim/e.all, midr: e => e.mid/e.all}, out = {};
   for (const id in F){ const m = new Map(); for (const [k, e] of by) if (e.pos >= min){ const v = F[id](e); if (Number.isFinite(v)) m.set(k, v); } out[id] = {m, l: [...m.values()]}; }
   CX_POOL.set(key, out); return out; }
-function cxPct(id, it){ const q = cxPool(it.s)[id], v = q.m.get(it.k); if (v == null || q.l.length < 20) return ""; let lo = 0, eq = -1; for (const x of q.l){ if (x < v) lo++; else if (x === v) eq++; }
-  return `<small class="cx-pc" title="percentile of ${q.l.length} players">${ord(Math.max(1, Math.min(99, Math.round(100*(lo + eq/2)/(q.l.length - 1)))))}<i> %ile</i></small>`; }
+function cxPct(id, it){ const q = cxPool(it.s)[id], v = q.m.get(it.k); if (v == null || q.l.length < 20) return NaN; let lo = 0, eq = -1; for (const x of q.l){ if (x < v) lo++; else if (x === v) eq++; }
+  return Math.max(1, Math.min(99, Math.round(100*(lo + eq/2)/(q.l.length - 1)))); }
 function cxDraw(){
   const box = document.getElementById("cx"); if (!box || !CX_OK) return;
-  const X = CX_OK.map(cxData), N = X.length, many = N > 2, all = cxRows(), key = {all:"a", off:"o", def:"d", six:"f"}[CX_TAB], F = (v, f) => f === "txt" ? esc(v || "–") : !Number.isFinite(v) ? "–" : f === "pm" ? sgn1(+v.toFixed(1) || 0) : f === "int" ? Math.round(v).toLocaleString() : v.toFixed(1);
-  const ord = ["Chip Equity","Scoring and passing","Shooting","Boards and defense","With him on the floor","Six factors","Winning","Playing time"]; if (CX_TAB !== "six") all.sort((a, b) => ord.indexOf(cxSect(a[0])) - ord.indexOf(cxSect(b[0])));
+  const X = CX_OK.map(cxData), N = X.length, many = N > 2, all = cxRows(), key = {all:"a", off:"o", def:"d", six:"f"}[CX_TAB], F = (v, f) => f === "txt" ? esc(v || "–") : f === "pct" && Number.isFinite(v) ? `${ord(v)}<small class="cx-pc">%ile</small>` : !Number.isFinite(v) ? "–" : f === "pm" ? sgn1(+v.toFixed(1) || 0) : f === "int" ? Math.round(v).toLocaleString() : v.toFixed(1);
+  const secs = ["Chip Equity","Scoring and passing","Shooting","Boards and defense","With him on the floor","Six factors","Winning","Playing time"]; if (CX_TAB !== "six") all.sort((a, b) => secs.indexOf(cxSect(a[0])) - secs.indexOf(cxSect(b[0])));
   let rows = all.filter(r => r[2].includes(key)), sec = null;
   const body = rows.map(([id, lab, , f, ff, low, sub, sc]) => { const v = X.map(f); if (ff !== "txt" && !v.some(Number.isFinite)) return "";
     const p = v.map(z => ff === "txt" ? NaN : ff === "int" ? Math.round(z) : +z.toFixed(1)), d = p[0] - p[1], ok = v.every(Number.isFinite) && low !== 2 && Math.abs(d) > .04, sg = low === 1 ? -1 : 1, top = Math.max(...p.filter(Number.isFinite).map(z => z*sg));
     const w = many ? (low === 2 || p.filter(Number.isFinite).length < 2 || p.filter(z => z*sg === top).length !== 1 ? -1 : p.findIndex(z => z*sg === top)) : ok ? ((d > 0) !== (low === 1) ? 0 : 1) : -1;
-    const cell = j => `<td class="cx-v cx-v${j}${w === j ? " cx-w" : w >= 0 ? " cx-l" : ""}">${F(v[j], ff)}${CX_RATE.has(id) && Number.isFinite(v[j]) ? cxPct(id, CX_OK[j]) : ""}${sub && CX_TAB === "six" ? `<small>${esc(sub(X[j]))}</small>` : ""}${many && low !== 2 && Number.isFinite(p[j]) ? `<span class="cx-bar cx-m" aria-hidden="true"><i style="background:var(--c${j});width:${Math.max(6, 100 - 100*(top - p[j]*sg)/(2*cxFull(id))).toFixed(0)}%"></i></span>` : ""}</td>`;
+    const cell = j => `<td class="cx-v cx-v${j}${w === j ? " cx-w" : w >= 0 ? " cx-l" : ""}">${F(v[j], ff)}${sub && CX_TAB === "six" ? `<small>${esc(sub(X[j]))}</small>` : ""}${many && low !== 2 && Number.isFinite(p[j]) ? `<span class="cx-bar cx-m" aria-hidden="true"><i style="background:var(--c${j});width:${Math.max(6, 100 - 100*(top - p[j]*sg)/(2*cxFull(id))).toFixed(0)}%"></i></span>` : ""}</td>`;
     const sect = CX_TAB === "six" ? (sc === "Both" ? "Offense + defense" : sc) : cxSect(id), head = sect !== sec ? (sec = sect, `<tr class="cx-s"><td colspan="${many ? N + 1 : 3}"><span>${sect}</span></td></tr>`) : "";
     const big = /^(ce\d|poce)[od]?$/.test(id) && !(CX_TAB !== "off" && /o$/.test(id)) && !(CX_TAB !== "def" && /d$/.test(id));
     const bar = low === 2 ? "" : `<span class="cx-bar" aria-hidden="true">${w >= 0 ? `<i class="cx-b${w}" style="width:${Math.max(3, Math.min(50, 50*Math.abs(d)/cxFull(id))).toFixed(1)}%"></i>` : ""}</span>`;
@@ -2276,7 +2276,7 @@ function cxDraw(){
     <div class="cx-tabs" role="group" aria-label="Stat group">${tabs.map(([t, l]) => `<button type="button" data-cxt="${t}" aria-pressed="${CX_TAB === t}">${l}</button>`).join("")}</div>
     <div class="cx-mode"><div class="seg sm" role="group" aria-label="Rate"><button type="button" data-cxm="p75" aria-pressed="${cmMode === "p75"}">Per 75</button><button type="button" data-cxm="pg" aria-pressed="${cmMode === "pg"}">Per game</button></div><button type="button" class="btn cx-b" id="cx-fs">${box.classList.contains("cx-full") ? "✕" : "Full screen"}</button></div>
     ${body ? `<table class="cx-t${CX_TAB === "six" ? " cx-6" : ""}"><colgroup>${many ? `<col class="cx-lk">${"<col>".repeat(N)}` : `<col class="cx-k"><col><col class="cx-k">`}</colgroup><tbody>${body}</tbody></table>` : `<div class="msg">${none}</div>`}
-    <div class="cx-ft"><b>NBA <span>Chip Equity</span></b><small>${typeName()}${CX_TAB === "six" ? " · points per 100 from each factor" : cmMode === "p75" ? " · per 75 possessions" : " · per game"}${CX_TAB === "all" || CX_TAB === "off" || CX_TAB === "def" ? "<span>" + (many ? "Full bar = best of the group" : "Longer bar = bigger lead") + " · rORtg / rDRtg = team rating with him on vs. league · factors in points per 100 · 3PR, FTr, rim and mid rate = per 100 shots · rim and mid leave out fast breaks and putbacks · %ile = where that rate ranks among regulars, not good or bad</span>" : ""}</small></div>`;
+    <div class="cx-ft"><b>NBA <span>Chip Equity</span></b><small>${typeName()}${CX_TAB === "six" ? " · points per 100 from each factor" : cmMode === "p75" ? " · per 75 possessions" : " · per game"}${CX_TAB === "all" || CX_TAB === "off" || CX_TAB === "def" ? "<span>" + (many ? "Full bar = best of the group" : "Longer bar = bigger lead") + " · rORtg / rDRtg = team rating with him on vs. league · factors in points per 100 · rim and mid leave out fast breaks and putbacks · 3PR, FTr, rim and mid rate are percentiles among regulars: how often, not how well</span>" : ""}</small></div>`;
   box.querySelectorAll("[data-cxt]").forEach(b => b.onclick = () => { CX_TAB = b.dataset.cxt; cxDraw(); });
   box.querySelectorAll("[data-cxm]").forEach(b => b.onclick = () => { cmMode = b.dataset.cxm; for (const [i, m] of [["cm-pg","pg"],["cm-75","p75"]]) document.getElementById(i).setAttribute("aria-pressed", String(m === cmMode)); cxDraw(); });
   box.style.setProperty("--n", Math.max(12, box.querySelectorAll(".cx-t tr:not(.cx-s):not(.cx-txt)").length + box.querySelectorAll(".cx-big").length*.6));
@@ -2815,6 +2815,9 @@ function renderWowy(){
   const head = `<thead><tr><th class="l">${isW ? "On / off" : size === 5 ? "Lineup" : size + "-man unit"}</th>${th("p", "Poss", "Possessions")}${th("o", "Off", "Points scored per 100 possessions (small: vs. league average)")}${th("d", "Def", "Points allowed per 100 possessions (small: vs. league average; green = fewer allowed)")}${th("n", "Net", "Net rating per 100 possessions")}${isW ? "" : th("w", "Swing", "Net with this group on together minus net on every other possession")}</tr></thead>`;
   const WVX = {max: 10, hero: null};
   const wvxSort = units => `<div class="wvx-sort"><span class="ps-tag">Sort</span><div class="seg sm" role="group" aria-label="Sort">${[["p", "Poss"], ["n", "Net"], ["o", "Off"], ["d", "Def"]].concat(units ? [["w", "Swing"]] : []).map(([k2, l]) => `<button type="button" data-wvs="${k2}" aria-pressed="${WV.sort === k2}">${l}</button>`).join("")}</div></div>`;
+  // the sample, repeated right above the results so a phone screenshot of them says what they cover
+  const wvxSample = min => { const pos = SR.filter(x => T_ && (T_ === 1 || poIn(x)) && aisOf(x, 1).some(i => WOWY[`${x}|${i}|1`])).map(x => "’" + S[x].slice(-2)), po = !T_ ? "Regular season" : T_ === 1 ? "Playoffs only" : !pos.length ? "Regular season, no playoffs in this range" : `Regular season + ${SR.length > 1 ? (pos.length > 4 ? `${pos.length} postseasons` : pos.join(", ") + " playoffs") : "playoffs"}`;
+    return `<div class="wvx-smp"><span class="ps-tag">Sample</span><div><b>${tn} · ${span}</b><small>${po}${ADJ && pos.length ? " (opponent-adjusted)" : ""} · ${Math.round(tot[0]).toLocaleString()} possessions${min ? ` · ${min.toLocaleString()}+ together` : ""}</small></div></div>`; };
   // the big number and the bar follow the sort: Off / Def show that side against the league average, Swing the swing
   const wvxPrim = v0 => { const v = av(v0); return WV.sort === "o" ? {x: rtg(v[0], v[1]) - tO, l: "off"} : WV.sort === "d" ? {x: tD - rtg(v[0], v[2]), l: "def"} : WV.sort === "w" ? {x: swOf(v0), l: "swing"} : {x: netOf(v), l: "net"}; };
   const wvxRow = (who, v0, extra = "", rank = 0, foot = "") => { const v = av(v0), o = rtg(v[0], v[1]), d = rtg(v[0], v[2]), n = netOf(v), P = wvxPrim(v0), w = Math.min(50, 50 * Math.abs(P.x) / WVX.max);
@@ -2872,7 +2875,7 @@ function renderWowy(){
         const sp = (v, good) => `<span class="${!Number.isFinite(v) || Math.abs(v) < 0.05 ? "" : good ? "wv-pos" : "wv-neg"}">${sgnf(v)}</span>`;
         return `<tr class="wv-tot">${lab}<td class="nw">${Math.round(a[0]).toLocaleString()} / ${Math.round(b[0]).toLocaleString()}</td><td>${sp(dO, dO > 0)}</td><td>${sp(dD, dD < 0)}</td><td><strong>${sp(dN, dN > 0)}</strong></td></tr>`; };
       WVX.max = Math.max(WV.sort === "o" || WV.sort === "d" ? 6 : 8, ...rows.map(r => Math.abs(wvxPrim(r.v).x) || 0));
-      body = `${wvxSort(false)}<div class="wvx-list">${rows.map(r => wvxRow(`<div class="wv-l">${WV.sel.map(k => badge(k, r.on.includes(k))).join("")}</div>`, r.v, "", 0, helpFoot(r.on))).join("")}
+      body = `${wvxSort(false)}${wvxSample(0)}<div class="wvx-list">${rows.map(r => wvxRow(`<div class="wv-l">${WV.sel.map(k => badge(k, r.on.includes(k))).join("")}</div>`, r.v, "", 0, helpFoot(r.on))).join("")}
         ${wvxSwing()}</div>${helpTbl}
         <p class="note wvx-note">Per 100 possessions · small numbers vs. league average (${fmt(lg, 1)})${ADJ ? ` · ${adjTxt}` : ""} · garbage time out</p>`;
     }
@@ -2883,7 +2886,7 @@ function renderWowy(){
     C.sort((a, b) => (key(b.v) - key(a.v)) || 0);
     const shown = C.slice(0, 10 * (1 + WV.more));
     body = `<div class="wvx-minp"><label for="wv-min">Min. possessions</label><input type="number" id="wv-min" min="0" step="10" value="${minP}"></div>
-      ${C.length ? `${wvxSort(true)}<div class="wvx-list">${(WVX.max = Math.max(WV.sort === "o" || WV.sort === "d" ? 6 : 8, ...shown.map(c => Math.abs(wvxPrim(c.v).x) || 0)), shown.map((c, j) => wvxRow(`<div class="wv-l">${c.ks.map(k => `<a href="#" class="wv-b on" data-player="${k}" data-season="${kS(k)}" title="${nm(k)} · open his ${S[kS(k)]} card">${fS(k)}<em>${last(k)}</em></a>`).join("")}</div>`, c.v, `<span>Swing <em class="${cls(swOf(c.v))}">${sgnf(swOf(c.v))}</em></span>`, j + 1)).join(""))}</div>
+      ${C.length ? `${wvxSort(true)}${wvxSample(minP)}<div class="wvx-list">${(WVX.max = Math.max(WV.sort === "o" || WV.sort === "d" ? 6 : 8, ...shown.map(c => Math.abs(wvxPrim(c.v).x) || 0)), shown.map((c, j) => wvxRow(`<div class="wv-l">${c.ks.map(k => `<a href="#" class="wv-b on" data-player="${k}" data-season="${kS(k)}" title="${nm(k)} · open his ${S[kS(k)]} card">${fS(k)}<em>${last(k)}</em></a>`).join("")}</div>`, c.v, `<span>Swing <em class="${cls(swOf(c.v))}">${sgnf(swOf(c.v))}</em></span>`, j + 1)).join(""))}</div>
         ${C.length > shown.length ? `<p style="margin:8px 0 0"><button class="btn" id="wv-more">Show ${Math.min(10, C.length - shown.length)} more</button></p>` : ""}
         <p class="note wvx-note">${C.length.toLocaleString()} ${size === 5 ? "lineups" : "units"} with ${minP.toLocaleString()}+ possessions · swing = net together minus every other possession · small numbers vs. league average (${fmt(lg, 1)})${ADJ ? ` · ${adjTxt}` : ""}</p>`
         : `<div class="msg">No ${size === 5 ? "lineup" : size + "-man unit"} ${WV.sel.length ? "with those players " : ""}reached ${minP.toLocaleString()} possessions. Try a lower minimum.</div>`}`;

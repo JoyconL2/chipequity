@@ -928,5 +928,5 @@ table.cx-t{width:100%;table-layout:fixed;border-collapse:collapse}
 .cx-full .cx-ft{margin-top:4px}
 
 .cx-full.cx-many{--rh:min(38px,calc((100dvh - 17dvh - 86px)/var(--n)))}
-.cx-t .cx-v .cx-pc{font:500 11px/1.1 var(--body);color:var(--accent);margin-top:2px}.cx-pc i{font-style:normal}.cx-many .cx-t .cx-v .cx-pc{font-size:10px}
-.cx-full .cx-pc i{display:none}.cx-full .cx-t .cx-v .cx-pc{display:inline-block;margin:0 0 0 5px;font-size:min(10.5px,calc(var(--rh)*.6));vertical-align:baseline}.cx-full:not(.cx-many) .cx-t .cx-v1 .cx-pc{float:left;margin:min(4px,calc(var(--rh)*.2)) 0 0 14px}.cx-full.cx-many .cx-t .cx-v .cx-pc{margin:0 0 0 3px}
+.cx-t .cx-v .cx-pc{display:inline;margin:0 0 0 3px;font:500 11px/1 var(--body);color:var(--ink-3)}.cx-many .cx-t .cx-v .cx-pc{font-size:9.5px;margin-left:2px}.cx-full .cx-t .cx-v .cx-pc{font-size:min(10px,calc(var(--rh)*.56))}
+.wvx-smp{display:flex;align-items:baseline;gap:10px;margin:0 0 10px;padding:9px 0;border-top:1px solid var(--line-2);border-bottom:1px solid var(--line-2)}.wvx-smp b{display:block;font:600 13.5px/1.3 var(--body);color:#fff}.wvx-smp small{display:block;margin-top:2px;font-size:11.5px;line-height:1.35;color:var(--ink-3)}.wvx-smp .ps-tag{flex:none}
