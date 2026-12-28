@@ -2427,7 +2427,7 @@ function renderMatchup(){
   const col = {A:"var(--s1)", B:"var(--s2)"}, nm = {A:names.A, B:names.B}, sn = {A:names.sA, B:names.sB}, ab = {A:abA, B:abB}, ss = {A:sa, B:sb};
   const likely = r.likely, favSide = r.pA>=r.pB ? "A" : "B", toss = Math.max(r.pA, r.pB) < 0.55;
   const team = x => `<div class="mu-team">${logoImg(ab[x], ss[x], "xl")}<div class="nm">${esc(teamName(ab[x], ss[x]))}</div>
-      <div class="yr">${S[ss[x]]} · ${r[x].w}-${r[x].l} · ${hp(netG(r[x]))} net · ${ord(netGRank(r[x]))} of ${M.leagueOf(r[x]).n}</div>
+      <div class="yr">${S[ss[x]]} · ${r[x].w}-${r[x].l} · ${hp(r[x].srs)} SRS · ${ord(r[x].rank.srs)} of ${M.leagueOf(r[x]).n}</div>
       <div class="pct" style="color:${col[x]}">${pctTxt(x==="A"?r.pA:r.pB)}<small>win the series</small></div></div>`;
   const ocs = [...[0,1,2,3].map(j=>({team:"A",games:4+j,p:r.dist.A[j]})), ...[3,2,1,0].map(j=>({team:"B",games:4+j,p:r.dist.B[j]}))];
   const maxP = Math.max(...ocs.map(o=>o.p));
@@ -2478,7 +2478,7 @@ function renderMatchup(){
     </div>
     <div class="box" style="margin-top:16px"><h2>Why the model sees it this way</h2>
       <ul class="why">${r.reasons.map(x=>`<li><span class="tag" title="${esc(x.tag)}">${esc(x.tag)}</span><span>${esc(x.text)}</span></li>`).join("")}</ul></div>
-    <div class="box"><h2>Tale of the tape <small>regular season · small number = league rank that season</small></h2><div class="tscroll"><table style="min-width:480px">
+    <div class="box"><h2>Tale of the tape <small>regular season · small number = league rank that season</small></h2><div class="tscroll"><table class="tape">
       <thead><tr><th style="text-align:right"><span class="dot" style="background:${col.A}"></span>${esc(nm.A)}</th><th></th><th class="l"><span class="dot" style="background:${col.B}"></span>${esc(nm.B)}</th></tr></thead>
       <tbody>${tape}</tbody></table></div><p class="note">▲ marks the better side.</p></div>
     <div class="grid2">${keyBox("A")}${keyBox("B")}</div>
@@ -4094,13 +4094,13 @@ function renderMethod(){
   <div class="box" id="m-read"><h2>5. How we know it works</h2>
     <p>Every version of the model was tested on seasons it never saw: it was fit on all the other seasons, then asked to predict the missing one.</p>
     <ul><li><b>This season's games:</b> picking the side it favored before tip-off, the model is <span class="m-rec">counting…</span>. Every game through the last update is replayed with the current model using only what was known before it tipped off: that morning's ratings, the team's results before that day and the players who dressed (the NBA Cup final is included). Games that finish after that are added as they end, using the pick saved before tip-off. Net error compares each team's average pre-game rating with its opponent-adjusted margin (points per game, lower is better).</li>
-      <li><b>Playoff series:</b> it picks about 76% of the 450 series since 1997 correctly, and its probabilities are well calibrated (when it says 70%, those teams win about 70% of the time).</li>
+      <li><b>Playoff series:</b> it picks about 77% of the 450 series since 1997 correctly, and its probabilities are well calibrated (when it says 70%, those teams win about 70% of the time).</li>
       <li><b>Next season:</b> rating each roster with Chip Equity predicts teams' next-season results to within about 7 wins on average.</li>
       <li><b>What didn't make it:</b> a lot was tried and dropped because it didn't predict better: weighting by usage or shot volume, raw on/off numbers, play-type creation as a value input (play-type scoring made it in 1.1), splitting the whole lead margin proportionally (only the defensive half has its own player: the best defender), and style matchups (rebounding, turnovers, rim protection, pace, threes). A change was kept only when it held up.</li></ul></div>
 
   <div class="box" id="m-model"><h2>6. Playoff odds</h2>
     <p>Each team gets a strength made of four things, then home court is applied game by game in the 2-2-1-1-1 format and every path to four wins is added up:</p>
-    <ul><li><b>Net rating</b>: how many points per 100 possessions better than its opponents the team was in the regular season.</li>
+    <ul><li><b>SRS</b>: how many points per 100 possessions better than its opponents the team was in the regular season, adjusted for how good those opponents were.</li>
       <li><b>Top three players</b>: the team's three biggest Chip Equity numbers, built only from the regular season and earlier postseasons, never the series being predicted.</li>
       <li><b>Who's actually playing</b>: the roster rated by who played in the last 15 games or the earlier playoff rounds, which is how injuries count.</li>
       <li><b>Record vs point margin</b>: teams that won more games than their point margin suggests get a small boost, since in past playoffs they did a bit better than their margin alone predicted.</li></ul>
@@ -4183,12 +4183,12 @@ function renderPatch(){
   out.innerHTML = `<div class="method">
   <div class="box"><h2>Patch notes <small>what changed in Chip Equity, version by version</small></h2>
     <p>Current version: <b>${PATCH_VERSION}</b>. Every change is tested on seasons the model didn't see before it ships, and the results are listed with it.</p></div>
-  <div class="box" id="pn-1-3"><h2>1.3 <small>December 27, 2026</small></h2>
+  <div class="box" id="pn-1-3"><h2>1.3 <small>December 27, 2026 · updated December 28</small></h2>
     <h3>3-point luck taken out of the regression</h3>
     <ul>
       <li><b>Why.</b> Whether a three goes in is noisy, and nine other players share the floor with the shooter. Over a season, a player can look better or worse because teammates or opponents ran hot from three while he was out there.</li>
       <li><b>What changed.</b> In every stretch, both teams' threes now count at the rate each shooter normally makes them. A shooter's normal rate is his makes that season pulled toward his previous three seasons (250 attempts), and those pulled toward the league (200 attempts), so a full-time shooter mostly sets his own.</li>
-      <li><b>Where it applies.</b> The regression (60% of Chip Equity), regular season, every season since 1996-97, plus windows and decades. The shots come from NBA.com play-by-play: 99.9% of 1.6 million threes were matched to the lineups on the floor. Lead margin and playoff stretches are unchanged, and so are the game picks, the series odds and stretch Chip Equity.</li>
+      <li><b>Where it applies.</b> The regression (60% of Chip Equity), regular season, every season since 1996-97, plus windows and decades. The shots come from NBA.com play-by-play: 99.9% of 1.6 million threes were matched to the lineups on the floor. Lead margin and playoff stretches are unchanged, and so are the game picks and stretch Chip Equity.</li>
       <li><b>Same scale as 1.2.</b> Taking out luck pulls players about 4% closer together, so every season, window and decade is multiplied by 1.04 to keep the spread between players where it was. Nobody's rank changes. 1980-96 estimates were matched to that scale, so they stay as they are.</li>
     </ul>
     <h3>How it was tested</h3>
@@ -4213,6 +4213,7 @@ function renderPatch(){
       ${row("Josh Smith 2006-07", "+0.25", "+1.01")}
     </tbody></table></div>
     <ul><li>The top three single seasons are now LeBron James 2008-09 (+9.10), LeBron James 2011-12 (+8.93) and LeBron James 2015-16 (+8.78).</li></ul>
+    <p class="note"><b>Update, December 28.</b> The playoff series odds now use SRS (net rating adjusted for schedule) instead of net rating, and SRS is on the Playoff Matchup page. On 450 series since 1996-97, each season predicted without its own results, picks went from 344 right to 346 (76.4% to 76.9%) and log loss from 0.4937 to 0.4911, better in 19 of 30 seasons. Most series odds move by about a point; the biggest move was 7 points. Weights: SRS 0.76, top three players 0.42, who's playing 0.33, record vs. margin 0.29. Player ratings and game picks don't change.</p>
   </div>
   <div class="box" id="pn-1-2"><h2>1.2 <small>December 4, 2026 · updated December 16</small></h2>
     <h3>1980-96: Chip Equity v1</h3>

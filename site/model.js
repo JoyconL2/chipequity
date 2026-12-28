@@ -39,7 +39,11 @@ function buildModel(DATA, PARAMS_IN){
     r.luck = Number.isNaN(r.wpct) ? 0 : r.wpct - r.pyth;
     tm.push(r);
   }
-  const TEAM_METRICS = { net:true, off:true, def:false, pace:null, efg:true, ts:true, tov:false, oreb:true, dreb:true,
+  // regular-season SRS (load/team_srs.py). srs, osrs and dsrs are the numbers the Teams page shows; sched is what the schedule adds to a
+  // team's net rating, and net + sched is what the series odds use
+  const SRSM = new Map((DATA.tsrs||[]).map(x => [x[0]+"|"+x[1], x]));
+  tm.forEach(r => { const x = r.t===0 ? SRSM.get(r.a+"|"+r.s) : null; r.srs = x ? x[3] : r.t===0 ? r.net : NaN; r.osrs = x && x[4]!=null ? x[4] : NaN; r.dsrs = x && x[5]!=null ? x[5] : NaN; r.sched = x ? x[3]-x[2] : 0; });
+  const TEAM_METRICS = { srs:true, osrs:true, dsrs:true, net:true, off:true, def:false, pace:null, efg:true, ts:true, tov:false, oreb:true, dreb:true,
     ftr:true, par3:null, stl:true, blk:true, fouls:false, wpct:true, rts:true };
   const lg = {}, groups = {};
   tm.forEach(r => (groups[key(r.s,r.t)] ||= []).push(r));
@@ -59,7 +63,7 @@ function buildModel(DATA, PARAMS_IN){
     L.rts = 0;
     L.sd = {};
     for (const m of Object.keys(TEAM_METRICS)){
-      const mean = m==="net"||m==="rts" ? 0 : (m==="off"||m==="def") ? L.off : L[m];
+      const mean = m==="net"||m==="rts"||/srs$/.test(m) ? 0 : (m==="off"||m==="def") ? L.off : L[m];
       L.sd[m] = Math.sqrt(sum(r=>Number.isNaN(r[m]) ? 0 : (r[m]-mean)**2)/g.length) || 1;
     }
     lg[k] = L;
@@ -74,7 +78,7 @@ function buildModel(DATA, PARAMS_IN){
   // regular-season league TS is the reference for player relative TS% (playoffs included, the usual convention)
   const lgTS = s => (lg[key(s,0)] || lg[key(s,1)]).ts;
   const leagueOf = r => lg[key(r.s, r.t)];
-  const rel = (r, m) => { const L = leagueOf(r); return m==="net" ? r.net : m==="rts" ? r.rts : r[m] - ((m==="off"||m==="def") ? L.off : L[m]); };
+  const rel = (r, m) => { const L = leagueOf(r); return m==="net"||/srs$/.test(m) ? r[m] : m==="rts" ? r.rts : r[m] - ((m==="off"||m==="def") ? L.off : L[m]); };
   const z = (r, m) => rel(r,m) / leagueOf(r).sd[m];
   const teamRow = (a, s, t=0) => { const i = teamIdx.get(a+"|"+s+"|"+t); return i==null ? -1 : i; };
 
@@ -188,7 +192,7 @@ function buildModel(DATA, PARAMS_IN){
   /* ---------------- team strength + matchup ---------------- */
   // weights fit on all 390 playoff series 2001-2026 (log loss); wStar = points per 100 per point of top-2 Chip Equity gap, only when both seasons have Chip Equity
   const cerm = new Map(); for (const [k,s,v] of (DATA.cerm || [])) cerm.set(k*64+s, v);   // Chip Equity, regular-season-only 3-year Chip Equity
-  const PARAMS = Object.assign({ k:1.0, wNet:0.66, wAv:0.38, wRot:0, wStar:0.75, wDec:0.5, starSrc:"w2prev", starMode:"top3", wTop:0.41, wRapm:0, wLuck:0.31, starN:2, wPO:0.25, hca:2.5, sigma:12 }, PARAMS_IN||{});
+  const PARAMS = Object.assign({ k:1.0, wNet:0.76, wAv:0.33, wRot:0, wStar:0.75, wDec:0.5, starSrc:"w2prev", starMode:"top3", wTop:0.42, wRapm:0, wLuck:0.29, starN:2, wPO:0.25, hca:2.5, sigma:12 }, PARAMS_IN||{});
   const rosterIdx = new Map();
   for (let i=0;i<NP;i++){ const kk = P.tm[i]+"|"+P.s[i]+"|"+P.t[i]; (rosterIdx.get(kk) || rosterIdx.set(kk, []).get(kk)).push(i); }
   rosterIdx.forEach(v => v.sort((x,y)=>P.sec[y]-P.sec[x]));
@@ -260,7 +264,7 @@ function buildModel(DATA, PARAMS_IN){
     const r = tm[ti], ro = roster(ti);
     const av = availOf(ti, oi);
     const star = mode==="season" ? prm.wStar*ro.star : mode==="decade" ? (prm.starMode==="top3" ? prm.wTop*ro.top3Score : prm.wDec*ro.decStar) : 0;
-    const parts = {net: (prm.wNet==null?1:prm.wNet)*r.net, avail: Number.isNaN(av) ? 0 : (prm.wAv||0)*av, availRaw: av, rot: prm.wRot*(ro.rotNet - r.net), star: star || 0,
+    const parts = {net: (prm.wNet==null?1:prm.wNet)*(r.net + (prm.noSched ? 0 : r.sched)), avail: Number.isNaN(av) ? 0 : (prm.wAv||0)*av, availRaw: av, rot: prm.wRot*(ro.rotNet - r.net), star: star || 0,
                    rapm: mode==="season" && prm.wRapm ? prm.wRapm*(ro.teamRapm - r.net) : 0, luck: prm.wLuck*r.luck*100, po: 0};
     let res = null;
     if (crossSeason){ res = playoffResume(ti); if (res.made){ const relia = Math.min(1, res.games/16); parts.po = prm.wPO*relia*(res.adj - r.net); } }
@@ -326,7 +330,7 @@ function buildModel(DATA, PARAMS_IN){
     const inSeason = x => cross ? ` in ${S[R[x].s]}` : "";
     const reasons = [];
     const rec = x => R[x].w!=null ? `${R[x].w}-${R[x].l}` : "";
-    reasons.push({tag:"Strength", text:`Net rating: ${N.A} ${sign(A.net)} per 100 possessions (${rk("A","net")}${inSeason("A")}, ${rec("A")}), ${N.B} ${sign(B.net)} (${rk("B","net")}${inSeason("B")}, ${rec("B")}).`});
+    reasons.push({tag:"Strength", text:`SRS (net rating adjusted for schedule): ${N.A} ${sign(A.srs)} per 100 possessions (${rk("A","srs")}${inSeason("A")}, ${rec("A")}), ${N.B} ${sign(B.srs)} (${rk("B","srs")}${inSeason("B")}, ${rec("B")}).`});
     if (Math.abs(A.luck) >= 0.05 || Math.abs(B.luck) >= 0.05){
       const x = Math.abs(A.luck) >= Math.abs(B.luck) ? "A" : "B", w = Math.round(R[x].luck*(R[x].w+R[x].l));
       reasons.push({tag:"Record", text:`${N[x]} (${rec(x)}) won ${Math.abs(w)} ${w>0?"more":"fewer"} games than point differential predicts. In past playoffs, teams that beat their point differential did a bit better than their net rating alone suggests, so the model ${w>0?"adds":"takes away"} about ${Math.abs(R[x].luck*100*PARAMS.wLuck*PARAMS.k).toFixed(1)} points per 100.`});
@@ -406,7 +410,7 @@ function buildModel(DATA, PARAMS_IN){
 
     // tale of the tape
     const tapeDefs = [
-      ["Record","wpct",()=>null], ["Net rating","net",v=>sign(v)], ["Offensive rating","off",v=>v.toFixed(1)], ["Defensive rating","def",v=>v.toFixed(1)],
+      ["Record","wpct",()=>null], ["SRS","srs",v=>sign(v)], ["O-SRS","osrs",v=>Number.isNaN(v)?"–":sign(v)], ["D-SRS","dsrs",v=>Number.isNaN(v)?"–":sign(v)], ["Net rating","net",v=>sign(v)], ["Offensive rating","off",v=>v.toFixed(1)], ["Defensive rating","def",v=>v.toFixed(1)],
       ["True shooting vs. league","rts",v=>sign(v*100)], ["Effective FG%","efg",v=>(v*100).toFixed(1)+"%"], ["Turnover rate","tov",v=>v.toFixed(1)+"%"],
       ["Off. rebound rate","oreb",v=>v.toFixed(1)+"%"], ["Def. rebound rate","dreb",v=>v.toFixed(1)+"%"], ["Free throws per 100 shots","ftr",v=>v.toFixed(1)],
       ["Steals per 100","stl",v=>v.toFixed(1)], ["Blocks per 100","blk",v=>v.toFixed(1)], ["3-point attempt share","par3",v=>v.toFixed(1)+"%"], ["Pace","pace",v=>v.toFixed(1)]];

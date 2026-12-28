@@ -5,7 +5,7 @@ Per-game margin for team A = sum_k  w_k * (feature_k(A) - feature_k(B)) * posses
 Game win chance = Phi(margin / 12); series chance from the 2-2-1-1-1 home pattern (best-of-5 first rounds before 2003).
 
 Input: series2.json (node export_series.js). Prints accuracy / log loss and the weights to put in site/model.js PARAMS:
-  net -> wNet, t3 -> wTop, avail -> wAv, luck -> wLuck."""
+  srs -> wNet, t3 -> wTop, avail -> wAv, luck -> wLuck."""
 import json
 import numpy as np, pandas as pd
 from scipy.optimize import minimize
@@ -58,6 +58,7 @@ if __name__ == "__main__":
     print(f"{len(X)} series, {X.s.min()} to {X.s.max()}")
     evaluate(["net"], "net rating only")
     evaluate(["net", "t3", "luck"], "net + top-3 CEPM + luck")
-    evaluate(["net", "t3", "avail", "luck"], "net + top-3 + available roster + luck (site)")
+    evaluate(["net", "t3", "avail", "luck"], "net + top-3 + available roster + luck")
+    evaluate(["srs", "t3", "avail", "luck"], "SRS + top-3 + available roster + luck (site)")
     evaluate(["net", "t3", "avail", "luck", "exp"], "  + playoff experience")
     evaluate(["net", "t3", "late", "luck"], "net + top-3 + last-15 roster only + luck")
