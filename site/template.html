@@ -1507,7 +1507,7 @@ function psTraits(k, si){
   }
   // how often he gets to the line, the rim and the mid-range (the card's percentiles)
   { const q = cxPool(si, 0), rate = (id, lab, txt) => { const v = q[id].m.get(k), pc = cxPct(id, {k, s: si}, 0); if (Number.isFinite(pc)) off.push({lab, txt: txt(100 * v), pc}); };
-    rate("ftr", "Free-throw rate", v => v.toFixed(1) + " free throws tried per 100 shots"); rate("rimr", "Rim rate", v => v.toFixed(1) + "% at the rim, volume-weighted"); rate("midr", "Mid rate", v => v.toFixed(1) + "% from mid-range, volume-weighted"); }
+    rate("ftr", "Free-throw rate", v => v.toFixed(1) + " free throws made per 100 shots"); rate("rimr", "Rim rate", v => v.toFixed(1) + "% at the rim, volume-weighted"); rate("midr", "Mid rate", v => v.toFixed(1) + "% from mid-range, volume-weighted"); }
   // defense: play-by-play events, matchup tracking, the defensive half of Chip Equity
   const dr = DPTMAP.get((k * 64 + si) * 2);
   if (dr){ const pool2 = DPTPOOL.get(si * 2) || [], dv = DEV(dr), pick = key => dv.find(x => x.key === key);
@@ -1594,7 +1594,7 @@ function psCardSec(k, si){
     <div class="ps-panel ps-box ps-r">
       <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} ${psPerLab()}</span>${psModeSeg()}</div>
       <div class="ps-stats">${st.map(cell).join("")}</div>
-      <p class="ps-foot">Career: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp.toLocaleString()} games${mx ? "<br>Rim, mid and 3P rate (his percentage there, weighted by volume) and FTr (free throws tried per shot) are percentiles among regulars. Rim and mid leave out fast breaks." : ""}</p>
+      <p class="ps-foot">Career: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp.toLocaleString()} games${mx ? "<br>Rim, mid and 3P rate (his percentage there, weighted by volume) and FTr (free throws made per field goal tried) are percentiles among regulars. Rim and mid leave out fast breaks." : ""}</p>
     </div>${ceP}</div>`;
 }
 function psTraitSec(k, si){
@@ -1744,7 +1744,7 @@ function psCardSecPO(k, si){
     <div class="ps-panel ps-box ps-r">
       <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} playoffs ${psPerLab()}</span>${psModeSeg()}</div>
       <div class="ps-stats">${st.map(cell).join("")}</div>
-      <p class="ps-foot">Career playoffs: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp} games${mx ? "<br>Rim, mid and 3P rate (his percentage there, weighted by volume) and FTr (free throws tried per shot) are percentiles among regulars. Rim and mid leave out fast breaks." : ""}</p>
+      <p class="ps-foot">Career playoffs: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp} games${mx ? "<br>Rim, mid and 3P rate (his percentage there, weighted by volume) and FTr (free throws made per field goal tried) are percentiles among regulars. Rim and mid leave out fast breaks." : ""}</p>
     </div>${ceP}</div>`;
 }
 function psRunsSec(k){
@@ -2242,11 +2242,11 @@ const CX_FULL = {ttl:4,fin:6,ser:20,pts:10,ast:6,astp:14,reb:6,dreb:5,oreb:2.5,s
 const CX_SECT = [["Chip Equity",/^(ce|poce)/],["Six factors",/^(fo\d|fd\d|fot|fdt|ft_)$/],["Boards and defense",/^(reb|oreb|dreb|stl|blk|brim|int|strip|pf|dfg)$/],["With him on the floor",/^(ro|rd|oo|od|net|onoff)$/],["Shooting",/^(ts|rts|p3r|p3|p3a|p3m|p2|ftr|ft|fta|rimr|rimp|rim|midr|midp|mid)$/],["Winning",/^(ttl|fin|ser|rec|res)$/],["Playing time",/^(gp|mpg)$/]];
 const cxSect = id => (CX_SECT.find(([, re]) => re.test(id)) || ["Scoring and passing"])[0];
 const cxFull = id => CX_FULL[id] || (/^(ce\d|poce)$/.test(id) ? 5 : /^ce/.test(id) ? 4 : /^f/.test(id) ? 2 : 5);
-// percentile of a shot rate (3P, rim, mid: percentage weighted by volume; FT: attempts per shot) among that season's regulars (same possession floors as the ratings tables; careers: 5,000+, 500+ in the playoffs)
+// percentile of a shot rate (3P, rim, mid: percentage weighted by volume; FT: makes per field goal tried) among that season's regulars (same possession floors as the ratings tables; careers: 5,000+, 500+ in the playoffs)
 const CX_POOL = new Map();
 function cxPool(s, ty = TYPE){ const key = s + "|" + ty; if (CX_POOL.has(key)) return CX_POOL.get(key);
   const types = ty === 2 ? [0, 1] : [ty], by = new Map(), z = k => by.get(k) || by.set(k, {pos:0, f3:0, m3:0, f:0, ft:0, rim:0, rimM:0, mid:0, midM:0}).get(k);
-  for (let i = 0; i < P.p.length; i++) if ((s == null || P.s[i] === s) && types.includes(P.t[i])){ const e = z(P.p[i]); e.pos += P.pos[i]; e.f3 += P.fg3a[i]; e.m3 += P.fg3m[i]; e.f += P.fg2a[i] + P.fg3a[i]; e.ft += P.fta[i]; }
+  for (let i = 0; i < P.p.length; i++) if ((s == null || P.s[i] === s) && types.includes(P.t[i])){ const e = z(P.p[i]); e.pos += P.pos[i]; e.f3 += P.fg3a[i]; e.m3 += P.fg3m[i]; e.f += P.fg2a[i] + P.fg3a[i]; e.ft += P.ftm[i]; }
   for (const t of types){ const Z = PTSETS[t], c = Z.PTC; for (const r of s == null ? Z.PT.rows : Z.SEASON.get(s) || []){ const e = by.get(r[0]); if (!e) continue; e.rim += r[c.rim_fga] + r[c.putback_fga]; e.rimM += (r[c.rim_pts] + r[c.putback_pts]) / 2; e.mid += r[c.mid_fga]; e.midM += r[c.mid_pts] / 2; } }
   const min = s == null ? (ty === 1 ? 500 : 5000) : ty === 1 ? 150 : s === LATEST && INPROG ? ipFloor() : 1000, out = {};
   const wr = (m, a, K) => { let tm = 0, ta = 0; for (const e of by.values()){ tm += e[m]; ta += e[a]; } const lg = tm / ta; return e => e[a] > 0 ? (e[m] + K * lg) / (e[a] + K) : NaN; };   // makes / attempts weighted by volume
@@ -2280,7 +2280,7 @@ function cxDraw(){
     <div class="cx-tabs" role="group" aria-label="Stat group">${tabs.map(([t, l]) => `<button type="button" data-cxt="${t}" aria-pressed="${CX_TAB === t}">${l}</button>`).join("")}</div>
     <div class="cx-mode"><div class="seg sm" role="group" aria-label="Rate"><button type="button" data-cxm="p75" aria-pressed="${cmMode === "p75"}">Per 75</button><button type="button" data-cxm="pg" aria-pressed="${cmMode === "pg"}">Per game</button></div><button type="button" class="btn cx-b" id="cx-fs">${box.classList.contains("cx-full") ? "✕" : "Full screen"}</button></div>
     ${body ? `<table class="cx-t${CX_TAB === "six" ? " cx-6" : ""}"><colgroup>${many ? `<col class="cx-lk">${"<col>".repeat(N)}` : `<col class="cx-k"><col><col class="cx-k">`}</colgroup><tbody>${body}</tbody></table>` : `<div class="msg">${none}</div>`}
-    <div class="cx-ft"><b>NBA <span>Chip Equity</span></b><small>${typeName()}${CX_TAB === "six" ? " · points per 100 from each factor" : cmMode === "p75" ? " · per 75 possessions" : " · per game"}${CX_TAB === "all" || CX_TAB === "off" || CX_TAB === "def" ? "<span>" + (many ? "Full bar = best of the group" : "Longer bar = bigger lead") + " · rORtg / rDRtg = team rating with him on vs. league · factors in points per 100 · rim and mid leave out fast breaks · 3PR, rim and mid rate = percentage weighted by volume, FTr = free throws tried per shot, all as percentiles among regulars</span>" : ""}</small></div>`;
+    <div class="cx-ft"><b>NBA <span>Chip Equity</span></b><small>${typeName()}${CX_TAB === "six" ? " · points per 100 from each factor" : cmMode === "p75" ? " · per 75 possessions" : " · per game"}${CX_TAB === "all" || CX_TAB === "off" || CX_TAB === "def" ? "<span>" + (many ? "Full bar = best of the group" : "Longer bar = bigger lead") + " · rORtg / rDRtg = team rating with him on vs. league · factors in points per 100 · rim and mid leave out fast breaks · 3PR, rim and mid rate = percentage weighted by volume, FTr = free throws made per field goal tried, all as percentiles among regulars</span>" : ""}</small></div>`;
   box.querySelectorAll("[data-cxt]").forEach(b => b.onclick = () => { CX_TAB = b.dataset.cxt; cxDraw(); });
   box.querySelectorAll("[data-cxm]").forEach(b => b.onclick = () => { cmMode = b.dataset.cxm; for (const [i, m] of [["cm-pg","pg"],["cm-75","p75"]]) document.getElementById(i).setAttribute("aria-pressed", String(m === cmMode)); cxDraw(); });
   box.style.setProperty("--n", Math.max(12, box.querySelectorAll(".cx-t tr:not(.cx-s):not(.cx-txt)").length + box.querySelectorAll(".cx-big").length*.6));
