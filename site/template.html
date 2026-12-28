@@ -1480,8 +1480,7 @@ function psSeasons(k){ const ss = []; for (const i of (rowsByPlayer[k] || [])) i
 function psFocus(k){ const ss = psSeasons(k); for (let j = ss.length - 1; j >= 0; j--) if (psAgg(psSeasonRows(k, ss[j])).pos >= psMin(ss[j])) return ss[j]; return ss[ss.length - 1]; }
 const psFga = a => a.fg2a + a.fg3a, psTsa = a => psFga(a) + 0.44 * a.fta;
 const BOXT = [
-  {lab:"3-point rate", lgf: pool => { let m = 0, t = 0; for (const x of pool){ m += x.fg3m; t += x.fg3a; } return t ? m / t : 0.36; },
-    f:(a, lg) => a.fg3a > 0 ? 100 * (a.fg3m + K3 * lg) / (a.fg3a + K3) : NaN, t:v => v.toFixed(1) + "% on threes, volume-weighted"},
+  {lab:"3-point rate", rate:"p3r", f:a => 75 * a.fg3m / a.pos, t:v => v.toFixed(1) + " threes made / 75"},
   {lab:"Playmaking", f:a => 75 * a.ast / a.pos, t:v => v.toFixed(1) + " ast / 75"},
   {lab:"Ball security", f:a => { const d = psTsa(a) + a.ast + a.tov; return d >= 200 ? 100 * a.tov / d : NaN; }, t:v => v.toFixed(1) + "% turnover rate", low:true},
   {lab:"Offensive glass", f:a => 75 * a.oreb / a.pos, t:v => v.toFixed(1) + " oreb / 75"},
@@ -1494,7 +1493,7 @@ function psTraits(k, si){
   const potMin = si === LATEST && INPROG ? 60 : 200, pot = a => psTsa(a) >= potMin ? (75 * a.pts / a.pos) * ((a.pts / (2 * psTsa(a))) / lgTs) : NaN, pv = pot(mine);
   if (Number.isFinite(pv)){ const ts = 100 * mine.pts / (2 * psTsa(mine)), rel = ts - 100 * M.lgTS(si);
     add(off, "Scoring potency", pv, `${(75 * mine.pts / mine.pos).toFixed(1)} pts / 75 on ${ts.toFixed(1)}% TS (${rel >= 0 ? "+" : ""}${rel.toFixed(1)} vs league)`, poolPct(pool, pot, pv)); }
-  for (const t of BOXT){ const lg = t.lgf ? t.lgf(pool) : 0, f = a => t.f(a, lg), v = f(mine); add(off, t.lab, v, Number.isFinite(v) ? t.t(v) : "", t.lgf ? (q => Number.isFinite(q) ? q : null)(cxPct("p3r", {k, s: si}, 0)) : poolPct(pool, f, v, t.low)); }
+  for (const t of BOXT){ const f = t.f, v = f(mine); add(off, t.lab, v, Number.isFinite(v) ? t.t(v) : "", t.rate ? (q => Number.isFinite(q) ? q : null)(cxPct(t.rate, {k, s: si}, 0)) : poolPct(pool, f, v, t.low)); }
   // shot diet from play-by-play + shot charts
   const pr = PTSETS[0].MAP.get(k * 64 + si);
   if (pr){ const PC_ = PTSETS[0].PTC, pp = (PTSETS[0].SEASON.get(si) || []).filter(r => r[PC_.pos] >= psMin(si));
@@ -1507,7 +1506,7 @@ function psTraits(k, si){
   }
   // how often he gets to the line, the rim and the mid-range (the card's percentiles)
   { const q = cxPool(si, 0), rate = (id, lab, txt) => { const v = q[id].m.get(k), pc = cxPct(id, {k, s: si}, 0); if (Number.isFinite(pc)) off.push({lab, txt: txt(100 * v), pc}); };
-    rate("ftr", "Free-throw rate", v => v.toFixed(1) + " free throws made per 100 shots"); rate("rimr", "Rim rate", v => v.toFixed(1) + "% at the rim, volume-weighted"); rate("midr", "Mid rate", v => v.toFixed(1) + "% from mid-range, volume-weighted"); }
+    rate("ftr", "Free-throw rate", v => v.toFixed(1) + " free throws made per 100 shots"); rate("rimr", "Rim rate", v => v.toFixed(1) + " makes at the rim / 75"); rate("midr", "Mid rate", v => v.toFixed(1) + " mid-range makes / 75"); }
   // defense: play-by-play events, matchup tracking, the defensive half of Chip Equity
   const dr = DPTMAP.get((k * 64 + si) * 2);
   if (dr){ const pool2 = DPTPOOL.get(si * 2) || [], dv = DEV(dr), pick = key => dv.find(x => x.key === key);
@@ -1594,7 +1593,7 @@ function psCardSec(k, si){
     <div class="ps-panel ps-box ps-r">
       <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} ${psPerLab()}</span>${psModeSeg()}</div>
       <div class="ps-stats">${st.map(cell).join("")}</div>
-      <p class="ps-foot">Career: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp.toLocaleString()} games${mx ? "<br>Rim, mid and 3P rate (his percentage there, weighted by volume) and FTr (free throws made per field goal tried) are percentiles among regulars; each needs an attempt a game (FTr: three shots a game), and 3P rate at least 50 threes (20 in the playoffs). Rim and mid leave out fast breaks." : ""}</p>
+      <p class="ps-foot">Career: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp.toLocaleString()} games${mx ? "<br>Rim, mid and 3P rate (makes there per 75 possessions) and FTr (free throws made per field goal tried) are percentiles among regulars; each needs an attempt a game (FTr: three shots a game), and 3P rate at least 50 threes (20 in the playoffs). Rim and mid leave out fast breaks." : ""}</p>
     </div>${ceP}</div>`;
 }
 function psTraitSec(k, si){
@@ -1608,7 +1607,7 @@ function psTraitSec(k, si){
       <div class="ps-panel ps-side-o"><h4><i></i>Offense</h4>${off.map(meter).join("") || `<p class="muted">No offensive data.</p>`}</div>
       <div class="ps-panel ps-side-d"><h4><i></i>Defense</h4>${def.map(meter).join("") || `<p class="muted">No defensive data.</p>`}</div>
     </div>
-    <p class="ps-foot">Percentiles among players with ${psMin(si).toLocaleString()}+ possessions in ${S[si]}. Scoring potency is points per 75 possessions weighted by true shooting relative to the league average. 3-point, rim and mid rate are his shooting percentages weighted by volume, so making a lot of them beats going 3 for 3, and he needs at least one attempt a game there (and 50 threes for 3-point rate). Shot types come from play-by-play and shot charts; matchup numbers from NBA.com tracking (2017-18 on).</p>`;
+    <p class="ps-foot">Percentiles among players with ${psMin(si).toLocaleString()}+ possessions in ${S[si]}. Scoring potency is points per 75 possessions weighted by true shooting relative to the league average. 3-point, rim and mid rate are makes per 75 possessions, so volume and accuracy both count, and he needs at least one attempt a game there (and 50 threes for 3-point rate). Shot types come from play-by-play and shot charts; matchup numbers from NBA.com tracking (2017-18 on).</p>`;
 }
 function psDyn(k, si){
   return `<section class="ps-sec" id="ps-card"><header class="ps-h"><span class="ps-k">01</span><h3>The card</h3>
@@ -1744,7 +1743,7 @@ function psCardSecPO(k, si){
     <div class="ps-panel ps-box ps-r">
       <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} playoffs ${psPerLab()}</span>${psModeSeg()}</div>
       <div class="ps-stats">${st.map(cell).join("")}</div>
-      <p class="ps-foot">Career playoffs: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp} games${mx ? "<br>Rim, mid and 3P rate (his percentage there, weighted by volume) and FTr (free throws made per field goal tried) are percentiles among regulars; each needs an attempt a game (FTr: three shots a game), and 3P rate at least 50 threes (20 in the playoffs). Rim and mid leave out fast breaks." : ""}</p>
+      <p class="ps-foot">Career playoffs: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp} games${mx ? "<br>Rim, mid and 3P rate (makes there per 75 possessions) and FTr (free throws made per field goal tried) are percentiles among regulars; each needs an attempt a game (FTr: three shots a game), and 3P rate at least 50 threes (20 in the playoffs). Rim and mid leave out fast breaks." : ""}</p>
     </div>${ceP}</div>`;
 }
 function psRunsSec(k){
@@ -1844,18 +1843,13 @@ const seasonLink = (k, s, html) => `<a href="#" class="plink" data-player="${k}"
 /* ---- season card: a compact, screenshot-ready summary at the top of a season page ---- */
 const SC_STATS = [["G","gp"],["PTS","pts"],["REB","reb"],["AST","ast"],["STL","stl"],["BLK","blk"],["TOV","tov"],["AST/TO","ato"],["MIN","min"],
   ["FG%","fgp"],["3P%","tpp"],["3PA","tpa"],["FT%","ftp"],["FTA","fta"],["TS%","ts"],["rTS","rts"],["USG%","usg"],["Rim rate","rim"],["3P rate","tpr"],["FT rate","ftr"]];
-// shot rates (3P, rim, mid) are volume-weighted percentages everywhere on the site: makes / attempts pulled toward that season's league rate by a
-// fixed number of league-average attempts (3s: 250, rim: 60, mid: 150, about where a player's own shooting outweighs luck), so 9 of 10 beats 3 of 3
-// (rim = 0-4 ft half-court shots plus putbacks; transition shots have no zone in the play-type data). FT rate = made FTs per 100 FGA.
-const K3 = 250, KRIM = 60, KMID = 150, LG_SHOT = new Map();
+// shot rates (3P, rim, mid) are makes per 75 possessions everywhere on the site, so volume and accuracy both count (rim = 0-4 ft half-court
+// shots plus putbacks; transition shots have no zone in the play-type data). FT rate = made FTs per 100 FGA.
 const SC_STYLE = new Set(["rim", "tpr", "ftr"]), SC_NEUTRAL = new Set(["tov"]);
 const PT_RIM = new Map();
 for (const [key, src] of [[0, DATA.pt], [1, DATA.ptpo]]) if (src && src.rows){ const ci = Object.fromEntries(src.cols.map((c, i) => [c, i]));
-  for (const r of src.rows){ const mk = (r[ci.rim_pts] + r[ci.putback_pts]) / 2, at = r[ci.rim_fga] + r[ci.putback_fga], kk = r[ci.s] * 2 + key;
-    PT_RIM.set((r[ci.k] * 64 + r[ci.s]) * 2 + key, [mk, at]);
-    const L = LG_SHOT.get(kk) || LG_SHOT.set(kk, {rm: 0, ra: 0, tm: 0, ta: 0}).get(kk); L.rm += mk; L.ra += at; } }
-for (let i = 0; i < P.p.length; i++){ const kk = P.s[i] * 2 + (P.t[i] ? 1 : 0), L = LG_SHOT.get(kk) || LG_SHOT.set(kk, {rm: 0, ra: 0, tm: 0, ta: 0}).get(kk); L.tm += P.fg3m[i] || 0; L.ta += P.fg3a[i] || 0; }
-const wPct = (m, a, lg, K) => a > 0 && lg > 0 ? 100 * (m + K * lg) / (a + K) : null;
+  for (const r of src.rows){ const mk = (r[ci.rim_pts] + r[ci.putback_pts]) / 2, at = r[ci.rim_fga] + r[ci.putback_fga];
+    PT_RIM.set((r[ci.k] * 64 + r[ci.s]) * 2 + key, [mk, at]); } }
 function scLine(rows){
   const a = {gp:0, sec:0, pts:0, reb:0, ast:0, stl:0, blk:0, tov:0, fg2m:0, fg2a:0, fg3m:0, fg3a:0, ftm:0, fta:0, pos:0, uw:0};
   for (const i of rows){ for (const c of ["gp","sec","pts","reb","ast","stl","blk","tov","fg2m","fg2a","fg3m","fg3a","ftm","fta","pos"]) a[c] += P[c][i] || 0; a.uw += (P.usg[i] || 0) * P.sec[i]; }
@@ -1865,8 +1859,7 @@ function scLine(rows){
   return {gp: g, min: a.sec / 60 / g, pts: a.pts / dv, reb: a.reb / dv, ast: a.ast / dv, stl: a.stl / dv, blk: a.blk / dv, tov: a.tov / dv,
     fgp: fga >= 5 * g ? 100 * (a.fg2m + a.fg3m) / fga : null, tpp: a.fg3a >= 2 * g ? 100 * a.fg3m / a.fg3a : null, tpa: a.fg3a / dv,
     ftp: a.fta >= 1.5 * g ? 100 * a.ftm / a.fta : null, fta: a.fta / dv,
-    rim: (() => { const L = rows.length && LG_SHOT.get(P.s[rows[0]] * 2 + (P.t[rows[0]] ? 1 : 0)); return rm && L && L.ra && rm[1] >= g ? wPct(rm[0], rm[1], L.rm / L.ra, KRIM) : null; })(),
-    tpr: (() => { const L = rows.length && LG_SHOT.get(P.s[rows[0]] * 2 + (P.t[rows[0]] ? 1 : 0)); return L && L.ta && a.fg3a >= Math.max(g, P.t[rows[0]] ? 20 : 50) ? wPct(a.fg3m, a.fg3a, L.tm / L.ta, K3) : null; })(),
+    rim: rm && rm[1] >= g && a.pos ? 75 * rm[0] / a.pos : null, tpr: a.pos && a.fg3a >= Math.max(g, P.t[rows[0]] ? 20 : 50) ? 75 * a.fg3m / a.pos : null,
     ftr: fga >= 50 && fga >= 3 * g ? 100 * a.ftm / fga : null, ts: ta ? 100 * a.pts / (2 * ta) : null, rts: ta ? 100 * (a.pts / (2 * ta) - M.lgTS(P.s[rows[0]])) : null, ato: a.tov ? a.ast / a.tov : null, usg: a.sec ? a.uw / a.sec : null, pos: a.pos,
     fgpRaw: fga ? 100 * (a.fg2m + a.fg3m) / fga : null, tppRaw: a.fg3a ? 100 * a.fg3m / a.fg3a : null, ftpRaw: a.fta ? 100 * a.ftm / a.fta : null};
 }
@@ -2085,7 +2078,7 @@ function seasonCard(k, s, tl, rsR, poR, myRank){
       <tbody><tr><td class="l">${plMode === "p75" ? "/75" : "Avg"}</td>${cols.map(([, c]) => `<td>${fmtS(c)}</td>`).join("")}</tr>
       <tr class="sc-rkrow"><td class="l">Rank</td>${cols.map(([, c]) => `<td>${rkS(c)}</td>`).join("")}</tr>
       <tr class="sc-pcrow"><td class="l">Pctl</td>${cols.map(([, c]) => `<td>${pcS(c)}</td>`).join("")}</tr></tbody></table>`).join("")}
-    <p class="sc-note">${t ? "Playoffs" : "Regular season"} · ${plMode === "p75" ? "per 75 poss." : "per game"} · ranks of ${pool.n} players with ${(t ? 150 : s === LATEST && INPROG ? ipFloor() : 1000).toLocaleString()}+ poss. · Chip Equity in pts per 100 · 3P rate and rim rate: makes ÷ attempts weighted by volume (pulled toward the league rate by 250 threes / 60 rim shots, so 9 of 10 beats 3 of 3; rim = half-court shots at 0-4 ft plus putbacks); FT rate: made free throws per 100 shots; rates need an attempt a game (FT rate: three shots a game; 3P rate: also 50 threes, 20 in the playoffs)</p>
+    <p class="sc-note">${t ? "Playoffs" : "Regular season"} · ${plMode === "p75" ? "per 75 poss." : "per game"} · ranks of ${pool.n} players with ${(t ? 150 : s === LATEST && INPROG ? ipFloor() : 1000).toLocaleString()}+ poss. · Chip Equity in pts per 100 · 3P rate and rim rate: makes per 75 possessions (rim = half-court shots at 0-4 ft plus putbacks); FT rate: made free throws per 100 shots; rates need an attempt a game (FT rate: three shots a game; 3P rate: also 50 threes, 20 in the playoffs)</p>
   </div>`;
 }
 function renderPlayerSeason(k, s){
@@ -2242,7 +2235,7 @@ const CX_FULL = {ttl:4,fin:6,ser:20,pts:10,ast:6,astp:14,reb:6,dreb:5,oreb:2.5,s
 const CX_SECT = [["Chip Equity",/^(ce|poce)/],["Six factors",/^(fo\d|fd\d|fot|fdt|ft_)$/],["Boards and defense",/^(reb|oreb|dreb|stl|blk|brim|int|strip|pf|dfg)$/],["With him on the floor",/^(ro|rd|oo|od|net|onoff)$/],["Shooting",/^(ts|rts|p3r|p3|p3a|p3m|p2|ftr|ft|fta|rimr|rimp|rim|midr|midp|mid)$/],["Winning",/^(ttl|fin|ser|rec|res)$/],["Playing time",/^(gp|mpg)$/]];
 const cxSect = id => (CX_SECT.find(([, re]) => re.test(id)) || ["Scoring and passing"])[0];
 const cxFull = id => CX_FULL[id] || (/^(ce\d|poce)$/.test(id) ? 5 : /^ce/.test(id) ? 4 : /^f/.test(id) ? 2 : 5);
-// percentile of a shot rate (3P, rim, mid: percentage weighted by volume; FT: makes per field goal tried) among that season's regulars (same possession floors as the ratings tables; careers: 5,000+, 500+ in the playoffs)
+// percentile of a shot rate (3P, rim, mid: makes per 75 possessions; FT: makes per field goal tried) among that season's regulars (same possession floors as the ratings tables; careers: 5,000+, 500+ in the playoffs)
 // volume needed to get a rate at all: [attempts, per game played, at least (regular season), at least (playoffs)]. The floors are the ones his
 // 3P%, RIM% and MID% need on the card, so a rate never shows without its percentage
 const RATE_MIN = {p3r: ["f3", 1, 50, 20], rimr: ["rimO", 1, 20, 10], midr: ["mid", 1, 20, 10], ftr: ["f", 3, 0, 0]};
@@ -2252,8 +2245,8 @@ function cxPool(s, ty = TYPE){ const key = s + "|" + ty; if (CX_POOL.has(key)) r
   for (let i = 0; i < P.p.length; i++) if ((s == null || P.s[i] === s) && types.includes(P.t[i])){ const e = z(P.p[i]); e.gp += P.gp[i]; e.pos += P.pos[i]; e.f3 += P.fg3a[i]; e.m3 += P.fg3m[i]; e.f += P.fg2a[i] + P.fg3a[i]; e.ft += P.ftm[i]; }
   for (const t of types){ const Z = PTSETS[t], c = Z.PTC; for (const r of s == null ? Z.PT.rows : Z.SEASON.get(s) || []){ const e = by.get(r[0]); if (!e) continue; e.rim += r[c.rim_fga] + r[c.putback_fga]; e.rimO += r[c.rim_fga]; e.rimM += (r[c.rim_pts] + r[c.putback_pts]) / 2; e.mid += r[c.mid_fga]; e.midM += r[c.mid_pts] / 2; } }
   const min = s == null ? (ty === 1 ? 500 : 5000) : ty === 1 ? 150 : s === LATEST && INPROG ? ipFloor() : 1000, out = {};
-  const wr = (m, a, K) => { let tm = 0, ta = 0; for (const e of by.values()){ tm += e[m]; ta += e[a]; } const lg = tm / ta; return e => e[a] > 0 ? (e[m] + K * lg) / (e[a] + K) : NaN; };   // makes / attempts weighted by volume
-  const F = {p3r: wr("m3", "f3", K3), ftr: e => e.ft/e.f, rimr: wr("rimM", "rim", KRIM), midr: wr("midM", "mid", KMID)};
+  const wr = m => e => 0.75 * e[m] / e.pos;      // makes per 75 possessions (x 100 where shown)
+  const F = {p3r: wr("m3"), ftr: e => e.ft/e.f, rimr: wr("rimM"), midr: wr("midM")};
   for (const id in F){ const m = new Map(), [vol, need, f0, f1] = RATE_MIN[id]; for (const [k, e] of by) if (e.pos >= min && e[vol] >= Math.max(need * e.gp, ty === 1 ? f1 : f0)){ const v = F[id](e); if (Number.isFinite(v)) m.set(k, v); } out[id] = {m, l: [...m.values()]}; }
   CX_POOL.set(key, out); return out; }
 function cxPct(id, it, ty = TYPE){ const q = cxPool(it.s, ty)[id], v = q.m.get(it.k); if (v == null || q.l.length < 20) return NaN; let lo = 0, eq = -1; for (const x of q.l){ if (x < v) lo++; else if (x === v) eq++; }
@@ -2283,7 +2276,7 @@ function cxDraw(){
     <div class="cx-tabs" role="group" aria-label="Stat group">${tabs.map(([t, l]) => `<button type="button" data-cxt="${t}" aria-pressed="${CX_TAB === t}">${l}</button>`).join("")}</div>
     <div class="cx-mode"><div class="seg sm" role="group" aria-label="Rate"><button type="button" data-cxm="p75" aria-pressed="${cmMode === "p75"}">Per 75</button><button type="button" data-cxm="pg" aria-pressed="${cmMode === "pg"}">Per game</button></div><button type="button" class="btn cx-b" id="cx-fs">${box.classList.contains("cx-full") ? "✕" : "Full screen"}</button></div>
     ${body ? `<table class="cx-t${CX_TAB === "six" ? " cx-6" : ""}"><colgroup>${many ? `<col class="cx-lk">${"<col>".repeat(N)}` : `<col class="cx-k"><col><col class="cx-k">`}</colgroup><tbody>${body}</tbody></table>` : `<div class="msg">${none}</div>`}
-    <div class="cx-ft"><b>NBA <span>Chip Equity</span></b><small>${typeName()}${CX_TAB === "six" ? " · points per 100 from each factor" : cmMode === "p75" ? " · per 75 possessions" : " · per game"}${CX_TAB === "all" || CX_TAB === "off" || CX_TAB === "def" ? "<span>" + (many ? "Full bar = best of the group" : "Longer bar = bigger lead") + " · rORtg / rDRtg = team rating with him on vs. league · factors in points per 100 · rim and mid leave out fast breaks · 3PR, rim and mid rate = percentage weighted by volume, FTr = free throws made per field goal tried, all as percentiles among regulars with an attempt a game (FTr: three shots a game) and 50 threes for 3PR, 20 in the playoffs</span>" : ""}</small></div>`;
+    <div class="cx-ft"><b>NBA <span>Chip Equity</span></b><small>${typeName()}${CX_TAB === "six" ? " · points per 100 from each factor" : cmMode === "p75" ? " · per 75 possessions" : " · per game"}${CX_TAB === "all" || CX_TAB === "off" || CX_TAB === "def" ? "<span>" + (many ? "Full bar = best of the group" : "Longer bar = bigger lead") + " · rORtg / rDRtg = team rating with him on vs. league · factors in points per 100 · rim and mid leave out fast breaks · 3PR, rim and mid rate = makes per 75 possessions, FTr = free throws made per field goal tried, all as percentiles among regulars with an attempt a game (FTr: three shots a game) and 50 threes for 3PR, 20 in the playoffs</span>" : ""}</small></div>`;
   box.querySelectorAll("[data-cxt]").forEach(b => b.onclick = () => { CX_TAB = b.dataset.cxt; cxDraw(); });
   box.querySelectorAll("[data-cxm]").forEach(b => b.onclick = () => { cmMode = b.dataset.cxm; for (const [i, m] of [["cm-pg","pg"],["cm-75","p75"]]) document.getElementById(i).setAttribute("aria-pressed", String(m === cmMode)); cxDraw(); });
   box.style.setProperty("--n", Math.max(12, box.querySelectorAll(".cx-t tr:not(.cx-s):not(.cx-txt)").length + box.querySelectorAll(".cx-big").length*.6));
