@@ -1494,7 +1494,7 @@ function psTraits(k, si){
   const potMin = si === LATEST && INPROG ? 60 : 200, pot = a => psTsa(a) >= potMin ? (75 * a.pts / a.pos) * ((a.pts / (2 * psTsa(a))) / lgTs) : NaN, pv = pot(mine);
   if (Number.isFinite(pv)){ const ts = 100 * mine.pts / (2 * psTsa(mine)), rel = ts - 100 * lgTs;
     add(off, "Scoring potency", pv, `${(75 * mine.pts / mine.pos).toFixed(1)} pts / 75 on ${ts.toFixed(1)}% TS (${rel >= 0 ? "+" : ""}${rel.toFixed(1)} vs league)`, poolPct(pool, pot, pv)); }
-  for (const t of BOXT){ const lg = t.lgf ? t.lgf(pool) : 0, f = a => t.f(a, lg), v = f(mine); add(off, t.lab, v, Number.isFinite(v) ? t.t(v) : "", (q => Number.isFinite(q) ? q : poolPct(pool, f, v, t.low))(t.lgf ? cxPct("p3r", {k, s: si}, 0) : NaN)); }
+  for (const t of BOXT){ const lg = t.lgf ? t.lgf(pool) : 0, f = a => t.f(a, lg), v = f(mine); add(off, t.lab, v, Number.isFinite(v) ? t.t(v) : "", t.lgf ? (q => Number.isFinite(q) ? q : null)(cxPct("p3r", {k, s: si}, 0)) : poolPct(pool, f, v, t.low)); }
   // shot diet from play-by-play + shot charts
   const pr = PTSETS[0].MAP.get(k * 64 + si);
   if (pr){ const PC_ = PTSETS[0].PTC, pp = (PTSETS[0].SEASON.get(si) || []).filter(r => r[PC_.pos] >= psMin(si));
@@ -1594,7 +1594,7 @@ function psCardSec(k, si){
     <div class="ps-panel ps-box ps-r">
       <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} ${psPerLab()}</span>${psModeSeg()}</div>
       <div class="ps-stats">${st.map(cell).join("")}</div>
-      <p class="ps-foot">Career: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp.toLocaleString()} games${mx ? "<br>Rim, mid and 3P rate (his percentage there, weighted by volume) and FTr (free throws made per field goal tried) are percentiles among regulars. Rim and mid leave out fast breaks." : ""}</p>
+      <p class="ps-foot">Career: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp.toLocaleString()} games${mx ? "<br>Rim, mid and 3P rate (his percentage there, weighted by volume) and FTr (free throws made per field goal tried) are percentiles among regulars; each needs an attempt a game (FTr: three shots a game). Rim and mid leave out fast breaks." : ""}</p>
     </div>${ceP}</div>`;
 }
 function psTraitSec(k, si){
@@ -1608,7 +1608,7 @@ function psTraitSec(k, si){
       <div class="ps-panel ps-side-o"><h4><i></i>Offense</h4>${off.map(meter).join("") || `<p class="muted">No offensive data.</p>`}</div>
       <div class="ps-panel ps-side-d"><h4><i></i>Defense</h4>${def.map(meter).join("") || `<p class="muted">No defensive data.</p>`}</div>
     </div>
-    <p class="ps-foot">Percentiles among players with ${psMin(si).toLocaleString()}+ possessions in ${S[si]}. Scoring potency is points per 75 possessions weighted by true shooting relative to the league average. 3-point, rim and mid rate are his shooting percentages weighted by volume, so making a lot of them beats going 3 for 3. Shot types come from play-by-play and shot charts; matchup numbers from NBA.com tracking (2017-18 on).</p>`;
+    <p class="ps-foot">Percentiles among players with ${psMin(si).toLocaleString()}+ possessions in ${S[si]}. Scoring potency is points per 75 possessions weighted by true shooting relative to the league average. 3-point, rim and mid rate are his shooting percentages weighted by volume, so making a lot of them beats going 3 for 3, and he needs at least one attempt a game there. Shot types come from play-by-play and shot charts; matchup numbers from NBA.com tracking (2017-18 on).</p>`;
 }
 function psDyn(k, si){
   return `<section class="ps-sec" id="ps-card"><header class="ps-h"><span class="ps-k">01</span><h3>The card</h3>
@@ -1744,7 +1744,7 @@ function psCardSecPO(k, si){
     <div class="ps-panel ps-box ps-r">
       <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} playoffs ${psPerLab()}</span>${psModeSeg()}</div>
       <div class="ps-stats">${st.map(cell).join("")}</div>
-      <p class="ps-foot">Career playoffs: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp} games${mx ? "<br>Rim, mid and 3P rate (his percentage there, weighted by volume) and FTr (free throws made per field goal tried) are percentiles among regulars. Rim and mid leave out fast breaks." : ""}</p>
+      <p class="ps-foot">Career playoffs: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp} games${mx ? "<br>Rim, mid and 3P rate (his percentage there, weighted by volume) and FTr (free throws made per field goal tried) are percentiles among regulars; each needs an attempt a game (FTr: three shots a game). Rim and mid leave out fast breaks." : ""}</p>
     </div>${ceP}</div>`;
 }
 function psRunsSec(k){
@@ -1865,9 +1865,9 @@ function scLine(rows){
   return {gp: g, min: a.sec / 60 / g, pts: a.pts / dv, reb: a.reb / dv, ast: a.ast / dv, stl: a.stl / dv, blk: a.blk / dv, tov: a.tov / dv,
     fgp: fga >= 5 * g ? 100 * (a.fg2m + a.fg3m) / fga : null, tpp: a.fg3a >= 2 * g ? 100 * a.fg3m / a.fg3a : null, tpa: a.fg3a / dv,
     ftp: a.fta >= 1.5 * g ? 100 * a.ftm / a.fta : null, fta: a.fta / dv,
-    rim: (() => { const L = rows.length && LG_SHOT.get(P.s[rows[0]] * 2 + (P.t[rows[0]] ? 1 : 0)); return rm && L && L.ra ? wPct(rm[0], rm[1], L.rm / L.ra, KRIM) : null; })(),
-    tpr: (() => { const L = rows.length && LG_SHOT.get(P.s[rows[0]] * 2 + (P.t[rows[0]] ? 1 : 0)); return L && L.ta ? wPct(a.fg3m, a.fg3a, L.tm / L.ta, K3) : null; })(),
-    ftr: fga >= 50 ? 100 * a.ftm / fga : null, ts: ta ? 100 * a.pts / (2 * ta) : null, rts: ta ? 100 * (a.pts / (2 * ta) - M.lgTS(P.s[rows[0]])) : null, ato: a.tov ? a.ast / a.tov : null, usg: a.sec ? a.uw / a.sec : null, pos: a.pos,
+    rim: (() => { const L = rows.length && LG_SHOT.get(P.s[rows[0]] * 2 + (P.t[rows[0]] ? 1 : 0)); return rm && L && L.ra && rm[1] >= g ? wPct(rm[0], rm[1], L.rm / L.ra, KRIM) : null; })(),
+    tpr: (() => { const L = rows.length && LG_SHOT.get(P.s[rows[0]] * 2 + (P.t[rows[0]] ? 1 : 0)); return L && L.ta && a.fg3a >= g ? wPct(a.fg3m, a.fg3a, L.tm / L.ta, K3) : null; })(),
+    ftr: fga >= 50 && fga >= 3 * g ? 100 * a.ftm / fga : null, ts: ta ? 100 * a.pts / (2 * ta) : null, rts: ta ? 100 * (a.pts / (2 * ta) - M.lgTS(P.s[rows[0]])) : null, ato: a.tov ? a.ast / a.tov : null, usg: a.sec ? a.uw / a.sec : null, pos: a.pos,
     fgpRaw: fga ? 100 * (a.fg2m + a.fg3m) / fga : null, tppRaw: a.fg3a ? 100 * a.fg3m / a.fg3a : null, ftpRaw: a.fta ? 100 * a.ftm / a.fta : null};
 }
 const SC_POOL = new Map();
@@ -2085,7 +2085,7 @@ function seasonCard(k, s, tl, rsR, poR, myRank){
       <tbody><tr><td class="l">${plMode === "p75" ? "/75" : "Avg"}</td>${cols.map(([, c]) => `<td>${fmtS(c)}</td>`).join("")}</tr>
       <tr class="sc-rkrow"><td class="l">Rank</td>${cols.map(([, c]) => `<td>${rkS(c)}</td>`).join("")}</tr>
       <tr class="sc-pcrow"><td class="l">Pctl</td>${cols.map(([, c]) => `<td>${pcS(c)}</td>`).join("")}</tr></tbody></table>`).join("")}
-    <p class="sc-note">${t ? "Playoffs" : "Regular season"} · ${plMode === "p75" ? "per 75 poss." : "per game"} · ranks of ${pool.n} players with ${(t ? 150 : s === LATEST && INPROG ? ipFloor() : 1000).toLocaleString()}+ poss. · Chip Equity in pts per 100 · 3P rate and rim rate: makes ÷ attempts weighted by volume (pulled toward the league rate by 250 threes / 60 rim shots, so 9 of 10 beats 3 of 3; rim = half-court shots at 0-4 ft plus putbacks); FT rate: made free throws per 100 shots;</p>
+    <p class="sc-note">${t ? "Playoffs" : "Regular season"} · ${plMode === "p75" ? "per 75 poss." : "per game"} · ranks of ${pool.n} players with ${(t ? 150 : s === LATEST && INPROG ? ipFloor() : 1000).toLocaleString()}+ poss. · Chip Equity in pts per 100 · 3P rate and rim rate: makes ÷ attempts weighted by volume (pulled toward the league rate by 250 threes / 60 rim shots, so 9 of 10 beats 3 of 3; rim = half-court shots at 0-4 ft plus putbacks); FT rate: made free throws per 100 shots; rates need an attempt a game (FT rate: three shots a game)</p>
   </div>`;
 }
 function renderPlayerSeason(k, s){
@@ -2243,15 +2243,17 @@ const CX_SECT = [["Chip Equity",/^(ce|poce)/],["Six factors",/^(fo\d|fd\d|fot|fd
 const cxSect = id => (CX_SECT.find(([, re]) => re.test(id)) || ["Scoring and passing"])[0];
 const cxFull = id => CX_FULL[id] || (/^(ce\d|poce)$/.test(id) ? 5 : /^ce/.test(id) ? 4 : /^f/.test(id) ? 2 : 5);
 // percentile of a shot rate (3P, rim, mid: percentage weighted by volume; FT: makes per field goal tried) among that season's regulars (same possession floors as the ratings tables; careers: 5,000+, 500+ in the playoffs)
+// volume needed to get a rate at all, per game played: one 3 / rim / mid-range attempt; free-throw rate, three field-goal attempts
+const RATE_MIN = {p3r: ["f3", 1], rimr: ["rim", 1], midr: ["mid", 1], ftr: ["f", 3]};
 const CX_POOL = new Map();
 function cxPool(s, ty = TYPE){ const key = s + "|" + ty; if (CX_POOL.has(key)) return CX_POOL.get(key);
-  const types = ty === 2 ? [0, 1] : [ty], by = new Map(), z = k => by.get(k) || by.set(k, {pos:0, f3:0, m3:0, f:0, ft:0, rim:0, rimM:0, mid:0, midM:0}).get(k);
-  for (let i = 0; i < P.p.length; i++) if ((s == null || P.s[i] === s) && types.includes(P.t[i])){ const e = z(P.p[i]); e.pos += P.pos[i]; e.f3 += P.fg3a[i]; e.m3 += P.fg3m[i]; e.f += P.fg2a[i] + P.fg3a[i]; e.ft += P.ftm[i]; }
+  const types = ty === 2 ? [0, 1] : [ty], by = new Map(), z = k => by.get(k) || by.set(k, {gp:0, pos:0, f3:0, m3:0, f:0, ft:0, rim:0, rimM:0, mid:0, midM:0}).get(k);
+  for (let i = 0; i < P.p.length; i++) if ((s == null || P.s[i] === s) && types.includes(P.t[i])){ const e = z(P.p[i]); e.gp += P.gp[i]; e.pos += P.pos[i]; e.f3 += P.fg3a[i]; e.m3 += P.fg3m[i]; e.f += P.fg2a[i] + P.fg3a[i]; e.ft += P.ftm[i]; }
   for (const t of types){ const Z = PTSETS[t], c = Z.PTC; for (const r of s == null ? Z.PT.rows : Z.SEASON.get(s) || []){ const e = by.get(r[0]); if (!e) continue; e.rim += r[c.rim_fga] + r[c.putback_fga]; e.rimM += (r[c.rim_pts] + r[c.putback_pts]) / 2; e.mid += r[c.mid_fga]; e.midM += r[c.mid_pts] / 2; } }
   const min = s == null ? (ty === 1 ? 500 : 5000) : ty === 1 ? 150 : s === LATEST && INPROG ? ipFloor() : 1000, out = {};
   const wr = (m, a, K) => { let tm = 0, ta = 0; for (const e of by.values()){ tm += e[m]; ta += e[a]; } const lg = tm / ta; return e => e[a] > 0 ? (e[m] + K * lg) / (e[a] + K) : NaN; };   // makes / attempts weighted by volume
   const F = {p3r: wr("m3", "f3", K3), ftr: e => e.ft/e.f, rimr: wr("rimM", "rim", KRIM), midr: wr("midM", "mid", KMID)};
-  for (const id in F){ const m = new Map(); for (const [k, e] of by) if (e.pos >= min){ const v = F[id](e); if (Number.isFinite(v)) m.set(k, v); } out[id] = {m, l: [...m.values()]}; }
+  for (const id in F){ const m = new Map(), [vol, need] = RATE_MIN[id]; for (const [k, e] of by) if (e.pos >= min && e[vol] >= need * e.gp){ const v = F[id](e); if (Number.isFinite(v)) m.set(k, v); } out[id] = {m, l: [...m.values()]}; }
   CX_POOL.set(key, out); return out; }
 function cxPct(id, it, ty = TYPE){ const q = cxPool(it.s, ty)[id], v = q.m.get(it.k); if (v == null || q.l.length < 20) return NaN; let lo = 0, eq = -1; for (const x of q.l){ if (x < v) lo++; else if (x === v) eq++; }
   return Math.max(1, Math.min(99, Math.round(100*(lo + eq/2)/(q.l.length - 1)))); }
@@ -2280,7 +2282,7 @@ function cxDraw(){
     <div class="cx-tabs" role="group" aria-label="Stat group">${tabs.map(([t, l]) => `<button type="button" data-cxt="${t}" aria-pressed="${CX_TAB === t}">${l}</button>`).join("")}</div>
     <div class="cx-mode"><div class="seg sm" role="group" aria-label="Rate"><button type="button" data-cxm="p75" aria-pressed="${cmMode === "p75"}">Per 75</button><button type="button" data-cxm="pg" aria-pressed="${cmMode === "pg"}">Per game</button></div><button type="button" class="btn cx-b" id="cx-fs">${box.classList.contains("cx-full") ? "✕" : "Full screen"}</button></div>
     ${body ? `<table class="cx-t${CX_TAB === "six" ? " cx-6" : ""}"><colgroup>${many ? `<col class="cx-lk">${"<col>".repeat(N)}` : `<col class="cx-k"><col><col class="cx-k">`}</colgroup><tbody>${body}</tbody></table>` : `<div class="msg">${none}</div>`}
-    <div class="cx-ft"><b>NBA <span>Chip Equity</span></b><small>${typeName()}${CX_TAB === "six" ? " · points per 100 from each factor" : cmMode === "p75" ? " · per 75 possessions" : " · per game"}${CX_TAB === "all" || CX_TAB === "off" || CX_TAB === "def" ? "<span>" + (many ? "Full bar = best of the group" : "Longer bar = bigger lead") + " · rORtg / rDRtg = team rating with him on vs. league · factors in points per 100 · rim and mid leave out fast breaks · 3PR, rim and mid rate = percentage weighted by volume, FTr = free throws made per field goal tried, all as percentiles among regulars</span>" : ""}</small></div>`;
+    <div class="cx-ft"><b>NBA <span>Chip Equity</span></b><small>${typeName()}${CX_TAB === "six" ? " · points per 100 from each factor" : cmMode === "p75" ? " · per 75 possessions" : " · per game"}${CX_TAB === "all" || CX_TAB === "off" || CX_TAB === "def" ? "<span>" + (many ? "Full bar = best of the group" : "Longer bar = bigger lead") + " · rORtg / rDRtg = team rating with him on vs. league · factors in points per 100 · rim and mid leave out fast breaks · 3PR, rim and mid rate = percentage weighted by volume, FTr = free throws made per field goal tried, all as percentiles among regulars with an attempt a game (FTr: three shots a game)</span>" : ""}</small></div>`;
   box.querySelectorAll("[data-cxt]").forEach(b => b.onclick = () => { CX_TAB = b.dataset.cxt; cxDraw(); });
   box.querySelectorAll("[data-cxm]").forEach(b => b.onclick = () => { cmMode = b.dataset.cxm; for (const [i, m] of [["cm-pg","pg"],["cm-75","p75"]]) document.getElementById(i).setAttribute("aria-pressed", String(m === cmMode)); cxDraw(); });
   box.style.setProperty("--n", Math.max(12, box.querySelectorAll(".cx-t tr:not(.cx-s):not(.cx-txt)").length + box.querySelectorAll(".cx-big").length*.6));
@@ -2690,7 +2692,12 @@ wvTeam.addEventListener("change", () => { if (!wvTeam.value) return; WV.ab = wvT
 // ---- game dates: stretch/<season>.bin has every regular-season stint with its date (the same stints as the lineup files);
 // stretch/days.json has each season's first and last day. Playoff stints carry no date, so a postseason counts whole or not at all.
 let WVDAYS = null, WVDAYS_P = null; const WVF = new Map();
-const loadWvDays = () => WVDAYS_P || (WVDAYS_P = fetch("stretch/days.json", {cache: "no-cache"}).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(j => { WVDAYS = j; }));
+const loadWvDays = () => WVDAYS_P || (WVDAYS_P = fetch("stretch/days.json", {cache: "no-cache"}).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(async j => { WVPO = await fetch("po/days.json", {cache: "no-cache"}).then(r => r.ok ? r.json() : {}).catch(() => ({})); WVDAYS = j; }));
+// playoff games one by one (dist/po, wowy/po_games.py): a team's five-man rows between two days, like its rows in the lineup file
+let WVPO = {}; const WVPF = new Map(), loadWvPo = x => fetch(`po/${S[x]}.json`, {cache: "no-cache"}).then(r => { if (!r.ok) throw new Error("no playoff dates for " + S[x]); return r.json(); }).then(j => WVPF.set(x, j));
+function wvPoDated(F, i, lo, hi){ const m = new Map();
+  for (const q of F.r[i] || []){ const d = F.d[q[0]]; if (d < lo || d > hi) continue; const key = q.slice(1, 6).join("."), v = m.get(key) || m.set(key, [...q.slice(1, 6), 0, 0, 0, 0, 0]).get(key); for (let j = 5; j < 10; j++) v[j] += q[j + 1]; }
+  return [...m.values()]; }
 const wvIso = d => new Date(d * 864e5).toISOString().slice(0, 10), wvDay = d => new Date(d * 864e5).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric", timeZone: "UTC"});
 // five-man rows for one team between two days, summed like the lineup files (-1 = a player with under 150 possessions that season)
 function wvDated(F, i, lo, hi){
@@ -2737,7 +2744,7 @@ function renderWowy(){
   const tn = FO != null ? `${esc(DATA.names[FO])}'s teams` : esc(teamName(ab, s));
   const T_ = WV.t, tLab = ["regular season", "playoffs", "regular season + playoffs"][T_];
   const tSeg = `<div class="seg" role="group" aria-label="Games">${["Regular season", "Playoffs", "Cumulative"].map((l, i) => `<button data-wvt="${i}" aria-pressed="${T_ === i}">${l}</button>`).join("")}</div>`;
-  const bindT = () => wvOut.querySelectorAll("[data-wvt]").forEach(b => b.onclick = () => { WV.t = +b.dataset.wvt; WV.min = null; WV.more = 0; renderWowy(); });
+  const bindT = () => wvOut.querySelectorAll("[data-wvt]").forEach(b => b.onclick = () => { if (WV.t !== +b.dataset.wvt) WV.d0 = WV.d1 = null; WV.t = +b.dataset.wvt; WV.min = null; WV.more = 0; renderWowy(); });
   const mergeE = ty => { const tt = [0, 0, 0], mp = new Map(); let any = false;
     for (const x of SR) for (const i of aisOf(x, ty)){ const q = WOWY[`${x}|${i}|${ty}`]; if (!q) continue; any = true; for (let j = 0; j < 3; j++) tt[j] += q[0][j];
       for (const y of q[1]){ const z = mp.get(y[0]) || mp.set(y[0], [y[0], 0, 0, 0, 0]).get(y[0]); for (let j = 1; j < 5; j++) z[j] += y[j] || 0; } }
@@ -2749,20 +2756,22 @@ function renderWowy(){
     for (const q of [e0, e1]) if (q){ for (let j = 0; j < 3; j++) tt[j] += q[0][j]; for (const x of q[1]){ const y = pm.get(x[0]) || pm.set(x[0], [x[0], 0, 0, 0, 0]).get(x[0]); for (let j = 1; j < 5; j++) y[j] += x[j] || 0; } }
     e = [tt, [...pm.values()].sort((a, b) => b[1] - a[1])];
   }
-  // the date slider: every regular-season day in the span, off-seasons squeezed out
-  const TL = SR.filter(x => WVDAYS[S[x]] && (FO == null || folAt(x).length)).map(x => ({x, a: WVDAYS[S[x]][0], b: WVDAYS[S[x]][1]})); let TN = 0; for (const q of TL){ q.p = TN; TN += q.b - q.a + 1; }
+  // the date slider: every day of the regular season, the team's playoff run or both, off-seasons squeezed out
+  const poD = x => { const g = (WVPO[S[x]] || {}), w = aisOf(x, 1).map(i => g[i]).filter(Boolean); return w.length ? [Math.min(...w.map(z => z[0])), Math.max(...w.map(z => z[1]))] : null; };
+  const TL = SR.filter(x => T_ === 1 ? poD(x) : WVDAYS[S[x]] && (FO == null || folAt(x).length)).map(x => { const R_ = WVDAYS[S[x]] || [0, 0], Q_ = T_ ? poD(x) : null; return {x, a: T_ === 1 ? Q_[0] : R_[0], b: Q_ ? Q_[1] : R_[1], ra: R_[0], rb: R_[1], q: Q_}; }); let TN = 0; for (const q of TL){ q.p = TN; TN += q.b - q.a + 1; }
   const dayAt = p => { const q = TL.filter(z => z.p <= p).pop(); return q.a + p - q.p; }, posOf = (d, up) => { for (const q of TL) if (d <= q.b) return d >= q.a ? q.p + d - q.a : up ? q.p : Math.max(0, q.p - 1); return TN - 1; };
-  const hasTL = T_ !== 1 && TL.length > 0, p0 = hasTL && WV.d0 != null ? posOf(WV.d0, true) : 0, p1 = hasTL && WV.d1 != null ? Math.max(p0, posOf(WV.d1, false)) : TN - 1, CUT = hasTL && (p0 > 0 || p1 < TN - 1);
+  const hasTL = TL.length > 0, p0 = hasTL && WV.d0 != null ? posOf(WV.d0, true) : 0, p1 = hasTL && WV.d1 != null ? Math.max(p0, posOf(WV.d1, false)) : TN - 1, CUT = hasTL && (p0 > 0 || p1 < TN - 1);
   const D0_ = CUT ? dayAt(p0) : 0, D1_ = CUT ? dayAt(p1) : 99999;
   if (CUT) span = `${wvDay(D0_)} to ${wvDay(D1_)}`;
-  const poIn = x => { if (!CUT) return true; const q = TL.find(z => z.x === x); return !!q && D0_ <= q.b && D1_ >= q.b; };
-  const cutS = x => { const q = CUT && TL.find(z => z.x === x); return !!q && (D0_ > q.a || D1_ < q.b); }, outS = x => { const q = CUT && TL.find(z => z.x === x); return !!q && (D0_ > q.b || D1_ < q.a); };
-  const dated = x => T_ !== 1 && !outS(x) && (cutS(x) || (FO != null && folAt(x).length > 1));
+  const tl = x => CUT ? TL.find(z => z.x === x) : null;
+  // which part of a season's two halves the dates keep: none, some or all
+  const cutS = x => { const q = tl(x); return !!q && (D0_ > q.ra || D1_ < q.rb); }, outS = x => { const q = tl(x); return !!q && (D0_ > q.rb || D1_ < q.ra); };
+  const poIn = x => { const q = tl(x); return !CUT || !!(q && q.q && D0_ <= q.q[1] && D1_ >= q.q[0]); }, cutP = x => { const q = tl(x); return !!(q && q.q) && poIn(x) && (D0_ > q.q[0] || D1_ < q.q[1]); };
+  const dated = x => T_ !== 1 && !outS(x) && (cutS(x) || (FO != null && folAt(x).length > 1)), datedP = x => T_ !== 0 && cutP(x);
   const slider = !hasTL ? "" : `<div class="wvx-dt"><div class="wvx-dth"><span class="ps-tag">Dates</span><b id="wv-dl">${wvDay(dayAt(p0))} – ${wvDay(dayAt(p1))}</b>${CUT ? `<button type="button" class="btn" id="wv-dall">Reset</button>` : ""}</div>
       <div class="wvx-sl" style="--a:${100 * p0 / Math.max(1, TN - 1)}%;--b:${100 * p1 / Math.max(1, TN - 1)}%"><i class="wvx-slt"></i>${TL.slice(1).map(q => `<u style="left:${100 * q.p / TN}%"></u>`).join("")}<input type="range" id="wv-r0" min="0" max="${TN - 1}" value="${p0}" aria-label="First day" aria-valuetext="${wvDay(dayAt(p0))}"><input type="range" id="wv-r1" min="0" max="${TN - 1}" value="${p1}" aria-label="Last day" aria-valuetext="${wvDay(dayAt(p1))}"></div>
       ${TL.length > 1 ? `<div class="wvx-slx">${TL.map(q => `<span style="flex:${q.b - q.a + 1}">${TL.length <= 9 ? `’${S[q.x].slice(-2)}` : ""}</span>`).join("")}</div>` : ""}
-      <div class="wvx-dti"><label>From <input type="date" id="wv-i0" min="${wvIso(TL[0].a)}" max="${wvIso(TL[TL.length - 1].b)}" value="${wvIso(dayAt(p0))}"></label><label>To <input type="date" id="wv-i1" min="${wvIso(TL[0].a)}" max="${wvIso(TL[TL.length - 1].b)}" value="${wvIso(dayAt(p1))}"></label></div>
-      ${CUT && T_ === 2 ? `<p class="note">A postseason counts in full when the dates run through the end of its regular season: ${SR.filter(x => poIn(x) && aisOf(x, 1).some(i => WOWY[`${x}|${i}|1`])).map(x => S[x]).join(", ") || "none here"}.</p>` : ""}</div>`;
+      <div class="wvx-dti"><label>From <input type="date" id="wv-i0" min="${wvIso(TL[0].a)}" max="${wvIso(TL[TL.length - 1].b)}" value="${wvIso(dayAt(p0))}"></label><label>To <input type="date" id="wv-i1" min="${wvIso(TL[0].a)}" max="${wvIso(TL[TL.length - 1].b)}" value="${wvIso(dayAt(p1))}"></label></div></div>`;
   const spans = FO != null ? wvFolSpans(FO) : [];
   const folBar = FO == null ? "" : `<section class="ps-panel wvx-tools wvx-fol"><div class="wvx-tg"><span class="ps-tag">Teams</span><div class="wvx-runs">${folRuns.map(r => `<span>${logoImg(AB(r.i), r.s1)}<b>${esc(AB(r.i))}</b> ${yrSpan(r.s0, r.s1)}</span>`).join("")}</div></div>${spans.length ? `<div class="wvx-tg"><span class="ps-tag">Jump to</span>${spans.map(([l, a, b]) => `<button type="button" class="btn${a === s0 && b === s ? " on" : ""}" data-wvsp="${a}|${b}">${esc(l)} <small>${yrSpan(a, b)}</small></button>`).join("")}</div>` : ""}</section>`;
   const bindD = () => {
@@ -2779,14 +2788,14 @@ function renderWowy(){
     const al = document.getElementById("wv-dall"); if (al) al.onclick = () => set(0, TN - 1); };
   if (FO != null && !folRuns.length && !e){ wvOut.innerHTML = `<div class="ps wvx">${folBar}<div class="msg">${esc(DATA.names[FO])} has no play-by-play minutes in ${span}. Change the seasons${spans.length ? " or jump to one of his spans" : ""}.</div></div>`; bindD(); return; }
   if (!e){ wvOut.innerHTML = `<div class="box">${tSeg}<div class="msg">No ${tLab} play-by-play for ${tn} in ${span}${T_ === 1 ? ` (they didn't make the playoffs${multi ? " in those seasons" : ", or the playoffs haven't started"})` : ""}.</div></div>`; bindT(); return; }
-  const needF = SR.filter(x => dated(x) && !WVF.has(x));
-  if (needF.length){ const msg = document.getElementById("wv-dl"); if (msg) msg.textContent = "Loading game dates…"; else wvOut.innerHTML = `<div class="msg">Loading game dates…</div>`;
-    Promise.all(needF.map(x => STRETCH.load(x).then(F => WVF.set(x, F)))).then(() => { if (current === "wowy") renderWowy(); }).catch(er => { WV.d0 = WV.d1 = null; wvOut.innerHTML = `<div class="msg">Couldn't load the dated games (${esc(er.message || "failed")}). Try again.</div>`; }); return; }
+  const needF = SR.filter(x => dated(x) && !WVF.has(x)), needP = SR.filter(x => datedP(x) && !WVPF.has(x));
+  if (needF.length || needP.length){ const msg = document.getElementById("wv-dl"); if (msg) msg.textContent = "Loading game dates…"; else wvOut.innerHTML = `<div class="msg">Loading game dates…</div>`;
+    Promise.all(needF.map(x => STRETCH.load(x).then(F => WVF.set(x, F))).concat(needP.map(loadWvPo))).then(() => { if (current === "wowy") renderWowy(); }).catch(er => { WV.d0 = WV.d1 = null; wvOut.innerHTML = `<div class="msg">Couldn't load the dated games (${esc(er.message || "failed")}). Try again.</div>`; }); return; }
   const need = SR.filter(x => !LU.has(x) && !LU_ERR.has(x));
   if (need.length){ wvOut.innerHTML = `<div class="msg">Loading ${need.length > 1 ? need.length + " seasons of" : S[need[0]]} lineups…</div>`; Promise.all(need.map(loadLineups)).then(() => { if (current === "wowy") renderWowy(); }); return; }
   const L = [], LS = new WeakMap(), kAt = new Map(); for (const x of SR){ const Lx = LU.get(x) || {}, F = dated(x) ? WVF.get(x) : null, ten = F && FO != null && folAt(x).length > 1 ? wvTenure(F, FO) : null;
-    for (const ty of (T_ === 2 ? [0, 1] : [T_])){ if (ty ? !poIn(x) && T_ === 2 : outS(x)) continue;
-      for (const i of aisOf(x, ty)){ let r; if (!ty && F){ const w = ten ? ten.find(z => z.t === i) : {lo: 0, hi: 99999}; r = w ? wvDated(F, i, Math.max(w.lo, D0_), Math.min(w.hi, D1_)) : null; } else r = Lx[`${i}|${ty}`];
+    for (const ty of (T_ === 2 ? [0, 1] : [T_])){ if (ty ? !poIn(x) : outS(x)) continue;
+      for (const i of aisOf(x, ty)){ let r; if (!ty && F){ const w = ten ? ten.find(z => z.t === i) : {lo: 0, hi: 99999}; r = w ? wvDated(F, i, Math.max(w.lo, D0_), Math.min(w.hi, D1_)) : null; } else if (ty && datedP(x)) r = wvPoDated(WVPF.get(x), i, D0_, D1_); else r = Lx[`${i}|${ty}`];
         if (r) for (const q of r){ L.push(q); LS.set(q, x); for (let j = 0; j < 5; j++) if (q[j] >= 0) kAt.set(q[j], [x, AB(i)]); } } } }
   const bad = SR.find(x => LU_ERR.has(x));
   if (!L.length && CUT){ wvOut.innerHTML = `<div class="ps wvx">${folBar}<section class="ps-panel wvx-tools">${slider}</section><div class="msg">No games for ${tn} between those dates.</div></div>`; bindD(); return; }
@@ -2821,7 +2830,7 @@ function renderWowy(){
   const WVX = {max: 10, hero: null};
   const wvxSort = units => `<div class="wvx-sort"><span class="ps-tag">Sort</span><div class="seg sm" role="group" aria-label="Sort">${[["p", "Poss"], ["n", "Net"], ["o", "Off"], ["d", "Def"]].concat(units ? [["w", "Swing"]] : []).map(([k2, l]) => `<button type="button" data-wvs="${k2}" aria-pressed="${WV.sort === k2}">${l}</button>`).join("")}</div></div>`;
   // the sample, repeated right above the results so a phone screenshot of them says what they cover
-  const wvxSample = min => { const pos = SR.filter(x => T_ && (T_ === 1 || poIn(x)) && aisOf(x, 1).some(i => WOWY[`${x}|${i}|1`])).map(x => "’" + S[x].slice(-2)), po = !T_ ? "Regular season" : T_ === 1 ? "Playoffs only" : !pos.length ? "Regular season, no playoffs in this range" : `Regular season + ${SR.length > 1 ? (pos.length > 4 ? `${pos.length} postseasons` : pos.join(", ") + " playoffs") : "playoffs"}`;
+  const wvxSample = min => { const pos = SR.filter(x => T_ && poIn(x) && aisOf(x, 1).some(i => WOWY[`${x}|${i}|1`])).map(x => "’" + S[x].slice(-2)), rsN = SR.some(x => !outS(x)), po = !T_ ? "Regular season" : T_ === 2 && !rsN ? "Playoffs only, in this range" : T_ === 1 ? "Playoffs only" : !pos.length ? "Regular season, no playoffs in this range" : `Regular season + ${SR.length > 1 ? (pos.length > 4 ? `${pos.length} postseasons` : pos.join(", ") + " playoffs") : "playoffs"}`;
     return `<div class="wvx-smp"><span class="ps-tag">Sample</span><div><b>${tn} · ${span}</b><small>${po}${ADJ && pos.length ? " (opponent-adjusted)" : ""} · ${Math.round(tot[0]).toLocaleString()} possessions${min ? ` · ${min.toLocaleString()}+ together` : ""}</small></div></div>`; };
   // the big number and the bar follow the sort: Off / Def show that side against the league average, Swing the swing
   const wvxPrim = v0 => { const v = av(v0); return WV.sort === "o" ? {x: rtg(v[0], v[1]) - tO, l: "off"} : WV.sort === "d" ? {x: tD - rtg(v[0], v[2]), l: "def"} : WV.sort === "w" ? {x: swOf(v0), l: "swing"} : {x: netOf(v), l: "net"}; };
