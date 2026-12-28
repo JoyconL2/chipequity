@@ -385,7 +385,7 @@ td.sub{color:var(--ink-3);font-size:12px}
       <div class="field"><label for="mu-ta">Team A</label><select id="mu-ta"></select></div>
       <div class="field"><label for="mu-sb">Team B season</label><select id="mu-sb"></select></div>
       <div class="field"><label for="mu-tb">Team B</label><select id="mu-tb"></select></div>
-      <div class="field"><span class="lbl-sm" id="mu-home-lbl">Home court</span>
+      <div class="field mu-home"><span class="lbl-sm" id="mu-home-lbl">Home court</span>
         <div class="seg" role="group" aria-labelledby="mu-home-lbl">
           <button id="mu-hA" aria-pressed="false">Team A</button><button id="mu-hB" aria-pressed="false">Team B</button><button id="mu-hN" aria-pressed="false">Neutral</button>
         </div></div>
@@ -2407,8 +2407,9 @@ function muNames(sa, abA, sb, abB){
 }
 let BT = null;   // backtest summary, computed once
 function pathHTML(x, r, res, nm, ab, s, col){
-  const head = `<div class="ph">${logoImg(ab, s)}<div><div class="nm"><span class="dot" style="background:${col}"></span>${esc(teamName(ab,s))}${res.champ?'<span class="champ">Champion</span>':''}</div><div class="yr">${S[s]} · ${r.w}-${r.l} regular season</div></div></div>`;
-  if (!res.made) return `<div class="path">${head}<p class="muted" style="margin:0">Missed the playoffs.</p></div>`;
+  const head = `<div class="ph">${logoImg(ab, s)}<div><div class="nm"><span class="dot" style="background:${col}"></span>${esc(teamName(ab,s))}${res.champ?'<span class="champ">Champion</span>':''}</div><div class="yr">${S[s]} · ${r.w}-${r.l} ${INPROG && s === LATEST ? "so far" : "regular season"}</div></div></div>`;
+  const going = INPROG && s === LATEST && !INPROG.playoffs;
+  if (!res.made) return `<div class="path">${head}<p class="muted" style="margin:0">${going ? `Season in progress, through ${ipDate()}.` : "Missed the playoffs."}</p></div>`;
   const items = res.path.map(p=>{ const won = p.w===r.a, opp = won ? p.l : p.w;
     return `<li class="${won?"win":"loss"}"><span class="rd">${ROUND[p.round]}</span><span>${won?"Beat":"Lost to"} ${esc(teamNick(AB(opp),s))} <b>${won?p.ww:p.lw}-${won?p.lw:p.ww}</b></span></li>`; }).join("");
   return `<div class="path">${head}<ol>${items}</ol><p class="note" style="margin-bottom:0">Playoffs: ${res.wins}-${res.losses} in games, ${hp(res.net)} net rating.</p></div>`;
@@ -2457,7 +2458,7 @@ function renderMatchup(){
     actualHTML = `<p class="act-head">They met in the ${S[sa]} ${ROUND_LONG[x.round]}: ${esc(wn)} won ${x.ww}-${x.lw}.</p>
       <p class="act-sub">${right ? `The model's pick was right. It gave ${esc(wn)} ${pctTxt(act.pWinner)}` : `An upset by the model's numbers: it gave ${esc(wn)} only ${pctTxt(act.pWinner)}`}, and ${pctTxt(act.pExact||0)} for exactly ${esc(wn)} in ${act.games}${x.round===1 && +S[sa].slice(0,4) <= 2001 ? " (that first round was best-of-5; the odds above assume best-of-7)" : ""}. ${(()=>{ const hf = M.homeFor(x); if (hf==="N") return "The 2020 bubble had no home court."; const homeIsWinner = hf==="A"; const homeSide = homeIsWinner ? ws : (ws==="A"?"B":"A"); return `Real home court went to ${esc(nm[homeSide])}.`; })()}</p>${paths}`;
   } else if (!act.same){
-    actualHTML = `<p class="act-head">These teams never played each other.</p><p class="act-sub">Here's how each season actually ended.</p>${paths}`;
+    actualHTML = `<p class="act-head">These teams never played each other.</p><p class="act-sub">${INPROG && (sa === LATEST || sb === LATEST) ? "Here's how each season went." : "Here's how each season actually ended."}</p>${paths}`;
   } else {
     actualHTML = `<p class="act-head">These teams didn't meet in the ${S[sa]} playoffs.</p><p class="act-sub">Here's how each team's season actually ended.</p>${paths}`;
   }
