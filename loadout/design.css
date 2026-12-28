@@ -935,6 +935,7 @@ table.tape{min-width:480px}@media (max-width:560px){table.tape{min-width:0;width
 #p-matchup .controls .mu-home{flex:1 1 100%!important;min-width:0}#p-matchup .mu-home .seg{display:flex;width:100%;max-width:560px}#p-matchup .mu-home .seg button{flex:1 1 0;min-width:0;padding-inline:6px;white-space:normal;overflow-wrap:anywhere}
 @media (max-width:860px){#p-matchup .controls .field:not(.mu-home){flex:1 1 56%!important;min-width:0}#p-matchup .controls .field:has(#mu-sa),#p-matchup .controls .field:has(#mu-sb){flex:1 1 32%!important}#p-matchup .controls select{width:100%}#p-matchup .mu-home .seg{max-width:none}}
 @media (max-width:380px){.seg.sm button{padding-inline:7px!important}}
-.ps-st b.ps-mg{white-space:nowrap}.ps-st b.ps-mg i{font-style:normal;color:var(--ink-3);font-size:.6em;margin:0 .3em;vertical-align:.18em}@media (max-width:480px){.ps-st b.ps-mg{font-size:23px!important;line-height:31px!important}}
+.ps-st b.ps-mg{white-space:nowrap}.ps-st b.ps-mg i{font-style:normal;color:var(--ink-3);font-size:.6em;margin:0 .3em;vertical-align:.18em}.ps-st{container-type:inline-size}.ps-st b.ps-mg{font-size:min(32px,25cqw)!important;line-height:max(1em,31px)!important}
 /* WOWY's round photos: fill the circle (saved season photos were fit by width, leaving a gap above the head) */
 .wvx img.face.era{object-fit:cover;object-position:50% 0}
+.ps-st b.ps-tr2 em{font-style:inherit}.ps-st b.ps-tr2 em.p{color:#3ddc84}.ps-st b.ps-tr2 em.n{color:#ff6b6b}.ps-st b.ps-tr2{font-size:min(30px,19.5cqw)!important;letter-spacing:-.02em}.ps-st b.ps-tr2 i{margin:0 .15em}
