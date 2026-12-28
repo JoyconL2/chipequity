@@ -143,6 +143,9 @@ def main():
         run([PY, "pt_features.py"], cwd="playtypes", env={"PT_TYPE": "po"}, out=os.path.join(tmp, "pt_features_po.log"))
         run([PY, "pt_to_data.py"], cwd="playtypes", env={"PT_TYPE": "po"}, out=os.path.join(tmp, "pt_to_data_po.log"))
         log("playoff play types added")
+    # 3d NBA.com shot zones (restricted area, mid-range) for the rim and mid rates: history in playtypes/zones.csv.xz
+    run([PY, "zones_to_data.py", CUR, os.path.join(wd, "pbp_rs"), os.path.join(wd, "pbp_po")], cwd="playtypes", out=os.path.join(tmp, "zones.log"))
+    log("shot zones: " + open(os.path.join(tmp, "zones.log")).read().strip().splitlines()[0])
 
     # 4  features + priors for windows ending this season
     relief = os.path.join(tmp, "relief.csv")
