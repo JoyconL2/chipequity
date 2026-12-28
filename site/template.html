@@ -1502,16 +1502,14 @@ function psTraits(k, si){
   if (pr){ const PC_ = PTSETS[0].PTC, pp = (PTSETS[0].SEASON.get(si) || []).filter(r => r[PC_.pos] >= psMin(si));
     const tot = r => r[PC_.rim_fga] + r[PC_.mid_fga] + r[PC_.three_fga] + r[PC_.transition_fga] + r[PC_.putback_fga];
     const hcp = r => r[PC_.rim_fga] + r[PC_.putback_fga] + r[PC_.mid_fga] + r[PC_.three_fga];   // half-court + putback shots (transition has no zone)
-    const lgR = (() => { let m = 0, t = 0; for (const r of pp){ m += (r[PC_.rim_pts] + r[PC_.putback_pts]) / 2; t += r[PC_.rim_fga] + r[PC_.putback_fga]; } return t ? m / t : 0.65; })();
-    const rim = r => { const at = r[PC_.rim_fga] + r[PC_.putback_fga]; return at > 0 ? 100 * ((r[PC_.rim_pts] + r[PC_.putback_pts]) / 2 + KRIM * lgR) / (at + KRIM) : NaN; };
     const selfc = r => { const hc = r[PC_.rim_fga] + r[PC_.mid_fga] + r[PC_.three_fga]; return hc >= 150 ? 100 * (r[PC_.rim_self75] + r[PC_.mid_self75] + r[PC_.three_self75]) / (75 * hc / r[PC_.pos]) : NaN; };
     const trn = r => 75 * r[PC_.transition_fga] / r[PC_.pos];
-    for (const [lab, f, t] of [["Rim pressure", rim, v => v.toFixed(1) + "% at the rim, volume-weighted"], ["Self-creation", selfc, v => v.toFixed(0) + "% of half-court shots self-made"], ["Transition", trn, v => v.toFixed(1) + " transition shots / 75"]]){
+    for (const [lab, f, t] of [["Self-creation", selfc, v => v.toFixed(0) + "% of half-court shots self-made"], ["Transition", trn, v => v.toFixed(1) + " transition shots / 75"]]){
       const v = f(pr); add(off, lab, v, Number.isFinite(v) ? t(v) : "", poolPct(pp, f, v)); }
   }
   // how often he gets to the line, the rim and the mid-range (the card's percentiles); rim and mid rate are style, not quality
   { const q = cxPool(si, 0), rate = (id, lab, txt, sty) => { const v = q[id].m.get(k), pc = cxPct(id, {k, s: si}, 0); if (Number.isFinite(pc)) off.push({lab, txt: txt(100 * v), pc, sty}); };
-    rate("ftr", "Free-throw rate", v => v.toFixed(1) + " free throws tried per 100 shots"); rate("rimr", "Rim rate", v => v.toFixed(1) + "% of his shots at the rim", true); rate("midr", "Mid rate", v => v.toFixed(1) + "% of his shots from mid-range", true); }
+    rate("ftr", "Free-throw rate", v => v.toFixed(1) + " free throws tried per 100 shots"); rate("rimr", "Rim rate", v => v.toFixed(1) + "% of his shots at the rim"); rate("midr", "Mid rate", v => v.toFixed(1) + "% of his shots from mid-range", true); }
   // defense: play-by-play events, matchup tracking, the defensive half of Chip Equity
   const dr = DPTMAP.get((k * 64 + si) * 2);
   if (dr){ const pool2 = DPTPOOL.get(si * 2) || [], dv = DEV(dr), pick = key => dv.find(x => x.key === key);
@@ -1610,7 +1608,7 @@ function psTraitSec(k, si){
       <div class="ps-panel ps-side-o"><h4><i></i>Offense</h4>${off.map(meter).join("") || `<p class="muted">No offensive data.</p>`}</div>
       <div class="ps-panel ps-side-d"><h4><i></i>Defense</h4>${def.map(meter).join("") || `<p class="muted">No defensive data.</p>`}</div>
     </div>
-    <p class="ps-foot">Percentiles among players with ${psMin(si).toLocaleString()}+ possessions in ${S[si]}. Scoring potency is points per 75 possessions weighted by true shooting relative to the league average. Rim rate and mid rate show his style, so they have no good or bad color. Shot types come from play-by-play and shot charts; matchup numbers from NBA.com tracking (2017-18 on).</p>`;
+    <p class="ps-foot">Percentiles among players with ${psMin(si).toLocaleString()}+ possessions in ${S[si]}. Scoring potency is points per 75 possessions weighted by true shooting relative to the league average. Rim rate is how often he shoots at the rim, not how well he finishes. Mid rate shows his style, so it has no good or bad color. Shot types come from play-by-play and shot charts; matchup numbers from NBA.com tracking (2017-18 on).</p>`;
 }
 function psDyn(k, si){
   return `<section class="ps-sec" id="ps-card"><header class="ps-h"><span class="ps-k">01</span><h3>The card</h3>
@@ -1844,15 +1842,14 @@ const seasonLink = (k, s, html) => `<a href="#" class="plink" data-player="${k}"
 /* ---- season card: a compact, screenshot-ready summary at the top of a season page ---- */
 const SC_STATS = [["G","gp"],["PTS","pts"],["REB","reb"],["AST","ast"],["STL","stl"],["BLK","blk"],["TOV","tov"],["AST/TO","ato"],["MIN","min"],
   ["FG%","fgp"],["3P%","tpp"],["3PA","tpa"],["FT%","ftp"],["FTA","fta"],["TS%","ts"],["rTS","rts"],["USG%","usg"],["Rim rate","rim"],["3P rate","tpr"],["FT rate","ftr"]];
-// shot diet: 3P rate and rim rate are volume-weighted percentages: makes / attempts pulled toward that season's league
-// rate by a fixed number of league-average attempts (3s: 250, rim: 60), so 9 of 10 beats 3 of 3 (rim = 0-4 ft half-court
-// shots plus putbacks; transition shots have no zone in the play-type data). FT rate = made FTs per 100 FGA.
-const K3 = 250, KRIM = 60, LG_SHOT = new Map();
+// shot diet: rim rate = share of his shots at the rim. 3P rate is a volume-weighted percentage: makes / attempts pulled toward that season's league
+// rate by 250 league-average attempts, so 9 of 10 beats 3 of 3 (rim = 0-4 ft half-court shots; transition shots have no zone). FT rate = made FTs per 100 FGA.
+const K3 = 250, LG_SHOT = new Map();
 const SC_STYLE = new Set(["rim", "tpr", "ftr"]), SC_NEUTRAL = new Set(["tov"]);
 const PT_RIM = new Map();
 for (const [key, src] of [[0, DATA.pt], [1, DATA.ptpo]]) if (src && src.rows){ const ci = Object.fromEntries(src.cols.map((c, i) => [c, i]));
   for (const r of src.rows){ const mk = (r[ci.rim_pts] + r[ci.putback_pts]) / 2, at = r[ci.rim_fga] + r[ci.putback_fga], kk = r[ci.s] * 2 + key;
-    PT_RIM.set((r[ci.k] * 64 + r[ci.s]) * 2 + key, [mk, at]);
+    PT_RIM.set((r[ci.k] * 64 + r[ci.s]) * 2 + key, [r[ci.rim_fga], r[ci.transition_fga] + r[ci.putback_fga] + r[ci.rim_fga] + r[ci.mid_fga] + r[ci.three_fga]]);
     const L = LG_SHOT.get(kk) || LG_SHOT.set(kk, {rm: 0, ra: 0, tm: 0, ta: 0}).get(kk); L.rm += mk; L.ra += at; } }
 for (let i = 0; i < P.p.length; i++){ const kk = P.s[i] * 2 + (P.t[i] ? 1 : 0), L = LG_SHOT.get(kk) || LG_SHOT.set(kk, {rm: 0, ra: 0, tm: 0, ta: 0}).get(kk); L.tm += P.fg3m[i] || 0; L.ta += P.fg3a[i] || 0; }
 const wPct = (m, a, lg, K) => a > 0 && lg > 0 ? 100 * (m + K * lg) / (a + K) : null;
@@ -1865,7 +1862,7 @@ function scLine(rows){
   return {gp: g, min: a.sec / 60 / g, pts: a.pts / dv, reb: a.reb / dv, ast: a.ast / dv, stl: a.stl / dv, blk: a.blk / dv, tov: a.tov / dv,
     fgp: fga >= 5 * g ? 100 * (a.fg2m + a.fg3m) / fga : null, tpp: a.fg3a >= 2 * g ? 100 * a.fg3m / a.fg3a : null, tpa: a.fg3a / dv,
     ftp: a.fta >= 1.5 * g ? 100 * a.ftm / a.fta : null, fta: a.fta / dv,
-    rim: (() => { const L = rows.length && LG_SHOT.get(P.s[rows[0]] * 2 + (P.t[rows[0]] ? 1 : 0)); return rm && L && L.ra ? wPct(rm[0], rm[1], L.rm / L.ra, KRIM) : null; })(),
+    rim: rm && rm[1] >= 50 ? 100 * rm[0] / rm[1] : null,
     tpr: (() => { const L = rows.length && LG_SHOT.get(P.s[rows[0]] * 2 + (P.t[rows[0]] ? 1 : 0)); return L && L.ta ? wPct(a.fg3m, a.fg3a, L.tm / L.ta, K3) : null; })(),
     ftr: fga >= 50 ? 100 * a.ftm / fga : null, ts: ta ? 100 * a.pts / (2 * ta) : null, rts: ta ? 100 * (a.pts / (2 * ta) - M.lgTS(P.s[rows[0]])) : null, ato: a.tov ? a.ast / a.tov : null, usg: a.sec ? a.uw / a.sec : null, pos: a.pos,
     fgpRaw: fga ? 100 * (a.fg2m + a.fg3m) / fga : null, tppRaw: a.fg3a ? 100 * a.fg3m / a.fg3a : null, ftpRaw: a.fta ? 100 * a.ftm / a.fta : null};
@@ -2085,7 +2082,7 @@ function seasonCard(k, s, tl, rsR, poR, myRank){
       <tbody><tr><td class="l">${plMode === "p75" ? "/75" : "Avg"}</td>${cols.map(([, c]) => `<td>${fmtS(c)}</td>`).join("")}</tr>
       <tr class="sc-rkrow"><td class="l">Rank</td>${cols.map(([, c]) => `<td>${rkS(c)}</td>`).join("")}</tr>
       <tr class="sc-pcrow"><td class="l">Pctl</td>${cols.map(([, c]) => `<td>${pcS(c)}</td>`).join("")}</tr></tbody></table>`).join("")}
-    <p class="sc-note">${t ? "Playoffs" : "Regular season"} · ${plMode === "p75" ? "per 75 poss." : "per game"} · ranks of ${pool.n} players with ${(t ? 150 : s === LATEST && INPROG ? ipFloor() : 1000).toLocaleString()}+ poss. · Chip Equity in pts per 100 · 3P rate and rim rate: makes ÷ attempts weighted by volume (pulled toward the league rate by 250 threes / 60 rim shots, so 9 of 10 beats 3 of 3; rim = half-court shots at 0-4 ft plus putbacks); FT rate: made free throws per 100 shots;</p>
+    <p class="sc-note">${t ? "Playoffs" : "Regular season"} · ${plMode === "p75" ? "per 75 poss." : "per game"} · ranks of ${pool.n} players with ${(t ? 150 : s === LATEST && INPROG ? ipFloor() : 1000).toLocaleString()}+ poss. · Chip Equity in pts per 100 · rim rate: share of his shots at the rim (0-4 ft, half court); 3P rate: makes ÷ attempts weighted by volume (pulled toward the league rate by 250 threes, so 9 of 10 beats 3 of 3); FT rate: made free throws per 100 shots;</p>
   </div>`;
 }
 function renderPlayerSeason(k, s){
@@ -2440,13 +2437,13 @@ function renderMatchup(){
     return `<tr><td>Game ${g}</td><td class="l">${h===0 ? "Neutral" : "at "+esc(h>0?sn.A:sn.B)}</td><td>${pctTxt(p)}</td><td>${pctTxt(1-p)}</td><td>${g<=4?"Always":pctTxt(reach[g-1])}</td></tr>`; }).join("");
   const tape = r.tape.map(t=>`<tr><td class="${t.better==="A"?"best":""}" style="text-align:right">${t.a}${t.ra?` <span class="muted">${ord(t.ra)}</span>`:""}</td>
       <td style="text-align:center;color:var(--ink-2);white-space:normal">${t.label}</td><td class="${t.better==="B"?"best":""}" style="text-align:left">${t.b}${t.rb?` <span class="muted">${ord(t.rb)}</span>`:""}</td></tr>`).join("");
-  const top3Rows = ro => ro.top3Info.length ? ro.top3Info.map(p=>{ const i=p.i, k=P.p[i], a=agg([i]);
+  const top3Rows = ro => ro.shown.length ? ro.shown.map(i=>{ const k=P.p[i], a=agg([i]);
     return `<tr><td class="l"><div class="who">${faceAt(k, P.s[i], "sm")}<span class="n">${pLink(k, esc(DATA.names[k]), P.s[i])}</span></div></td>
-      <td>${fmt(val(a,"MPG"),1)}</td><td>${fmt(val(a,"PPG"),1)}</td><td>${fmt(val(a,"RPG"),1)}</td><td>${fmt(val(a,"APG"),1)}</td><td>${fmt(val(a,"TS"),"pct")}</td>${(c => `<td class="nw"><strong>${pm(c?c.r:NaN)}</strong>${pctl(c)}</td><td class="nw">${pm(c?c.o:NaN)}${pctlO(c)}</td><td class="nw">${pm(c?c.d:NaN)}${pctlD(c)}</td>`)(M.rwOf(k, P.s[i], 3))}<td class="sub">${pm(p.r3)}</td></tr>`; }).join("")
-    : `<tr><td colspan="10" class="muted">No data for this team.</td></tr>`;
+      ${(c => `<td class="nw"><strong>${pm(c?c.r:NaN)}</strong>${pctl(c)}</td><td class="nw">${pm(c?c.o:NaN)}${pctlO(c)}</td><td class="nw">${pm(c?c.d:NaN)}${pctlD(c)}</td>`)(M.rwOf(k, P.s[i], 3))}<td>${fmt(val(a,"MPG"),1)}</td><td>${fmt(val(a,"PPG"),1)}</td><td>${fmt(val(a,"RPG"),1)}</td><td>${fmt(val(a,"APG"),1)}</td><td>${fmt(val(a,"TS"),"pct")}</td></tr>`; }).join("")
+    : `<tr><td colspan="9" class="muted">No data for this team.</td></tr>`;
   const keyBox = x => { const ro = x==="A"?r.rA:r.rB;
-    return `<div class="box"><h2><span class="dot" style="background:${col[x]}"></span>${esc(nm[x])} top performers <small>regular season</small></h2><div class="tscroll"><table>
-      <thead><tr><th class="l">Player</th><th>MPG</th><th>PTS</th><th>REB</th><th>AST</th><th>TS%</th><th title="3-year Chip Equity, regular season + playoffs">Chip Equity</th><th title="3-year offensive Chip Equity">Off</th><th title="3-year defensive Chip Equity">Def</th><th title="Regular-season-only 3-year Chip Equity: the number the odds model uses, so it never sees the playoffs it predicts">Model</th></tr></thead><tbody>${top3Rows(ro)}</tbody></table></div></div>`; };
+    return `<div class="box"><h2><span class="dot" style="background:${col[x]}"></span>${esc(nm[x])} top performers <small>regular season · ranked by 3-year Chip Equity</small></h2><div class="tscroll"><table>
+      <thead><tr><th class="l">Player</th><th title="3-year Chip Equity, regular season + playoffs">3-yr Chip Equity</th><th title="3-year offensive Chip Equity">Off</th><th title="3-year defensive Chip Equity">Def</th><th>MPG</th><th>PTS</th><th>REB</th><th>AST</th><th>TS%</th></tr></thead><tbody>${top3Rows(ro)}</tbody></table></div><p class="note">Players with 15+ minutes a game and a 3-year grade. The odds use the team's three biggest numbers, including players without a 3-year grade yet.</p></div>`; };
   const headline = toss ? `Toss-up. Most likely: ${nm[likely.team]} in ${likely.games}` : `${nm[favSide]} favored. Most likely: ${nm[likely.team]} in ${likely.games}`;
   // what actually happened
   let actualHTML;
@@ -4009,8 +4006,9 @@ function teamProfile(ab){
       <div class="sub">${c ? odTxt(c) : "no Chip Equity yet"}</div>
       <div class="s5-line">${(cl => cl ? `${cl.pts.toFixed(1)} pts · ${cl.reb.toFixed(1)} reb · ${cl.ast.toFixed(1)} ast <span class="sub">this season</span>` : ls ? `${ls.pts.toFixed(1)} pts · ${ls.reb.toFixed(1)} reb · ${ls.ast.toFixed(1)} ast` : "no NBA games last season")(curL(p))}</div>
       ${p.status ? `<div class="sub">${esc(p.status)}</div>` : ""}</div>`; };
-  // top performers: current roster, ranked by Chip Equity x share of the game he played last season (wherever he played)
-  const top = ps.filter(p => Number.isFinite(p.impact) && !p.cLow).sort((x,y)=>y.impact-x.impact).slice(0, 3);
+  // top performers: current roster, ranked by 3-year Chip Equity through the season being played (players with 15+ minutes a game)
+  const top = ps.map(p => ({...p, cepm: p.k != null ? M.rwOf(p.k, LATEST, 3) || M.rwOf(p.k, LS, 3) : null, cLow: false, cOld: false}))
+    .filter(p => p.cepm && ((curL(p) || p.ls || {}).mpg || 0) >= 15).sort((x,y)=>y.cepm.r-x.cepm.r).slice(0, 3);
   const topRow = (p, j) => { const ls = p.ls, moved = ls && ls.team !== ab, q = curL(p) || ls, nd = v => v != null && Number.isFinite(v);
     return `<tr><td>${j+1}</td><td class="l"><div class="who">${face(p)}${nameCell(p)}</div></td><td class="l">${!ls ? `<span class="sub">no NBA games</span>` : ls.si !== LS ? `<span class="sub">missed ${S[LS]} · ${S[ls.si]}</span>` : moved ? `<span class="res">new · from ${esc(ls.team)}</span>` : esc(ls.team)}</td>
       <td class="nw"><strong>${sgn(p.cepm.r)}</strong>${pctl(p.cepm)}${p.cLow ? " " + LOWTAG : p.cOld ? ` <span class="sub">${S[LS]}</span>` : ""}</td><td class="nw">${p.cepm.o != null ? sgn(p.cepm.o) + pctlO(p.cepm) : "–"}</td><td class="nw">${p.cepm.d != null ? sgn(p.cepm.d) + pctlD(p.cepm) : "–"}</td><td>${q && nd(q.mpg) ? q.mpg.toFixed(1) : "–"}</td><td>${q && nd(q.pts) ? q.pts.toFixed(1) : "–"}</td><td>${q && nd(q.reb) ? q.reb.toFixed(1) : "–"}</td><td>${q && nd(q.ast) ? q.ast.toFixed(1) : "–"}</td><td>${q && nd(q.ts) ? (q.ts*100).toFixed(1) + "%" : "–"}</td></tr>`; };
@@ -4040,7 +4038,7 @@ function teamProfile(ab){
         <div class="tile"><div class="v">${r ? r.pace.toFixed(1) : "–"}</div><div class="k">Pace</div></div></div></div>
     <div class="box s5-box"><h2>${s5Live ? `Starting five <small>most-used this season · together in ${S5x.n} of ${S5x.games} game${S5x.games === 1 ? "" : "s"}</small>` : `Projected starting five <small>top performers on the current roster</small>`}</h2>
       <div class="s5">${five.map(fiveCard).join("")}</div></div>
-    <div class="box"><h2>Top performers <small>current roster · ranked by single-season Chip Equity${INPROG ? `, ${S[LATEST]} so far (${S[LS]} for players under ${ipFloor().toLocaleString()} possessions)` : ""}${BX ? ` · stats per game, ${CUR.C.season} so far` : ""}</small></h2><div class="tscroll"><table>
+    <div class="box"><h2>Top performers <small>current roster · ranked by 3-year Chip Equity${BX ? ` · stats per game, ${CUR.C.season} so far` : ""}</small></h2><div class="tscroll"><table>
       <thead><tr><th>#</th><th class="l">Player</th><th class="l">${S[LS]} team</th><th>Chip Equity</th><th>Off</th><th>Def</th><th title="${BX ? CUR.C.season + " so far" : S[LS]}">MPG</th><th>PTS</th><th>REB</th><th>AST</th><th>TS%</th></tr></thead>
       <tbody>${top.map(topRow).join("") || `<tr><td colspan="11" class="muted">No players with Chip Equity yet.</td></tr>`}</tbody></table></div></div>
     <div class="box"><h2>Roster <small>${useCur ? `${CUR.C.season} stats per game so far (live from ESPN box scores, ${BX.games} game${BX.games === 1 ? "" : "s"})` : `${S[LS]} regular-season stats per game`} · single-season Chip Equity, ${useCur ? `${S[LATEST]} so far (${S[LS]} for players under ${ipFloor().toLocaleString()} possessions)` : S[LS]} · click a column to sort</small></h2>

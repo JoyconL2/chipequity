@@ -43,6 +43,8 @@ function buildModel(DATA, PARAMS_IN){
   // team's net rating, and net + sched is what the series odds use
   const SRSM = new Map((DATA.tsrs||[]).map(x => [x[0]+"|"+x[1], x]));
   tm.forEach(r => { const x = r.t===0 ? SRSM.get(r.a+"|"+r.s) : null; r.srs = x ? x[3] : r.t===0 ? r.net : NaN; r.osrs = x && x[4]!=null ? x[4] : NaN; r.dsrs = x && x[5]!=null ? x[5] : NaN; r.sched = x ? x[3]-x[2] : 0; });
+  // league-average net rating each season should be 0; where a season's possession counts drift (2025-26 on), the odds take the average back out
+  { const g = new Map(); tm.forEach(r => { if (r.t===0){ const e = g.get(r.s) || g.set(r.s,[0,0]).get(r.s); e[0] += r.net; e[1]++; } }); tm.forEach(r => { const e = g.get(r.s); r.net0 = r.net - (r.t===0 && e ? e[0]/e[1] : 0); }); }
   const TEAM_METRICS = { srs:true, osrs:true, dsrs:true, net:true, off:true, def:false, pace:null, efg:true, ts:true, tov:false, oreb:true, dreb:true,
     ftr:true, par3:null, stl:true, blk:true, fouls:false, wpct:true, rts:true };
   const lg = {}, groups = {};
@@ -232,11 +234,15 @@ function buildModel(DATA, PARAMS_IN){
     const top3 = t3Pool.slice(0, 3);
     const top3Score = top3.length ? top3.reduce((a,i)=>a+impact(i),0) : NaN;          // points per 100 the top 3 add, given their minutes
     const top3Info = top3.map(i => ({ i, r3: r3(i), floor: floor(i), impact: impact(i), mpg: P.sec[i]/60/P.gp[i], w: (v => v==null ? null : {r:v})(rwmOf(P.p[i], t3s)) }));
+    // the three shown on the page: best 3-year Chip Equity among regulars (15+ minutes, half the games or 20). The odds keep top3: requiring a
+    // 3-year grade there predicted series worse (342 of 450 right instead of 348)
+    const g3 = i => { const v = rwOf(P.p[i], r.s, 3); return v ? v.r : NaN; };
+    const shown = rows.filter(i => !Number.isNaN(g3(i)) && P.sec[i]/60/P.gp[i] >= 15 && P.gp[i] >= Math.min(20, r.gp/2)).sort((x,y)=>g3(y)-g3(x)).slice(0,3);
     const best = top3.length ? top3 : top8.slice(0,3);
     // minutes-weighted team Chip Equity: roughly the net rating the roster "should" have (players without Chip Equity count as average)
     let rs=0, ss=0; for (const i of rows){ ss += P.sec[i]; const v = rv(i); if (!Number.isNaN(v)) rs += v*P.sec[i]; }
     const teamRapm = covered && ss ? 5*rs/ss : NaN;
-    const out = {rows, top8, rotNet, exp, best, starRows, star, decRows, decStar, teamRapm, covered, top3, top3Score, top3Info};
+    const out = {rows, top8, rotNet, exp, best, starRows, star, decRows, decStar, teamRapm, covered, top3, top3Score, top3Info, shown: shown.length ? shown : top3};
     rosterCache.set(ti, out);
     return out;
   }
@@ -264,10 +270,10 @@ function buildModel(DATA, PARAMS_IN){
     const r = tm[ti], ro = roster(ti);
     const av = availOf(ti, oi);
     const star = mode==="season" ? prm.wStar*ro.star : mode==="decade" ? (prm.starMode==="top3" ? prm.wTop*ro.top3Score : prm.wDec*ro.decStar) : 0;
-    const parts = {net: (prm.wNet==null?1:prm.wNet)*(r.net + (prm.noSched ? 0 : r.sched)), avail: Number.isNaN(av) ? 0 : (prm.wAv||0)*av, availRaw: av, rot: prm.wRot*(ro.rotNet - r.net), star: star || 0,
+    const parts = {net: (prm.wNet==null?1:prm.wNet)*(r.net0 + (prm.noSched ? 0 : r.sched)), avail: Number.isNaN(av) ? 0 : (prm.wAv||0)*av, availRaw: av, rot: prm.wRot*(ro.rotNet - r.net), star: star || 0,
                    rapm: mode==="season" && prm.wRapm ? prm.wRapm*(ro.teamRapm - r.net) : 0, luck: prm.wLuck*r.luck*100, po: 0};
     let res = null;
-    if (crossSeason){ res = playoffResume(ti); if (res.made){ const relia = Math.min(1, res.games/16); parts.po = prm.wPO*relia*(res.adj - r.net); } }
+    if (crossSeason){ res = playoffResume(ti); if (res.made){ const relia = Math.min(1, res.games/16); parts.po = prm.wPO*relia*(res.adj - r.net0); } }
     parts.total = parts.net + parts.avail + parts.rot + parts.star + parts.rapm + parts.luck + parts.po;
     return {parts, roster: ro, resume: res};
   }
@@ -372,7 +378,7 @@ function buildModel(DATA, PARAMS_IN){
     const prevSpan = x => R[x].s > 0 ? `${+S[R[x].s-1].slice(0,4)-2}–${S[R[x].s-1].slice(-2)}` : "";
     if (pr.mode==="decade"){
       const gap = rA.top3Score - rB.top3Score;
-      reasons.push({tag:"Top performers", text:`${N.A}: ${RO.A.top3Info.map(p=>pname(p.i)).join(", ")}. ${N.B}: ${RO.B.top3Info.map(p=>pname(p.i)).join(", ")}. ${Math.abs(gap) < 0.5 ? "About even." : `Edge: ${N[gap>0?"A":"B"]}.`}`});
+      reasons.push({tag:"Top performers", text:`${N.A}: ${RO.A.shown.map(pname).join(", ")}. ${N.B}: ${RO.B.shown.map(pname).join(", ")}. ${Math.abs(gap) < 0.5 ? "About even." : `Edge: ${N[gap>0?"A":"B"]}.`}`});
     } else if (!rA.top3.length || !rB.top3.length){
       reasons.push({tag:"Top 3 performers", text:`No 3-year Chip Equity for ${!rA.top3.length ? N.A : N.B}, so player impact is left out of the odds.`});
     } else if (rA.covered || rB.covered){
