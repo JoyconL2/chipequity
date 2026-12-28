@@ -3059,16 +3059,18 @@ async function feedESPN(day){
       return {ab, tid:x.team.id, name:x.team.shortDisplayName || x.team.displayName, score: st.state==="pre" ? null : +x.score, rec:(x.records&&x.records[0]&&x.records[0].summary)||"", logo:x.team.logo}; };
     return {id:e.id, src:"espn", stype: e.season && e.season.type, start:new Date(e.date), state:st.state, status:st.shortDetail, home:side("home"), away:side("away")}; });
 }
-// the model's record this season. Each game counts the pick the site showed before tip-off: the pick is saved by the
-// "model picks" job (update/snap_picks.mjs, every hour on game days) into picks.json, and once a game starts its pick is
-// never changed. Recounting old games with today's ratings and today's injury list would keep changing the record.
-// A finished game with no saved pick (before the saved picks began, or the job didn't run in time) is graded the way its
-// game card grades it: with today's model. So the record is always the game cards' ✓ and ✗ added up. (picks.json's
-// "base", the record carried over from before the saved picks began, is no longer used.)
-let REC_P = null, PICKS_P = null; const REC_DAYS = new Map();
-function getPicks(){            // picks.json for this season, or null; loaded once and shared by the record and the game cards
-  if (!PICKS_P) PICKS_P = getJSON("picks.json").then(PK => (PK && PK.season === DATA.seasons[DATA.seasons.length - 1]) ? PK : null, () => { PICKS_P = null; return null; });
-  return PICKS_P;
+// the model's record this season, kept live. It starts from the season replay in model_stats.json (every game through the
+// last update, graded with the current model and only what was known before tip-off). Games that finished after that
+// update are added as they end, graded the way their game cards are: the pick saved before tip-off (picks.json, written
+// by the hourly "model picks" job; the newest copy is read from GitHub, the one next to the page if that fails), or
+// today's model when none was saved. The next update replays those games and folds them in.
+let REC_P = null, REC_AT = 0, REC_HTML = "", PICKS_P = null, PICKS_AT = 0; const REC_DAYS = new Map();
+const PICKS_LIVE = "https://raw.githubusercontent.com/JoyconL2/chipequity/main/dist/picks.json";
+function getPicks(){            // this season's saved picks, or null; shared by the record and the game cards, looked up again every 10 minutes
+  if (PICKS_P && Date.now() - PICKS_AT < 6e5) return PICKS_P;
+  const ok = PK => PK && PK.season === DATA.seasons[DATA.seasons.length - 1] && PK.games ? PK : null, none = () => null; PICKS_AT = Date.now();
+  const far = Promise.race([getJSON(PICKS_LIVE).then(ok, none), new Promise(r => setTimeout(r, 5000, null))]);
+  return PICKS_P = Promise.all([getJSON("picks.json").then(ok, none), far]).then(([a, b]) => { if (!a && !b) PICKS_P = null; return a && b ? {...a, games: {...a.games, ...b.games}} : b || a; });
 }
 // the pick saved before tip-off for a game (by ESPN id, or by date and teams for the NBA.com feed): P(home wins), or null
 // a finished game's pick from the season replay (model_stats.json): the current model with only what was known before tip-off
@@ -3085,35 +3087,38 @@ function savedPick(PK, g){
   return x[1] === g.home.ab ? x[3] : (x[2] === g.home.ab ? 1 - x[3] : null);
 }
 function modelRecord(){
-  if (REC_P) return REC_P;
+  if (REC_P && Date.now() - REC_AT < 25e3) return REC_P;
+  REC_AT = Date.now();
   REC_P = (async () => {
     if (typeof CUR === "undefined" || !CUR) throw new Error("no season model");
-    if (!CUR.ready()) await CUR.ensure();
+    const MS = await modelStats(), base = MS && Number.isFinite(MS.w) ? MS : null;
+    let ready = true; try { if (!CUR.ready()) await CUR.ensure(); } catch (e) { ready = false; }
+    if (!ready && !base) throw new Error("no season model");
     const PK = await getPicks();
-    const base = null;
+    // from the last update's day (late games may have finished after it) through today, Eastern dates like the feed's
     const today = new Date(); today.setHours(12, 0, 0, 0); const days = [];
-    for (let d = new Date(CUR.seasonStart); d <= today; d.setDate(d.getDate() + 1)) { const x = new Date(d); x.setHours(12, 0, 0, 0); if (!base || isoDay(x) > base.through) days.push(x); }
-    const lists = await Promise.all(days.map(d => REC_DAYS.has(isoDay(d)) ? REC_DAYS.get(isoDay(d)) : feedESPN(d).then(L => { if (isoDay(d) !== isoDay(today)) REC_DAYS.set(isoDay(d), L); return L; }).catch(() => null)));
-    let w = base ? base.w : 0, l = base ? base.l : 0, last = base ? new Date(base.through + "T12:00:00") : null, gaps = 0, unsaved = 0;
-    lists.forEach((L, i) => { if (!L) { gaps++; return; }
-      for (const g of L) { if (g.state !== "post" || g.start < CUR.seasonStart || g.home.score == null || g.stype === 1) continue;   // 1 = preseason
+    for (let d = base ? new Date(base.through + "T12:00:00") : new Date(CUR.seasonStart); d <= today; d.setDate(d.getDate() + 1)) { const x = new Date(d); x.setHours(12, 0, 0, 0); days.push(x); }
+    const lists = await Promise.all(days.map(d => REC_DAYS.has(isoDay(d)) ? REC_DAYS.get(isoDay(d)) : feedESPN(d).then(L => { if (isoDay(d) !== isoDay(today) && L.every(g => g.state === "post")) REC_DAYS.set(isoDay(d), L); return L; }).catch(() => null)));
+    let w = base ? base.w : 0, l = base ? base.l : 0, last = base ? new Date(base.through + "T12:00:00") : null, gaps = 0, added = 0; const seen = new Set();
+    lists.forEach((L, i) => { if (!L) { gaps++; return; } const day = isoDay(days[i]);
+      for (const g of L) { if (g.state !== "post" || g.start < CUR.seasonStart || g.home.score == null || g.home.score === g.away.score || g.stype === 1 || seen.has(g.id)) continue;   // 1 = preseason; a tie = postponed
+        seen.add(g.id);
+        if (base && base.picks && (base.picks[`${day}|${g.home.ab}|${g.away.ab}`] != null || base.picks[`${day}|${g.away.ab}|${g.home.ab}`] != null)) continue;      // already in the replay
         let pH = savedPick(PK, g);
-        if (pH == null) { const p = gamePred(g); if (!p) continue; pH = p.pHome; if (PK) unsaved++; }
-        ((pH >= 0.5) === (g.home.score > g.away.score)) ? w++ : l++; last = days[i]; } });
+        if (pH == null) { const p = ready && gamePred(g); if (!p) continue; pH = p.pHome; }
+        ((pH >= 0.5) === (g.home.score > g.away.score)) ? w++ : l++; added++; last = days[i]; } });
     if (!w && !l) throw new Error("no finished games found");
-    return {w, l, last, gaps, unsaved};
+    return {w, l, last, gaps, added, base};
   })();
   REC_P.catch(() => { REC_P = null; });
   return REC_P;
 }
 function fillRec(r){
-  const txt = r ? `${r.w}-${r.l} <span class="muted">(${(100 * r.w / (r.w + r.l)).toFixed(1)}% of games picked right, through ${r.last.toLocaleDateString(undefined, {month: "short", day: "numeric"})}${r.gaps ? `; ${r.gaps} day${r.gaps > 1 ? "s" : ""} couldn't be loaded` : ""})</span>` : `<span class="muted">couldn't be counted right now (the game feed didn't load)</span>`;
-  document.querySelectorAll(".m-rec").forEach(e => { e.innerHTML = txt; });
-  modelStats().then(M => { if (!M) return;
-    const nx = `<span class="m-net"> · net error <b>${M.net_error.toFixed(2)}</b> <span class="muted" title="Each team's average pre-game rating against its opponent-adjusted margin (least squares with home court, as in SRS), points per game, centered on the league average. Lower is better. Every game replayed with the current model using only what was known before it.">(${M.games} games through ${new Date(M.through + "T12:00:00").toLocaleDateString(undefined, {month: "short", day: "numeric"})}; lower is better)</span></span>`;
-    const thru = new Date(M.through + "T12:00:00").toLocaleDateString(undefined, {month: "short", day: "numeric"});
-    const rt = Number.isFinite(M.w) ? `${M.w}-${M.l} <span class="muted" title="Every game replayed with the current model, each using only what was known before tip-off (that morning's ratings, the team's results before that day, the players who dressed). NBA Cup final included.">(${(100 * M.w / (M.w + M.l)).toFixed(1)}% of games picked right, through ${thru})</span>` : null;
-    document.querySelectorAll(".m-rec").forEach(e => { if (rt) e.innerHTML = rt; else e.querySelectorAll(".m-net").forEach(x => x.remove()); e.insertAdjacentHTML("beforeend", nx); }); });
+  const dl = d => d.toLocaleDateString(undefined, {month: "short", day: "numeric"});
+  let h = r ? `${r.w}-${r.l} <span class="muted" title="${r.base ? "Every game through the last update replayed with the current model, each using only what was known before tip-off (that morning's ratings, the team's results before that day, the players who dressed); newer games count the pick saved before tip-off. NBA Cup final included." : "Picks saved before tip-off."}">(${(100 * r.w / (r.w + r.l)).toFixed(1)}% of games picked right, through ${dl(r.last)}${r.added && r.base ? `; ${r.added} since the last update` : ""}${r.gaps && !r.base ? `; ${r.gaps} day${r.gaps > 1 ? "s" : ""} couldn't be loaded` : ""})</span>` : `<span class="muted">couldn't be counted right now (the game feed didn't load)</span>`;
+  const M = r && r.base; if (M) h += `<span class="m-net"> · net error <b>${M.net_error.toFixed(2)}</b> <span class="muted" title="Each team's average pre-game rating against its opponent-adjusted margin (least squares with home court, as in SRS), points per game, centered on the league average. Lower is better. Every game replayed with the current model using only what was known before it.">(${M.games} games through ${dl(new Date(M.through + "T12:00:00"))}; lower is better)</span></span>`;
+  if (r) REC_HTML = h; else if (REC_HTML) h = REC_HTML;
+  document.querySelectorAll(".m-rec").forEach(e => { e.innerHTML = h; });
 }
 let MSTATS_P = null;
 function modelStats(){ if (!MSTATS_P) MSTATS_P = getJSON("model_stats.json").then(M => (M && M.season === DATA.seasons[DATA.seasons.length - 1] && Number.isFinite(M.net_error)) ? M : null, () => null); return MSTATS_P; }
@@ -3177,7 +3182,7 @@ async function renderGames(){
     else pred = `<div class="pred"><span class="muted">${live ? "Live" : done ? "Final" : "Upcoming"}</span><span>Play-by-play ›</span></div>`;
     return `<div class="game" tabindex="0" role="button" data-gid="${esc(g.id)}" aria-label="${esc(g.away.name)} at ${esc(g.home.name)}: open play-by-play"><div class="gh"><span class="${live?"live":""}">${live ? "LIVE · " + esc(g.status) : done ? esc(g.status) : esc(tip)}</span><span>${esc(g.away.ab)} @ ${esc(g.home.ab)}</span></div>${row(g.away,"away")}${row(g.home,"home")}${pred}</div>`;
   };
-  const recBox = `<div class="box gm-rec"><b>Model record, ${esc(DATA.seasons[DATA.seasons.length - 1])}:</b> <span class="m-rec">counting…</span></div>`;
+  const recBox = `<div class="box gm-rec"><b>Model record, ${esc(DATA.seasons[DATA.seasons.length - 1])}:</b> <span class="m-rec">${REC_HTML || "counting…"}</span></div>`;
   modelRecord().then(fillRec, () => fillRec(null));
   gmOut.innerHTML = recBox + `<div class="box"><h2>${esc(when)} <small>${games.length} game${games.length>1?"s":""} · live from ${gmSource}${games.some(g=>g.state==="in")?" · updates every 30 seconds":""}</small></h2>
     <div class="games">${games.map(card).join("")}</div>
@@ -4086,7 +4091,7 @@ function renderMethod(){
 
   <div class="box" id="m-read"><h2>5. How we know it works</h2>
     <p>Every version of the model was tested on seasons it never saw: it was fit on all the other seasons, then asked to predict the missing one.</p>
-    <ul><li><b>This season's games:</b> picking the side it favored before tip-off, the model is <span class="m-rec">counting…</span>. Every game is replayed with the current model using only what was known before it tipped off: that morning's ratings, the team's results before that day and the players who dressed (the NBA Cup final is included). Net error compares each team's average pre-game rating with its opponent-adjusted margin (points per game, lower is better).</li>
+    <ul><li><b>This season's games:</b> picking the side it favored before tip-off, the model is <span class="m-rec">counting…</span>. Every game through the last update is replayed with the current model using only what was known before it tipped off: that morning's ratings, the team's results before that day and the players who dressed (the NBA Cup final is included). Games that finish after that are added as they end, using the pick saved before tip-off. Net error compares each team's average pre-game rating with its opponent-adjusted margin (points per game, lower is better).</li>
       <li><b>Playoff series:</b> it picks about 76% of the 450 series since 1997 correctly, and its probabilities are well calibrated (when it says 70%, those teams win about 70% of the time).</li>
       <li><b>Next season:</b> rating each roster with Chip Equity predicts teams' next-season results to within about 7 wins on average.</li>
       <li><b>What didn't make it:</b> a lot was tried and dropped because it didn't predict better: weighting by usage or shot volume, raw on/off numbers, play-type creation as a value input (play-type scoring made it in 1.1), splitting the whole lead margin proportionally (only the defensive half has its own player: the best defender), and style matchups (rebounding, turnovers, rim protection, pace, threes). A change was kept only when it held up.</li></ul></div>
