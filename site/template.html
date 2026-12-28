@@ -3447,7 +3447,7 @@ function renderHome(){
     if (!BT) BT = { full: M.backtest(), base: M.backtest({wTop:0, wLuck:0, wRot:0, k:1, hca:4}), dOff: M.backtest({wTop:0}) };
     mu = `<div class="hsplit"><div>${logoImg(W, ss, "lg")}<div class="hbig">${pctTxt(pW)}</div><div class="muted">${esc(teamNick(W, ss))}</div></div><div class="muted">vs</div><div>${logoImg(Lz, ss, "lg")}<div class="hbig">${pctTxt(1-pW)}</div><div class="muted">${esc(teamNick(Lz, ss))}</div></div></div>
       <p style="margin:0 0 6px"><b>✓ ${esc(teamNick(W, ss))} won ${x.ww}-${x.lw}</b> <span class="muted">in the ${S[ss]} ${RN[x.round]}</span></p>
-      <p class="muted" style="margin:0">The model's pregame odds next to what really happened. Across all ${BT.full.n} playoff series since 1997 it picked the winner 76% of the time (each season tested by a model that never saw it).</p>`;
+      <p class="muted" style="margin:0">The model's pregame odds next to what really happened. Across all ${BT.full.n} playoff series since 1997 it picked the winner 77.3% of the time (348 of 450).</p>`;
     hmMu = [W, Lz, ss]; }
   // compare teaser: best single-season Chip Equity ever
   const lbK = findPlayer("LeBron James"), mjK = findPlayer("Michael Jordan"), cuK = findPlayer("Stephen Curry");
@@ -4094,7 +4094,7 @@ function renderMethod(){
   <div class="box" id="m-read"><h2>5. How we know it works</h2>
     <p>Every version of the model was tested on seasons it never saw: it was fit on all the other seasons, then asked to predict the missing one.</p>
     <ul><li><b>This season's games:</b> picking the side it favored before tip-off, the model is <span class="m-rec">counting…</span>. Every game through the last update is replayed with the current model using only what was known before it tipped off: that morning's ratings, the team's results before that day and the players who dressed (the NBA Cup final is included). Games that finish after that are added as they end, using the pick saved before tip-off. Net error compares each team's average pre-game rating with its opponent-adjusted margin (points per game, lower is better).</li>
-      <li><b>Playoff series:</b> it picks about 77% of the 450 series since 1997 correctly, and its probabilities are well calibrated (when it says 70%, those teams win about 70% of the time).</li>
+      <li><b>Playoff series:</b> it picks 77.3% of the 450 series since 1997 correctly (348), and its probabilities are well calibrated (when it says 70%, those teams win about 70% of the time).</li>
       <li><b>Next season:</b> rating each roster with Chip Equity predicts teams' next-season results to within about 7 wins on average.</li>
       <li><b>What didn't make it:</b> a lot was tried and dropped because it didn't predict better: weighting by usage or shot volume, raw on/off numbers, play-type creation as a value input (play-type scoring made it in 1.1), splitting the whole lead margin proportionally (only the defensive half has its own player: the best defender), and style matchups (rebounding, turnovers, rim protection, pace, threes). A change was kept only when it held up.</li></ul></div>
 
