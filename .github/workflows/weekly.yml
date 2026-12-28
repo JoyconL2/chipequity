@@ -1,10 +1,11 @@
 name: daily update
 # Every morning: download the night's NBA games, add them to the season being played, rebuild the site into
-# dist/ and commit it (Netlify, linked to this repo with publish directory "dist", then deploys it).
+# dist/ and commit it (pages.yml then publishes it).
 # Runs on GitHub's servers. Run it by hand any time from the Actions tab ("Run workflow").
 # (It also runs when this file, the update code or the site template changes, so a fix shows up right away.)
 on:
   schedule:
+    - cron: "23 6 * * *"         # every day 06:23 UTC (1:23 am Eastern in winter, 2:23 am in summer): the night's games, soon after the last one ends
     - cron: "17 10 * * *"        # every day 10:17 UTC (6:17 am Eastern in summer time, 5:17 am in winter), after the last West Coast game
   workflow_dispatch:
     inputs:

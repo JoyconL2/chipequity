@@ -1,0 +1,42 @@
+name: publish site
+# Publishes dist/ to GitHub Pages after every daily update, and whenever it is run by hand from the Actions tab.
+# Link previews get the site's real address here (Pages knows it, custom domain included).
+on:
+  workflow_run:
+    workflows: ["daily update"]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths: [".github/workflows/pages.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: real address in the link previews
+        env: { BASE: "${{ steps.pages.outputs.base_url }}" }
+        run: |
+          BASE="${BASE%/}"; BASE="${BASE/#http:/https:}"
+          sed -i "s#https://YOUR-SITE.netlify.app#$BASE#g" dist/index.html
+          grep -m3 'property="og:' dist/index.html | cut -c1-160
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+      - id: deploy
+        uses: actions/deploy-pages@v4
