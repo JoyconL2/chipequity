@@ -1480,7 +1480,6 @@ function psSeasons(k){ const ss = []; for (const i of (rowsByPlayer[k] || [])) i
 function psFocus(k){ const ss = psSeasons(k); for (let j = ss.length - 1; j >= 0; j--) if (psAgg(psSeasonRows(k, ss[j])).pos >= psMin(ss[j])) return ss[j]; return ss[ss.length - 1]; }
 const psFga = a => a.fg2a + a.fg3a, psTsa = a => psFga(a) + 0.44 * a.fta;
 const BOXT = [
-  {lab:"3-point rate", rate:"p3r", f:a => 100 * a.fg3a / psFga(a), t:v => v.toFixed(1) + "% of his shots are threes"},
   {lab:"Playmaking", f:a => 75 * a.ast / a.pos, t:v => v.toFixed(1) + " ast / 75"},
   {lab:"Ball security", f:a => { const d = psTsa(a) + a.ast + a.tov; return d >= 200 ? 100 * a.tov / d : NaN; }, t:v => v.toFixed(1) + "% turnover rate", low:true},
   {lab:"Offensive glass", f:a => 75 * a.oreb / a.pos, t:v => v.toFixed(1) + " oreb / 75"},
@@ -1493,7 +1492,7 @@ function psTraits(k, si){
   const potMin = si === LATEST && INPROG ? 60 : 200, pot = a => psTsa(a) >= potMin ? (75 * a.pts / a.pos) * ((a.pts / (2 * psTsa(a))) / lgTs) : NaN, pv = pot(mine);
   if (Number.isFinite(pv)){ const ts = 100 * mine.pts / (2 * psTsa(mine)), rel = ts - 100 * M.lgTS(si);
     add(off, "Scoring potency", pv, `${(75 * mine.pts / mine.pos).toFixed(1)} pts / 75 on ${ts.toFixed(1)}% TS (${rel >= 0 ? "+" : ""}${rel.toFixed(1)} vs league)`, poolPct(pool, pot, pv)); }
-  for (const t of BOXT){ const f = t.f, v = f(mine); add(off, t.lab, v, Number.isFinite(v) ? t.t(v) : "", t.rate ? (q => Number.isFinite(q) ? q : null)(cxPct(t.rate, {k, s: si}, 0)) : poolPct(pool, f, v, t.low)); }
+  for (const t of BOXT){ const f = t.f, v = f(mine); add(off, t.lab, v, Number.isFinite(v) ? t.t(v) : "", poolPct(pool, f, v, t.low)); }
   // shot diet from play-by-play + shot charts
   const pr = PTSETS[0].MAP.get(k * 64 + si);
   if (pr){ const PC_ = PTSETS[0].PTC, pp = (PTSETS[0].SEASON.get(si) || []).filter(r => r[PC_.pos] >= psMin(si));
@@ -1504,9 +1503,9 @@ function psTraits(k, si){
     for (const [lab, f, t] of [["Self-creation", selfc, v => v.toFixed(0) + "% of half-court shots self-made"], ["Transition", trn, v => v.toFixed(1) + " transition shots / 75"]]){
       const v = f(pr); add(off, lab, v, Number.isFinite(v) ? t(v) : "", poolPct(pp, f, v)); }
   }
-  // how often he gets to the line, the rim and the mid-range (the card's percentiles)
-  { const q = cxPool(si, 0), rate = (id, lab, txt) => { const v = q[id].m.get(k), pc = cxPct(id, {k, s: si}, 0); if (Number.isFinite(pc)) off.push({lab, txt: txt(100 * v), pc}); };
-    rate("ftr", "Free-throw rate", v => v.toFixed(1) + " free throws tried per 100 shots"); rate("rimr", "Rim rate", v => v.toFixed(1) + "% of his shots in the restricted area"); rate("midr", "Mid rate", v => v.toFixed(1) + "% of his shots from mid-range"); }
+  // Val: how much he shoots from each spot and how well, in one number
+  { const V = psVal(k, si); for (const [id, lab, w] of [["ra", "Rim Val", "at the rim"], ["pt", "Paint (no RA) Val", "in the paint"], ["mid", "Mid Val", "from mid-range"], ["f3", "3P Val", "from three"], ["ft", "FT Val", "at the line"]])
+      if (V[id]) off.push({lab, txt: `${V[id].m.toFixed(1)} of ${V[id].a.toFixed(1)} ${w} / 75 (${V[id].p.toFixed(0)}%)`, pc: V[id].pc}); }
   // defense: play-by-play events, matchup tracking, the defensive half of Chip Equity
   const dr = DPTMAP.get((k * 64 + si) * 2);
   if (dr){ const pool2 = DPTPOOL.get(si * 2) || [], dv = DEV(dr), pick = key => dv.find(x => x.key === key);
@@ -1569,15 +1568,39 @@ function psModeBind(root, redraw){ root.querySelectorAll("[data-psmode]").forEac
 const ZN = new Map(((DATA.zn || {}).rows || []).map(([k, s, t, ...v]) => [(k * 64 + s) * 2 + t, v]));
 function shotMix(k, s, t){ const z = ZN.get((k * 64 + s) * 2 + t), min = t ? 10 : 20; if (!z) return null;
   return {rim: z[0] >= min ? 100 * z[1] / z[0] : NaN, mid: z[2] >= min ? 100 * z[3] / z[2] : NaN, rate: z[4] >= 50 ? 100 * z[2] / z[4] : NaN}; }
+// rim, mid-range, three-point and free-throw attempts, per game or per 75 like the rest of the card, each with its percentile among that season's (or postseason's) regulars
+function psAtt(k, s, t){ const {by, min} = cxPool(s, t), g75 = plMode === "p75", per = (e, id) => (id === "ra" || id === "mid") && !e.zf ? NaN : e[id] * (g75 ? 75 / e.pos : 1 / e.gp), me = by.get(k), out = {}; if (!me) return out;
+  for (const id of ["ra", "mid", "f3", "ft"]){ const v = per(me, id); if (!Number.isFinite(v)) continue; let lo = 0, eq = 0, n = 0;
+    for (const e of by.values()) if (e.pos >= min){ const x = per(e, id); if (!Number.isFinite(x)) continue; n++; if (x < v) lo++; else if (x === v) eq++; }
+    out[id] = {v, pc: me.pos >= min && n >= 20 ? Math.max(1, Math.min(99, Math.round(100 * (lo + (eq - 1) / 2) / (n - 1)))) : NaN}; }
+  return out; }
+// Val = make % x a / (a + league average a), a = attempts per 75: an average-volume shooter keeps half of his make %, twice the volume keeps two thirds. Percentile among the season's regulars
+// Graded only with enough attempts there for the card to show his percentage, and ranked against the others who have them
+const VAL_POOL = new Map(), VAL_MIN = {ra:20, pt:20, mid:20, f3:50, ft:50};
+function psVal(k, s){ let q = VAL_POOL.get(s);
+  if (!q){ const {by, min} = cxPool(s, 0), mk = new Map(), z = p => mk.get(p) || mk.set(p, {ra:0, pt:0, mid:0, f3:0, ft:0, fg2:0}).get(p), L = {pos:0, ra:0, pt:0, mid:0, f3:0, ft:0};
+    for (let i = 0; i < P.p.length; i++) if (P.s[i] === s && P.t[i] === 0){ const m = z(P.p[i]); m.f3 += P.fg3m[i]; m.ft += P.ftm[i]; m.fg2 += P.fg2m[i]; }
+    for (const p of by.keys()){ const y = ZN.get((p * 64 + s) * 2); if (y){ const m = z(p); m.ra += y[1]; m.mid += y[3]; } }
+    // Paint (no RA): the paint outside the restricted area = his twos that aren't restricted-area or mid-range shots; left out where his box score and shot chart disagree (some players, 1996-97 to 1999-00)
+    for (const [p, e] of by){ const m = z(p); m.pt = m.fg2 - m.ra - m.mid; e.pt = e.f - e.f3 - e.ra - e.mid; e.ptOk = e.zf > 0 && Math.abs(e.f - e.zf) <= 5 && m.pt >= 0 && e.pt >= m.pt; if (!e.ptOk) e.pt = 0; }
+    for (const e of by.values()) for (const c in L) L[c] += e[c];
+    const val = (p, c) => { const e = by.get(p), m = mk.get(p)[c]; if (!e || !L[c] || ((c === "ra" || c === "mid") && !e.zf) || (c === "pt" && !e.ptOk)) return null; const a = 75 * e[c] / e.pos, A = 75 * L[c] / L.pos;
+      return {a, m: 75 * m / e.pos, p: e[c] ? 100 * m / e[c] : 0, n: e[c], v: e[c] ? 100 * m / e[c] * a / (a + A) : 0}; };
+    const l = {}; for (const c of ["ra", "pt", "mid", "f3", "ft"]) l[c] = [...by].filter(([, e]) => e.pos >= min).map(([p]) => val(p, c)).filter(x => x && x.n >= VAL_MIN[c]).map(x => x.v);
+    VAL_POOL.set(s, q = {by, min, val, l}); }
+  const out = {}, me = q.by.get(k); if (!me || me.pos < q.min) return out;
+  for (const c of ["ra", "pt", "mid", "f3", "ft"]){ const x = q.val(k, c), l = q.l[c]; if (!x || x.n < VAL_MIN[c] || l.length < 20) continue; x.pc = Math.max(1, Math.min(99, Math.floor(100 * l.filter(v => v < x.v).length / (l.length - 1)))); out[c] = x; }
+  return out; }
+const psAttCell = (v, pc) => `<b class="ps-mg ps-at">${v.toFixed(1)}${Number.isFinite(pc) ? `<i>•</i><em>${ord(pc)}</em>` : ""}</b>`;
 function psCardSec(k, si){
   const a = psAgg(psSeasonRows(k, si)), g = a.gp || 1, car = psAgg((rowsByPlayer[k] || []).filter(i => P.t[i] === 0)), cg = car.gp || 1, c1 = M.rwOf(k, si, 1), one = ONE_PK.get(k);
   const ts = x => psTsa(x) ? 100 * x.pts / (2 * psTsa(x)) : NaN;
-  const f = psPer(a), F = psPer(car), mx = shotMix(k, si, 0);
+  const f = psPer(a), F = psPer(car), mx = shotMix(k, si, 0), AT = psAtt(k, si, 0), at = id => AT[id] ? AT[id].v : NaN;
   const st = [["PTS", a.pts * f, "1"], ["REB", a.reb * f, "1"], ["AST", a.ast * f, "1"], ["STL", a.stl * f, "1"], ["BLK", a.blk * f, "1"], ["TS% • rTS", ts(a), "tr"],
     ["RIM%", mx ? mx.rim : NaN, "pct"], ["MID%", mx ? mx.mid : NaN, "pct"], ["3P%", a.fg3a >= 50 ? 100 * a.fg3m / a.fg3a : NaN, "pct"],
-    ["RIM RATE", cxPct("rimr", {k, s: si}, 0), "q"], ["MID RATE", cxPct("midr", {k, s: si}, 0), "q"], ["3P RATE", cxPct("p3r", {k, s: si}, 0), "q"],
-    ["FT%", a.fta >= 50 ? 100 * a.ftm / a.fta : NaN, "pct"], ["FTR", cxPct("ftr", {k, s: si}, 0), "q"], ["MIN • GP", a.sec / 60 / g, "mg"]];
-  const cell = ([l, v, kd], j) => `<div class="ps-st ps-r" style="--d:${j * 45}ms">${!Number.isFinite(v) ? "<b>–</b>" : kd === "q" ? `<b>${ord(v)}<small>%ile</small></b>` : kd === "mg" ? `<b class="ps-mg">${v.toFixed(1)}<i>•</i>${a.gp}</b>` : kd === "tr" ? (z => `<b class="ps-mg ps-tr2">${v.toFixed(1)}%<i>•</i><em class="${z >= 0.05 ? "p" : z <= -0.05 ? "n" : ""}">${sgn1(z)}</em></b>`)(v - 100 * M.lgTS(si)) : psCnt(v, kd)}<span>${l}</span></div>`;
+    ["RIM ATT", at("ra"), "at", (AT.ra || {}).pc], ["MID ATT", at("mid"), "at", (AT.mid || {}).pc], ["3P ATT", at("f3"), "at", (AT.f3 || {}).pc],
+    ["FT%", a.fta >= 50 ? 100 * a.ftm / a.fta : NaN, "pct"], ["FT ATT", at("ft"), "at", (AT.ft || {}).pc], ["MIN • GP", a.sec / 60 / g, "mg"]];
+  const cell = ([l, v, kd, pc], j) => `<div class="ps-st ps-r" style="--d:${j * 45}ms">${!Number.isFinite(v) ? "<b>–</b>" : kd === "at" ? psAttCell(v, pc) : kd === "mg" ? `<b class="ps-mg">${v.toFixed(1)}<i>•</i>${a.gp}</b>` : kd === "tr" ? (z => `<b class="ps-mg ps-tr2">${v.toFixed(1)}%<i>•</i><em class="${z >= 0.05 ? "p" : z <= -0.05 ? "n" : ""}">${sgn1(z)}</em></b>`)(v - 100 * M.lgTS(si)) : psCnt(v, kd)}<span>${l}</span></div>`;
   const pc = c1 ? pctOf(c1) : null, R = 46, C = 2 * Math.PI * R;
   const od = (lab, v, rk) => { const w = Math.min(50, Math.abs(v) / 6 * 50);
     return `<div class="ps-od"><div class="ps-odl"><span>${lab}</span><strong>${pm(v)}</strong>${rk && c1 ? `<em class="${psTier(pctOf({rank: rk, n: c1.n}))}">${ord(pctOf({rank: rk, n: c1.n}))}</em>` : ""}</div>
@@ -1595,7 +1618,7 @@ function psCardSec(k, si){
     <div class="ps-panel ps-box ps-r">
       <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} ${psPerLab()}</span>${psModeSeg()}</div>
       <div class="ps-stats">${st.map(cell).join("")}</div>
-      <p class="ps-foot">Career: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp.toLocaleString()} games${mx ? "<br>Rim, mid and 3P rate (share of his shots) and FTr (free throws tried per shot) are percentiles among regulars with three shots a game; 3P rate needs 50 threes (20 in the playoffs), rim and mid rate 20 shots there (10). Rim = restricted area, mid = twos outside the paint (NBA.com)." : ""}</p>
+      <p class="ps-foot">Career: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp.toLocaleString()} games${mx ? "<br>Attempts are " + psPerLab() + ", with his percentile among that season's regulars. Rim = restricted area, mid = twos outside the paint (NBA.com)." : ""}</p>
     </div>${ceP}</div>`;
 }
 function psTraitSec(k, si){
@@ -1609,7 +1632,7 @@ function psTraitSec(k, si){
       <div class="ps-panel ps-side-o"><h4><i></i>Offense</h4>${off.map(meter).join("") || `<p class="muted">No offensive data.</p>`}</div>
       <div class="ps-panel ps-side-d"><h4><i></i>Defense</h4>${def.map(meter).join("") || `<p class="muted">No defensive data.</p>`}</div>
     </div>
-    <p class="ps-foot">Percentiles among players with ${psMin(si).toLocaleString()}+ possessions in ${S[si]}. Scoring potency is points per 75 possessions weighted by true shooting relative to the league average. 3-point, rim (restricted area) and mid rate are the share of his shots taken there, for players with three shots a game, 50 threes (3-point rate) and 20 shots there (rim and mid). Shot types come from play-by-play and shot charts; matchup numbers from NBA.com tracking (2017-18 on).</p>`;
+    <p class="ps-foot">Percentiles among players with ${psMin(si).toLocaleString()}+ possessions in ${S[si]}. Scoring potency is points per 75 possessions weighted by true shooting relative to the league average. Val is his make percentage scaled by how often he shoots from there per 75 possessions: average volume keeps half of it, twice the average keeps two thirds. It needs 50 threes, 50 free throws, or 20 shots from the spot otherwise, and ranks him against players who have that many. Rim = restricted area, Paint (no RA) = the rest of the paint, mid = twos outside the paint. Shot types come from play-by-play and shot charts; matchup numbers from NBA.com tracking (2017-18 on).</p>`;
 }
 function psDyn(k, si){
   return `<section class="ps-sec" id="ps-card"><header class="ps-h"><span class="ps-k">01</span><h3>The card</h3>
@@ -1722,12 +1745,12 @@ function psCardSecPO(k, si){
   const rows = (rowsByPlayer[k] || []).filter(i => P.s[i] === si && P.t[i] === 1), a = psAgg(rows), g = a.gp || 1;
   const car = psAgg((rowsByPlayer[k] || []).filter(i => P.t[i] === 1)), cg = car.gp || 1, pc = POC.get(k * 64 + si), CC = POC_CAREER.get(k);
   const ts = x => psTsa(x) ? 100 * x.pts / (2 * psTsa(x)) : NaN;
-  const f = psPer(a), F = psPer(car), mx = shotMix(k, si, 1);
+  const f = psPer(a), F = psPer(car), mx = shotMix(k, si, 1), AT = psAtt(k, si, 1), at = id => AT[id] ? AT[id].v : NaN;
   const st = [["PTS", a.pts * f, "1"], ["REB", a.reb * f, "1"], ["AST", a.ast * f, "1"], ["STL", a.stl * f, "1"], ["BLK", a.blk * f, "1"], ["TS% • rTS", ts(a), "tr"],
     ["RIM%", mx ? mx.rim : NaN, "pct"], ["MID%", mx ? mx.mid : NaN, "pct"], ["3P%", a.fg3a >= 20 ? 100 * a.fg3m / a.fg3a : NaN, "pct"],
-    ["RIM RATE", cxPct("rimr", {k, s: si}, 1), "q"], ["MID RATE", cxPct("midr", {k, s: si}, 1), "q"], ["3P RATE", cxPct("p3r", {k, s: si}, 1), "q"],
-    ["FT%", a.fta >= 20 ? 100 * a.ftm / a.fta : NaN, "pct"], ["FTR", cxPct("ftr", {k, s: si}, 1), "q"], ["MIN • GP", a.sec / 60 / g, "mg"]];
-  const cell = ([l, v, kd], j) => `<div class="ps-st ps-r" style="--d:${j * 45}ms">${!Number.isFinite(v) ? "<b>–</b>" : kd === "q" ? `<b>${ord(v)}<small>%ile</small></b>` : kd === "mg" ? `<b class="ps-mg">${v.toFixed(1)}<i>•</i>${a.gp}</b>` : kd === "tr" ? (z => `<b class="ps-mg ps-tr2">${v.toFixed(1)}%<i>•</i><em class="${z >= 0.05 ? "p" : z <= -0.05 ? "n" : ""}">${sgn1(z)}</em></b>`)(v - 100 * M.lgTS(si)) : psCnt(v, kd)}<span>${l}</span></div>`;
+    ["RIM ATT", at("ra"), "at", (AT.ra || {}).pc], ["MID ATT", at("mid"), "at", (AT.mid || {}).pc], ["3P ATT", at("f3"), "at", (AT.f3 || {}).pc],
+    ["FT%", a.fta >= 20 ? 100 * a.ftm / a.fta : NaN, "pct"], ["FT ATT", at("ft"), "at", (AT.ft || {}).pc], ["MIN • GP", a.sec / 60 / g, "mg"]];
+  const cell = ([l, v, kd, pc], j) => `<div class="ps-st ps-r" style="--d:${j * 45}ms">${!Number.isFinite(v) ? "<b>–</b>" : kd === "at" ? psAttCell(v, pc) : kd === "mg" ? `<b class="ps-mg">${v.toFixed(1)}<i>•</i>${a.gp}</b>` : kd === "tr" ? (z => `<b class="ps-mg ps-tr2">${v.toFixed(1)}%<i>•</i><em class="${z >= 0.05 ? "p" : z <= -0.05 ? "n" : ""}">${sgn1(z)}</em></b>`)(v - 100 * M.lgTS(si)) : psCnt(v, kd)}<span>${l}</span></div>`;
   const pq = pc ? pctOf(pc) : null, R = 46, Cc = 2 * Math.PI * R;
   const od = (lab, v, rk) => { const w = Math.min(50, Math.abs(v) / 6 * 50), q = rk && pc ? pctOf({rank: rk, n: pc.n}) : null;
     return `<div class="ps-od"><div class="ps-odl"><span>${lab}</span><strong>${pm(v)}</strong>${q != null ? `<em class="${psTier(q)}">${ord(q)}</em>` : ""}</div>
@@ -1745,7 +1768,7 @@ function psCardSecPO(k, si){
     <div class="ps-panel ps-box ps-r">
       <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} playoffs ${psPerLab()}</span>${psModeSeg()}</div>
       <div class="ps-stats">${st.map(cell).join("")}</div>
-      <p class="ps-foot">Career playoffs: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp} games${mx ? "<br>Rim, mid and 3P rate (share of his shots) and FTr (free throws tried per shot) are percentiles among regulars with three shots a game; 3P rate needs 50 threes (20 in the playoffs), rim and mid rate 20 shots there (10). Rim = restricted area, mid = twos outside the paint (NBA.com)." : ""}</p>
+      <p class="ps-foot">Career playoffs: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp} games${mx ? "<br>Attempts are " + psPerLab() + ", with his percentile among that season's regulars. Rim = restricted area, mid = twos outside the paint (NBA.com)." : ""}</p>
     </div>${ceP}</div>`;
 }
 function psRunsSec(k){
@@ -2245,6 +2268,7 @@ function cxPool(s, ty = TYPE){ const key = s + "|" + ty; if (CX_POOL.has(key)) r
   const min = s == null ? (ty === 1 ? 500 : 5000) : ty === 1 ? 150 : s === LATEST && INPROG ? ipFloor() : 1000, out = {};
   const F = {p3r: e => e.f3/e.f, ftr: e => e.ft/e.f, rimr: e => e.ra/e.zf, midr: e => e.mid/e.zf};      // shares of his field-goal attempts, NBA.com's definitions
   for (const id in F){ const m = new Map(), [vol, f0, f1] = RATE_MIN[id]; for (const [k, e] of by) if (e.pos >= min && e.f >= 3 * e.gp && e[vol] >= (ty === 1 ? f1 : f0)){ const v = F[id](e); if (Number.isFinite(v)) m.set(k, v); } out[id] = {m, l: [...m.values()]}; }
+  out.by = by; out.min = min;
   CX_POOL.set(key, out); return out; }
 function cxPct(id, it, ty = TYPE){ const q = cxPool(it.s, ty)[id], v = q.m.get(it.k); if (v == null || q.l.length < 20) return NaN; let lo = 0, eq = -1; for (const x of q.l){ if (x < v) lo++; else if (x === v) eq++; }
   return Math.max(1, Math.min(99, Math.round(100*(lo + eq/2)/(q.l.length - 1)))); }
