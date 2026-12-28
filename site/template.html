@@ -1010,13 +1010,13 @@ function playoffSeriesBox(k, only = null){
       if (oc){ oDef += oc.def*g; oSrs += oc.srs*g; og += g; }
       body += `<tr><td class="sub">${ROUND_SHORT[si.x.round] || ""}</td><td class="l"><div class="who">${logoImg(oab, s)}${oab}</div></td><td class="l"><span class="res ${si.won ? "won" : ""}">${si.res}</span></td>
         <td>${L.gp}</td><td>${L.mpg.toFixed(1)}</td><td>${L.pts75.toFixed(1)}</td><td>${L.reb75.toFixed(1)}</td><td>${L.ast75.toFixed(1)}</td>
-        <td>${(L.ts*100).toFixed(1)}%</td><td><strong>${sgn1(L.rtsOpp)}</strong></td>
+        <td>${Number.isFinite(L.ts) ? (L.ts*100).toFixed(1) + "%" : "–"}</td><td><strong>${sgn1(L.rtsOpp)}</strong></td>
         <td>${oc ? oc.def.toFixed(1) : "–"} <span class="sub">${oc && oc.rank.def ? "("+ord(oc.rank.def)+")" : ""}</span></td><td><strong>${sgn1(L.roRtg)}</strong></td><td>${oc ? hp(oc.srs) : "–"}</td></tr>`;
     }
     const run = lineOf(rs);
     body += `<tr class="tot"><td class="l"><strong>Total run</strong></td><td class="l sub">${pc ? `Playoff Chip Equity <strong>${pm(pc.v)}</strong> (${ord(pc.rank)}) · o ${pm(pc.o)} · d ${pm(pc.d)}` : ""}</td><td class="l sub">${gw}-${gl}</td>
       <td>${run.gp}</td><td>${run.mpg.toFixed(1)}</td><td>${run.pts75.toFixed(1)}</td><td>${run.reb75.toFixed(1)}</td><td>${run.ast75.toFixed(1)}</td>
-      <td>${(run.ts*100).toFixed(1)}%</td><td><strong>${sgn1(run.rtsOpp)}</strong></td><td>${og ? (oDef/og).toFixed(1) : "–"}</td><td><strong>${sgn1(run.roRtg)}</strong></td><td>${og ? hp(oSrs/og) : "–"}</td></tr>`;
+      <td>${Number.isFinite(run.ts) ? (run.ts*100).toFixed(1) + "%" : "–"}</td><td><strong>${sgn1(run.rtsOpp)}</strong></td><td>${og ? (oDef/og).toFixed(1) : "–"}</td><td><strong>${sgn1(run.roRtg)}</strong></td><td>${og ? hp(oSrs/og) : "–"}</td></tr>`;
   }
   return `<div class="box"><h2>Playoff series <small>every series · per 75 possessions · vs. each opponent's regular-season defense</small></h2><div class="tscroll"><table>
     <thead><tr><th>Round</th><th class="l">Opponent</th><th class="l">Result</th><th>GP</th><th>MPG</th><th>PTS/75</th><th>REB/75</th><th>AST/75</th><th>TS%</th><th>Opp-adj rTS</th><th>Opp DRtg</th><th>roRTG</th><th>Opp SRS</th></tr></thead>
@@ -1150,7 +1150,6 @@ function ptParts(r){        // per-75 volume and points per shot for each play t
     {key:"three_set", label:"Catch-and-shoot threes", v: Math.max(0, v("three") - s75("three")), pps: pps("three"), cat:"three"},
   ];
 }
-const PT_AST = [["ast_rim","Rim shots"],["ast_three","Threes"],["ast_mid","Mid-range"],["ast_transition","Transition"]];
 // percentile pools: 1,000+ possessions; the season being played uses its early-season minimum (ipFloor)
 const poolMin = si => PT_T ? 200 : si === LATEST && INPROG ? ipFloor() : 1000;
 const poolTxt = si => `among players with ${poolMin(si).toLocaleString()}+ ${PT_T ? "playoff " : ""}possessions that ${PT_T ? "postseason" : "season"}`;
@@ -1216,7 +1215,6 @@ function ptBox_(k, si){
 const FAC = DATA.fac || {cols:[], rows:[], pts:{}}, FCC = Object.fromEntries(FAC.cols.map((c,i)=>[c,i]));
 const FACMAP = new Map(), FACPOOL = new Map();
 for (const r of FAC.rows){ FACMAP.set(r[0]*64 + r[1], r); if (r[FCC.poss] >= 1000) (FACPOOL.get(r[1]) || FACPOOL.set(r[1], []).get(r[1])).push(r); }
-const facHas = (k, s) => FACMAP.has(k*64 + s);
 const fmt1 = v => Math.abs(v) < 0.05 ? "0.0" : (v > 0 ? "+" : "") + v.toFixed(1);
 function facBox(k, si){
   const r = FACMAP.get(k*64 + si); if (!r) return "";
@@ -3130,7 +3128,6 @@ async function feedNBA(day){
     return {id:g.gameId, src:"nba", start:new Date(g.gameTimeUTC), state:st, status:(g.gameStatusText||"").trim(), home:side(g.homeTeam), away:side(g.awayTeam)}; });
 }
 // pregame prediction from the model, using each team's latest season in the data
-const isCurGame = g => typeof CUR !== "undefined" && CUR && CUR.ready() && g.start >= CUR.seasonStart;
 function gamePred(g){
   if (typeof CUR !== "undefined" && CUR && g.start >= CUR.seasonStart){      // this season: the current-season model
     if (!CUR.ready()) return null;                                          // (roster Chip Equity blended with the record so far)
@@ -3163,7 +3160,6 @@ async function renderGames(){
   if (!games.length){ gmOut.innerHTML = `<div class="msg">No NBA games on ${esc(when)}.</div>`; return; }
   games.sort((a,b)=>a.start-b.start); window.__gmList = games;
   const PK = games.some(g => g.state === "post") ? await getPicks() : null, MS = games.some(g => g.state === "post") ? await modelStats() : null;
-  const baseThrough = PK && PK.base ? PK.base.through : null;
   const logo = t => t.logo ? `<img src="${esc(t.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'logo badge',textContent:'${esc(t.ab)}'}))">` : logoImg(t.ab, LATEST);
   const card = g => {
     const done = g.state==="post", live = g.state==="in";
@@ -3188,14 +3184,13 @@ async function renderGames(){
     <div class="games">${games.map(card).join("")}</div>
     <p class="note">Times are in your time zone.</p></div>`;
   gmOut.querySelectorAll("[data-mu]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); const [aw, hm] = a.dataset.mu.split("|"); muHome = "A"; openMatchup(hm, LATEST, aw, LATEST); }));
-  gmGames = games;
   gmOut.querySelectorAll(".game[data-gid]").forEach(el => { const go = () => openGame(games.find(x => String(x.id) === el.dataset.gid));
     el.addEventListener("click", go); el.addEventListener("keydown", e => { if (e.key==="Enter" || e.key===" "){ e.preventDefault(); go(); } }); });
   if (games.some(g=>g.state==="in") && current==="games") gmTimer = setTimeout(renderGames, 30000);
 }
 
 /* ---------- game center: live play-by-play, box score, win probability ---------- */
-let gmGames = [], gcGame = null, gcData = null, gcSeen = new Set(), gcFilter = {q:"all", team:"all", scoring:false};
+let gcGame = null, gcData = null, gcSeen = new Set(), gcFilter = {q:"all", team:"all", scoring:false};
 // clock helpers: seconds left in the period from "4:12", "38.2" or "PT04M12.00S"
 const clockSec = c => { if (c == null) return 0; c = String(c);
   let m = c.match(/PT(\d+)M([\d.]+)S/); if (m) return +m[1]*60 + +m[2];
@@ -3418,7 +3413,6 @@ gmDate.addEventListener("change", ()=>{ if (!gmDate.value) return; gcGame = null
 
 /* ---------------- FRONT PAGE ---------------- */
 const hmOut = document.getElementById("hm-out");
-let hmGamesLoaded = false;
 function renderHome(){
   const s = HEAD, minGp = s === LATEST && INPROG ? ipMinGp() : 40;
   // leaders: single-season Chip Equity, latest season (3-year until players reach the 1,000-possession single-season floor)

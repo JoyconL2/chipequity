@@ -17,6 +17,12 @@ function buildModel(DATA, PARAMS_IN){
   const ROUND_NAME = {1:"first round", 2:"conference semifinals", 3:"conference finals", 4:"NBA Finals"};
 
   /* ---------------- teams ---------------- */
+  // every offensive possession is some defense's possession, so the two league totals must match. The live play-by-play parser (2025-26 on)
+  // counts about 0.8% fewer on offense, which lifted every net rating by 0.9; both are set to their average, for teams and players' on-court ratings
+  { const g = new Map(); for (let i=0;i<NT;i++){ const k = T.s[i]*2+T.t[i], e = g.get(k) || g.set(k,[0,0]).get(k); e[0] += T.op[i]; e[1] += T.dp[i]; }
+    for (const [k,[o,d]] of g){ if (!(o > 0 && d > 0) || Math.abs(o/d-1) < 0.002) continue; const m = (o+d)/2, fo = m/o, fd = m/d;
+      for (let i=0;i<NT;i++) if (T.s[i]*2+T.t[i]===k){ T.op[i] *= fo; T.dp[i] *= fd; }
+      for (let i=0;i<NP;i++) if (P.s[i]*2+P.t[i]===k){ if (P.oo[i] != null) P.oo[i] /= fo; if (P.od[i] != null) P.od[i] /= fd; } } }
   const teamIdx = new Map();
   const tm = [];
   for (let i=0;i<NT;i++){
@@ -43,8 +49,6 @@ function buildModel(DATA, PARAMS_IN){
   // team's net rating, and net + sched is what the series odds use
   const SRSM = new Map((DATA.tsrs||[]).map(x => [x[0]+"|"+x[1], x]));
   tm.forEach(r => { const x = r.t===0 ? SRSM.get(r.a+"|"+r.s) : null; r.srs = x ? x[3] : r.t===0 ? r.net : NaN; r.osrs = x && x[4]!=null ? x[4] : NaN; r.dsrs = x && x[5]!=null ? x[5] : NaN; r.sched = x ? x[3]-x[2] : 0; });
-  // league-average net rating each season should be 0; where a season's possession counts drift (2025-26 on), the odds take the average back out
-  { const g = new Map(); tm.forEach(r => { if (r.t===0){ const e = g.get(r.s) || g.set(r.s,[0,0]).get(r.s); e[0] += r.net; e[1]++; } }); tm.forEach(r => { const e = g.get(r.s); r.net0 = r.net - (r.t===0 && e ? e[0]/e[1] : 0); }); }
   const TEAM_METRICS = { srs:true, osrs:true, dsrs:true, net:true, off:true, def:false, pace:null, efg:true, ts:true, tov:false, oreb:true, dreb:true,
     ftr:true, par3:null, stl:true, blk:true, fouls:false, wpct:true, rts:true };
   const lg = {}, groups = {};
@@ -270,10 +274,10 @@ function buildModel(DATA, PARAMS_IN){
     const r = tm[ti], ro = roster(ti);
     const av = availOf(ti, oi);
     const star = mode==="season" ? prm.wStar*ro.star : mode==="decade" ? (prm.starMode==="top3" ? prm.wTop*ro.top3Score : prm.wDec*ro.decStar) : 0;
-    const parts = {net: (prm.wNet==null?1:prm.wNet)*(r.net0 + (prm.noSched ? 0 : r.sched)), avail: Number.isNaN(av) ? 0 : (prm.wAv||0)*av, availRaw: av, rot: prm.wRot*(ro.rotNet - r.net), star: star || 0,
+    const parts = {net: (prm.wNet==null?1:prm.wNet)*(r.net + (prm.noSched ? 0 : r.sched)), avail: Number.isNaN(av) ? 0 : (prm.wAv||0)*av, availRaw: av, rot: prm.wRot*(ro.rotNet - r.net), star: star || 0,
                    rapm: mode==="season" && prm.wRapm ? prm.wRapm*(ro.teamRapm - r.net) : 0, luck: prm.wLuck*r.luck*100, po: 0};
     let res = null;
-    if (crossSeason){ res = playoffResume(ti); if (res.made){ const relia = Math.min(1, res.games/16); parts.po = prm.wPO*relia*(res.adj - r.net0); } }
+    if (crossSeason){ res = playoffResume(ti); if (res.made){ const relia = Math.min(1, res.games/16); parts.po = prm.wPO*relia*(res.adj - r.net); } }
     parts.total = parts.net + parts.avail + parts.rot + parts.star + parts.rapm + parts.luck + parts.po;
     return {parts, roster: ro, resume: res};
   }
@@ -371,11 +375,6 @@ function buildModel(DATA, PARAMS_IN){
     const starTxt = x => RO[x].starRows.map(i=>`${pname(i)} ${sign(rp(i).r)}`).join(", ");
     const starGap = rA.star - rB.star;
     const inOdds = pr.mode==="season" && (PARAMS.wStar || PARAMS.wRapm);
-    const srcW = /3/.test(PARAMS.starSrc) ? 3 : 2, srcPrev = /prev$/.test(PARAMS.starSrc);
-    const decTxt = x => RO[x].decRows.map(i=>{ const k = P.p[i], s0 = srcPrev ? R[x].s-1 : R[x].s; const v = s0>=0 ? rwOf(k, s0, srcW) : null; return v ? `${pname(i)} ${sign(v.r)}` : pname(i); }).join(", ");
-    const spanTxt = x => { const e = srcPrev ? R[x].s-1 : R[x].s; if (e < 0) return ""; const y = +S[e].slice(0,4) + 1; return `${S[Math.max(0,e-srcW+1)]} to ${S[e]}`; };
-    const t3Txt = x => RO[x].top3Info.map(p => `${pname(p.i)} ${sign(p.r3)} × ${Math.round(p.floor*100)}% of minutes = ${sign(p.impact)}`).join(", ");
-    const prevSpan = x => R[x].s > 0 ? `${+S[R[x].s-1].slice(0,4)-2}–${S[R[x].s-1].slice(-2)}` : "";
     if (pr.mode==="decade"){
       const gap = rA.top3Score - rB.top3Score;
       reasons.push({tag:"Top performers", text:`${N.A}: ${RO.A.shown.map(pname).join(", ")}. ${N.B}: ${RO.B.shown.map(pname).join(", ")}. ${Math.abs(gap) < 0.5 ? "About even." : `Edge: ${N[gap>0?"A":"B"]}.`}`});

@@ -66,15 +66,18 @@ def shots(folder, season, tmp):
 
 
 def onoff(st, S):
-    st = st.copy(); st["g"] = st.game_id.astype(int); S = S.copy(); S["g"] = S.game_id.astype(int)
-    st = st.sort_values("start_sec"); out = []
+    # several subs at one whistle leave zero-length lineups with the same start time; whichever sorted first took the shot and lost it, so the
+    # same games matched a different number of shots from run to run
+    st = st[st.start_sec > st.end_sec].copy(); st["g"] = st.game_id.astype(int); S = S.copy(); S["g"] = S.game_id.astype(int)
+    st = st.sort_values(["g", "period", "start_sec"], kind="stable"); out = []
     cols = ["start_sec", "end_sec", "home_team", "away_team", "home_players", "away_players"]
     stg = {k: v for k, v in st.groupby(["g", "period"])}
     for (g, p), x in S.groupby(["g", "period"]):
         y = stg.get((g, p))
         if y is None: continue
         out.append(pd.merge_asof(x.sort_values("left"), y[cols].sort_values("start_sec"), left_on="left", right_on="start_sec", direction="forward"))
-    S = pd.concat(out); S = S[S.home_team.notna() & (S.left >= S.end_sec)]
+    n_all = len(S); S = pd.concat(out); S = S[S.home_team.notna() & (S.left >= S.end_sec)]
+    if len(S) < 0.95 * n_all: print(f"::warning::clock relief: only {len(S)} of {n_all} shots matched a lineup")
     S["off"] = np.where(S.team_id == S.home_team, S.home_players, S.away_players)
     E = S[["team_id", "bucket", "off"]].assign(pid=S.off.astype(str).str.split("-")).explode("pid"); E["pid"] = E.pid.astype(int)
     on = E.groupby(["pid", "team_id", "bucket"]).size().unstack("bucket", fill_value=0)
