@@ -1484,7 +1484,6 @@ const psFga = a => a.fg2a + a.fg3a, psTsa = a => psFga(a) + 0.44 * a.fta;
 const BOXT = [
   {lab:"3-point rate", lgf: pool => { let m = 0, t = 0; for (const x of pool){ m += x.fg3m; t += x.fg3a; } return t ? m / t : 0.36; },
     f:(a, lg) => a.fg3a > 0 ? 100 * (a.fg3m + K3 * lg) / (a.fg3a + K3) : NaN, t:v => v.toFixed(1) + "% on threes, volume-weighted"},
-  {lab:"Free-throw rate", f:a => psFga(a) >= 150 ? 100 * a.ftm / psFga(a) : NaN, t:v => v.toFixed(1) + " made FTs per 100 shots"},
   {lab:"Playmaking", f:a => 75 * a.ast / a.pos, t:v => v.toFixed(1) + " ast / 75"},
   {lab:"Ball security", f:a => { const d = psTsa(a) + a.ast + a.tov; return d >= 200 ? 100 * a.tov / d : NaN; }, t:v => v.toFixed(1) + "% turnover rate", low:true},
   {lab:"Offensive glass", f:a => 75 * a.oreb / a.pos, t:v => v.toFixed(1) + " oreb / 75"},
@@ -1510,6 +1509,9 @@ function psTraits(k, si){
     for (const [lab, f, t] of [["Rim pressure", rim, v => v.toFixed(1) + "% at the rim, volume-weighted"], ["Self-creation", selfc, v => v.toFixed(0) + "% of half-court shots self-made"], ["Transition", trn, v => v.toFixed(1) + " transition shots / 75"]]){
       const v = f(pr); add(off, lab, v, Number.isFinite(v) ? t(v) : "", poolPct(pp, f, v)); }
   }
+  // how often he gets to the line, the rim and the mid-range (the card's percentiles); rim and mid rate are style, not quality
+  { const q = cxPool(si, 0), rate = (id, lab, txt, sty) => { const v = q[id].m.get(k), pc = cxPct(id, {k, s: si}, 0); if (Number.isFinite(pc)) off.push({lab, txt: txt(100 * v), pc, sty}); };
+    rate("ftr", "Free-throw rate", v => v.toFixed(1) + " free throws tried per 100 shots"); rate("rimr", "Rim rate", v => v.toFixed(1) + "% of his shots at the rim", true); rate("midr", "Mid rate", v => v.toFixed(1) + "% of his shots from mid-range", true); }
   // defense: play-by-play events, matchup tracking, the defensive half of Chip Equity
   const dr = DPTMAP.get((k * 64 + si) * 2);
   if (dr){ const pool2 = DPTPOOL.get(si * 2) || [], dv = DEV(dr), pick = key => dv.find(x => x.key === key);
@@ -1575,8 +1577,8 @@ function psCardSec(k, si){
   const ts = x => psTsa(x) ? 100 * x.pts / (2 * psTsa(x)) : NaN;
   const f = psPer(a), F = psPer(car), mx = shotMix(k, si, 0);
   const st = [["PTS", a.pts * f, "1"], ["REB", a.reb * f, "1"], ["AST", a.ast * f, "1"], ["STL", a.stl * f, "1"], ["BLK", a.blk * f, "1"], ["TS%", ts(a), "pct"],
-    ["3P%", a.fg3a >= 50 ? 100 * a.fg3m / a.fg3a : NaN, "pct"], ["RIM%", mx ? mx.rim : NaN, "pct"], ["MID%", mx ? mx.mid : NaN, "pct"], ["MID RATE", mx ? mx.rate : NaN, "pct"], ["MIN", a.sec / 60 / g, "1"], ["GP", a.gp, "int"]];
-  const cell = ([l, v, kd], j) => `<div class="ps-st ps-r" style="--d:${j * 45}ms">${Number.isFinite(v) ? psCnt(v, kd) : "<b>–</b>"}<span>${l}</span></div>`;
+    ["3P%", a.fg3a >= 50 ? 100 * a.fg3m / a.fg3a : NaN, "pct"], ["RIM%", mx ? mx.rim : NaN, "pct"], ["MID%", mx ? mx.mid : NaN, "pct"], ["FT%", a.fta >= 50 ? 100 * a.ftm / a.fta : NaN, "pct"], ["RIM RATE", cxPct("rimr", {k, s: si}, 0), "q"], ["MID RATE", cxPct("midr", {k, s: si}, 0), "q"], ["FTR", cxPct("ftr", {k, s: si}, 0), "q"], ["MIN", a.sec / 60 / g, "1"], ["GP", a.gp, "int"]];
+  const cell = ([l, v, kd], j) => `<div class="ps-st ps-r" style="--d:${j * 45}ms">${!Number.isFinite(v) ? "<b>–</b>" : kd === "q" ? `<b>${ord(v)}<small>%ile</small></b>` : psCnt(v, kd)}<span>${l}</span></div>`;
   const pc = c1 ? pctOf(c1) : null, R = 46, C = 2 * Math.PI * R;
   const od = (lab, v, rk) => { const w = Math.min(50, Math.abs(v) / 6 * 50);
     return `<div class="ps-od"><div class="ps-odl"><span>${lab}</span><strong>${pm(v)}</strong>${rk && c1 ? `<em class="${psTier(pctOf({rank: rk, n: c1.n}))}">${ord(pctOf({rank: rk, n: c1.n}))}</em>` : ""}</div>
@@ -1594,21 +1596,21 @@ function psCardSec(k, si){
     <div class="ps-panel ps-box ps-r">
       <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} ${psPerLab()}</span>${psModeSeg()}</div>
       <div class="ps-stats">${st.map(cell).join("")}</div>
-      <p class="ps-foot">Career: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp.toLocaleString()} games${mx ? "<br>Mid rate = share of his shots from mid-range. Rim and mid leave out fast breaks and putbacks." : ""}</p>
+      <p class="ps-foot">Career: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp.toLocaleString()} games${mx ? "<br>Rim rate, mid rate (share of his shots) and FTr (free throws tried per shot) are percentiles among regulars: how often, not how well. Rim and mid leave out fast breaks and putbacks." : ""}</p>
     </div>${ceP}</div>`;
 }
 function psTraitSec(k, si){
   const {off, def} = psTraits(k, si);
   if (!off.length && !def.length) return `<p class="muted">No play-type data for ${S[si]}.</p>`;
-  const best = off.map(t => ({...t, side: "Offense"})).concat(def.map(t => ({...t, side: "Defense"}))).filter(t => !t.ce).sort((a, b) => b.pc - a.pc).slice(0, 3);
+  const best = off.map(t => ({...t, side: "Offense"})).concat(def.map(t => ({...t, side: "Defense"}))).filter(t => !t.ce && !t.sty).sort((a, b) => b.pc - a.pc).slice(0, 3);
   const tier = q => q >= 90 ? "Elite" : q >= 75 ? "Strong" : q >= 50 ? "Solid" : "Below average";
-  const meter = (t, j) => `<div class="ps-m ps-r ${psTier(t.pc)}" style="--d:${j * 50}ms"><span class="ps-ml">${esc(t.lab)}</span><span class="ps-mq">${ord(t.pc)}</span><div class="ps-tr"><i style="--w:${t.pc}"></i></div><span class="ps-mv">${esc(t.txt)}</span></div>`;
+  const meter = (t, j) => `<div class="ps-m ps-r ${t.sty ? "tsty" : psTier(t.pc)}" style="--d:${j * 50}ms"><span class="ps-ml">${esc(t.lab)}</span><span class="ps-mq">${ord(t.pc)}</span><div class="ps-tr"><i style="--w:${t.pc}"></i></div><span class="ps-mv">${esc(t.txt)}</span></div>`;
   return `${best.length ? `<div class="ps-best">${best.map((t, j) => `<div class="ps-bc ps-r ${psTier(t.pc)}" style="--d:${j * 90}ms"><span class="ps-side">${t.side}</span><div class="ps-bq">${psCnt(t.pc, "int")}<sup>${ord(t.pc).replace(/^\d+/, "")}</sup></div><strong>${esc(t.lab)}</strong><span class="ps-bt">${tier(t.pc)} · ${esc(t.txt)}</span></div>`).join("")}</div>` : ""}
     <div class="ps-split">
       <div class="ps-panel ps-side-o"><h4><i></i>Offense</h4>${off.map(meter).join("") || `<p class="muted">No offensive data.</p>`}</div>
       <div class="ps-panel ps-side-d"><h4><i></i>Defense</h4>${def.map(meter).join("") || `<p class="muted">No defensive data.</p>`}</div>
     </div>
-    <p class="ps-foot">Percentiles among players with ${psMin(si).toLocaleString()}+ possessions in ${S[si]}. Scoring potency is points per 75 possessions weighted by true shooting relative to the league average. Shot types come from play-by-play and shot charts; matchup numbers from NBA.com tracking (2017-18 on).</p>`;
+    <p class="ps-foot">Percentiles among players with ${psMin(si).toLocaleString()}+ possessions in ${S[si]}. Scoring potency is points per 75 possessions weighted by true shooting relative to the league average. Rim rate and mid rate show his style, so they have no good or bad color. Shot types come from play-by-play and shot charts; matchup numbers from NBA.com tracking (2017-18 on).</p>`;
 }
 function psDyn(k, si){
   return `<section class="ps-sec" id="ps-card"><header class="ps-h"><span class="ps-k">01</span><h3>The card</h3>
@@ -1723,8 +1725,8 @@ function psCardSecPO(k, si){
   const ts = x => psTsa(x) ? 100 * x.pts / (2 * psTsa(x)) : NaN;
   const f = psPer(a), F = psPer(car), mx = shotMix(k, si, 1);
   const st = [["PTS", a.pts * f, "1"], ["REB", a.reb * f, "1"], ["AST", a.ast * f, "1"], ["STL", a.stl * f, "1"], ["BLK", a.blk * f, "1"], ["TS%", ts(a), "pct"],
-    ["3P%", a.fg3a >= 20 ? 100 * a.fg3m / a.fg3a : NaN, "pct"], ["RIM%", mx ? mx.rim : NaN, "pct"], ["MID%", mx ? mx.mid : NaN, "pct"], ["MID RATE", mx ? mx.rate : NaN, "pct"], ["MIN", a.sec / 60 / g, "1"], ["GP", a.gp, "int"]];
-  const cell = ([l, v, kd], j) => `<div class="ps-st ps-r" style="--d:${j * 45}ms">${Number.isFinite(v) ? psCnt(v, kd) : "<b>–</b>"}<span>${l}</span></div>`;
+    ["3P%", a.fg3a >= 20 ? 100 * a.fg3m / a.fg3a : NaN, "pct"], ["RIM%", mx ? mx.rim : NaN, "pct"], ["MID%", mx ? mx.mid : NaN, "pct"], ["FT%", a.fta >= 20 ? 100 * a.ftm / a.fta : NaN, "pct"], ["RIM RATE", cxPct("rimr", {k, s: si}, 1), "q"], ["MID RATE", cxPct("midr", {k, s: si}, 1), "q"], ["FTR", cxPct("ftr", {k, s: si}, 1), "q"], ["MIN", a.sec / 60 / g, "1"], ["GP", a.gp, "int"]];
+  const cell = ([l, v, kd], j) => `<div class="ps-st ps-r" style="--d:${j * 45}ms">${!Number.isFinite(v) ? "<b>–</b>" : kd === "q" ? `<b>${ord(v)}<small>%ile</small></b>` : psCnt(v, kd)}<span>${l}</span></div>`;
   const pq = pc ? pctOf(pc) : null, R = 46, Cc = 2 * Math.PI * R;
   const od = (lab, v, rk) => { const w = Math.min(50, Math.abs(v) / 6 * 50), q = rk && pc ? pctOf({rank: rk, n: pc.n}) : null;
     return `<div class="ps-od"><div class="ps-odl"><span>${lab}</span><strong>${pm(v)}</strong>${q != null ? `<em class="${psTier(q)}">${ord(q)}</em>` : ""}</div>
@@ -1742,7 +1744,7 @@ function psCardSecPO(k, si){
     <div class="ps-panel ps-box ps-r">
       <div class="ps-ceh"><span class="ps-tag">Box score · ${S[si]} playoffs ${psPerLab()}</span>${psModeSeg()}</div>
       <div class="ps-stats">${st.map(cell).join("")}</div>
-      <p class="ps-foot">Career playoffs: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp} games${mx ? "<br>Mid rate = share of his shots from mid-range. Rim and mid leave out fast breaks and putbacks." : ""}</p>
+      <p class="ps-foot">Career playoffs: <strong>${(car.pts * F).toFixed(1)}</strong> pts · <strong>${(car.reb * F).toFixed(1)}</strong> reb · <strong>${(car.ast * F).toFixed(1)}</strong> ast · <strong>${Number.isFinite(ts(car)) ? ts(car).toFixed(1) : "–"}%</strong> TS over ${car.gp} games${mx ? "<br>Rim rate, mid rate (share of his shots) and FTr (free throws tried per shot) are percentiles among regulars: how often, not how well. Rim and mid leave out fast breaks and putbacks." : ""}</p>
     </div>${ceP}</div>`;
 }
 function psRunsSec(k){
@@ -2242,14 +2244,14 @@ const cxSect = id => (CX_SECT.find(([, re]) => re.test(id)) || ["Scoring and pas
 const cxFull = id => CX_FULL[id] || (/^(ce\d|poce)$/.test(id) ? 5 : /^ce/.test(id) ? 4 : /^f/.test(id) ? 2 : 5);
 // percentile of a shot rate among that season's regulars (same possession floors as the ratings tables; careers: 5,000+, 500+ in the playoffs)
 const CX_POOL = new Map();
-function cxPool(s){ const key = s + "|" + TYPE; if (CX_POOL.has(key)) return CX_POOL.get(key);
-  const types = TYPE === 2 ? [0, 1] : [TYPE], by = new Map(), z = k => by.get(k) || by.set(k, {pos:0, f3:0, f:0, ft:0, rim:0, mid:0, all:0}).get(k);
+function cxPool(s, ty = TYPE){ const key = s + "|" + ty; if (CX_POOL.has(key)) return CX_POOL.get(key);
+  const types = ty === 2 ? [0, 1] : [ty], by = new Map(), z = k => by.get(k) || by.set(k, {pos:0, f3:0, f:0, ft:0, rim:0, mid:0, all:0}).get(k);
   for (let i = 0; i < P.p.length; i++) if ((s == null || P.s[i] === s) && types.includes(P.t[i])){ const e = z(P.p[i]); e.pos += P.pos[i]; e.f3 += P.fg3a[i]; e.f += P.fg2a[i] + P.fg3a[i]; e.ft += P.fta[i]; }
   for (const t of types){ const Z = PTSETS[t], c = Z.PTC; for (const r of s == null ? Z.PT.rows : Z.SEASON.get(s) || []){ const e = by.get(r[0]); if (!e) continue; e.rim += r[c.rim_fga]; e.mid += r[c.mid_fga]; e.all += r[c.transition_fga] + r[c.putback_fga] + r[c.rim_fga] + r[c.mid_fga] + r[c.three_fga]; } }
-  const min = s == null ? (TYPE === 1 ? 500 : 5000) : TYPE === 1 ? 150 : s === LATEST && INPROG ? ipFloor() : 1000, F = {p3r: e => e.f3/e.f, ftr: e => e.ft/e.f, rimr: e => e.rim/e.all, midr: e => e.mid/e.all}, out = {};
+  const min = s == null ? (ty === 1 ? 500 : 5000) : ty === 1 ? 150 : s === LATEST && INPROG ? ipFloor() : 1000, F = {p3r: e => e.f3/e.f, ftr: e => e.ft/e.f, rimr: e => e.rim/e.all, midr: e => e.mid/e.all}, out = {};
   for (const id in F){ const m = new Map(); for (const [k, e] of by) if (e.pos >= min){ const v = F[id](e); if (Number.isFinite(v)) m.set(k, v); } out[id] = {m, l: [...m.values()]}; }
   CX_POOL.set(key, out); return out; }
-function cxPct(id, it){ const q = cxPool(it.s)[id], v = q.m.get(it.k); if (v == null || q.l.length < 20) return NaN; let lo = 0, eq = -1; for (const x of q.l){ if (x < v) lo++; else if (x === v) eq++; }
+function cxPct(id, it, ty = TYPE){ const q = cxPool(it.s, ty)[id], v = q.m.get(it.k); if (v == null || q.l.length < 20) return NaN; let lo = 0, eq = -1; for (const x of q.l){ if (x < v) lo++; else if (x === v) eq++; }
   return Math.max(1, Math.min(99, Math.round(100*(lo + eq/2)/(q.l.length - 1)))); }
 function cxDraw(){
   const box = document.getElementById("cx"); if (!box || !CX_OK) return;
@@ -4348,6 +4350,9 @@ for (const id of ["ld-out", "cl-out"]){ const el = document.getElementById(id); 
 /* ---------------- 1980-96 (Chip Equity v1, box-score estimate; pre97.json, loaded when the page opens) ---------------- */
 let CL = null, CL_P = null, CL_VIEW = "rs", CL_PL = "Michael Jordan", CL_SE = "1990-91", CL_SORT = "r", CL_MIN = 1000;
 const clOut = document.getElementById("cl-out");
+// shown to a tenth like the rest of the site; players equal at a tenth share a rank (values come in sorted, best first)
+const cl10 = v => Math.round(v * 10 + (v >= 0 ? 1e-9 : -1e-9)) / 10 || 0, clT = v => { const x = cl10(v); return (x >= 0 ? "+" : "") + x.toFixed(1); };
+const clRk = vs => { let k = 0; return vs.map((v, i) => { if (!i || cl10(v) !== cl10(vs[i-1])) k = i + 1; return k; }); };
 function loadClassic(){ if (!CL_P) CL_P = fetch("pre97.json", {cache: "no-cache"}).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
   .then(j => (CL = j)).catch(e => { CL_P = null; throw e; }); return CL_P; }
 // a 1980-96 player's face by NBA.com id: a licensed era photo if one is on file (that season, else his latest one on
@@ -4417,15 +4422,15 @@ function openClassicPlayer(name){ CL_VIEW = "pl"; if (CL_PL !== name) CL_CS = nu
 function v1Ranks(){       // 1980-96 only: best season per player (1,500+ poss.), best 5-year stretch, best playoff run
   if (CL.__rk) return CL.__rk;
   const best = new Map(); for (const r of CL.rs) if (r[5] >= 1500 && (!best.has(r[1]) || r[8] > best.get(r[1])[8])) best.set(r[1], r);
-  const pk = [...best.values()].sort((a, b) => b[8] - a[8]), pkr = new Map(pk.map((r, i) => [r[1], i + 1]));
+  const pk = [...best.values()].sort((a, b) => b[8] - a[8]), pkR = clRk(pk.map(r => r[8])), pkr = new Map(pk.map((r, i) => [r[1], pkR[i]]));
   const by = new Map(); for (const r of CL.rs) { if (r[5] < 1500) continue; const m = by.get(r[1]) || new Map(); m.set(+r[2].slice(0, 4), r[8]); by.set(r[1], m); }
   const st = []; for (const [n, m] of by) { let bst = null; for (const y0 of m.keys()) { const v = [...m].filter(([y]) => y >= y0 && y < y0 + 5); if (v.length < 4) continue;
       const vs = v.map(x => x[1]).sort((a, b) => b - a), w = vs.map((_, i) => Math.pow(0.4, i)), a = vs.reduce((s, x, i) => s + x * w[i], 0) / w.reduce((s, x) => s + x, 0);
       if (!bst || a > bst.v) bst = {v: a, span: `${Math.min(...v.map(x => x[0]))}-${String(Math.max(...v.map(x => x[0])) + 1).slice(2)}`}; }
     if (bst) st.push([n, bst]); }
-  st.sort((a, b) => b[1].v - a[1].v); const str = new Map(st.map(([n, b], i) => [n, {...b, rank: i + 1}]));
+  st.sort((a, b) => b[1].v - a[1].v); const stR = clRk(st.map(x => x[1].v)), str = new Map(st.map(([n, b], i) => [n, {...b, rank: stR[i]}]));
   const pb = new Map(); for (const r of CL.po) if (!pb.has(r[1]) || r[8] > pb.get(r[1])[8]) pb.set(r[1], r);
-  const pbr = new Map([...pb.values()].sort((a, b) => b[8] - a[8]).map((r, i) => [r[1], i + 1]));
+  const pbL = [...pb.values()].sort((a, b) => b[8] - a[8]), pbR = clRk(pbL.map(r => r[8])), pbr = new Map(pbL.map((r, i) => [r[1], pbR[i]]));
   return (CL.__rk = {best, pkr, npk: pk.length, str, nst: st.length, pb, pbr, npb: pb.size});
 }
 // one season's values of a column among 1980-96 player-seasons with enough possessions (percentiles on the player cards)
@@ -4500,7 +4505,7 @@ function v1CardBind(name){
   if (B80) v1CardBox(name); else loadBox80().then(() => v1CardBox(name)).catch(() => {});
 }
 function v1PlayerBox(name, k, compact){
-  const sg = v => v == null ? "–" : (v >= 0 ? "+" : "") + v.toFixed(2), R = v1Ranks();
+  const sg = v => v == null ? "–" : clT(v), R = v1Ranks();
   const mine = CL.rs.filter(r => r[1] === name).sort((a, b) => a[2] < b[2] ? -1 : 1), pom = new Map(CL.po.filter(r => r[1] === name).map(r => [r[2], r]));
   if (!mine.length && !pom.size) return "";
   const allS = [...new Set(mine.map(r => r[2]).concat([...pom.keys()]))].sort();
@@ -4541,19 +4546,19 @@ async function renderClassic(){
   if (!CL) { clOut.innerHTML = `<div class="msg">Loading 1980-96…</div>`;
     try { await loadClassic(); } catch (e) { clOut.innerHTML = `<div class="msg">Couldn't load pre97.json (${esc(e.message)}). It must be deployed next to index.html.</div>`; return; }
     if (current !== "classic") return; }
-  const sg = v => v == null ? "–" : (v >= 0 ? "+" : "") + v.toFixed(2), cls = v => v >= 0 ? "" : ' class="neg"';
+  const sg = v => v == null ? "–" : clT(v), cls = v => v >= 0 ? "" : ' class="neg"';
   const PID = new Map(); for (const r of CL.rs.concat(CL.po)) if (!PID.has(r[1])) PID.set(r[1], r[0]);
   const who = (n) => `<div class="who">${faceByPid(PID.get(n), n, null, "sm")}<a href="#" class="plink n" data-clpl="${esc(n)}">${esc(n)}</a></div>`;   // every name opens his 1980-96 page
-  const chg = (a, b) => { const d = a - b; return Math.abs(d) < 0.005 ? `<span class="muted">–</span>` : `<span class="muted">${sg(b)}</span> <span style="color:${d > 0 ? "var(--good,#3ecf8e)" : "var(--bad,#ff2a3d)"}">${d > 0 ? "▲" : "▼"}${Math.abs(d).toFixed(2)}</span>`; };
+  const chg = (a, b) => { const d = a - b; return Math.abs(d) < 0.05 ? `<span class="muted">–</span>` : `<span class="muted">${sg(b)}</span> <span style="color:${d > 0 ? "var(--good,#3ecf8e)" : "var(--bad,#ff2a3d)"}">${d > 0 ? "▲" : "▼"}${Math.abs(d).toFixed(1)}</span>`; };
   const RS = CL.rs, PO = CL.po;   // rs: pid name season team mpg poss off def total before; po: pid name season team gp poss off def total
-  const seasonTable = (rows, before) => `<div class="tscroll"><table><thead><tr><th>#</th><th class="l">Player</th><th class="l">Season</th><th class="l">Team</th><th>Total</th><th>Off</th><th>Def</th>${before ? `<th>MPG</th>` : `<th>GP</th>`}</tr></thead><tbody>
-    ${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="l">${who(r[1])}</td><td class="l"><a href="#" class="plink" data-clse="${r[2]}">${r[2]}</a></td><td class="l"><div class="who">${logoImg(r[3], null)}${esc(r[3])}</div></td><td${cls(r[8])}><b>${sg(r[8])}</b></td><td>${sg(r[6])}</td><td>${sg(r[7])}</td><td>${r[4]}</td></tr>`).join("")}</tbody></table></div>`;
+  const seasonTable = (rows, before, rk = clRk(rows.map(r => r[8]))) => `<div class="tscroll"><table><thead><tr><th>#</th><th class="l">Player</th><th class="l">Season</th><th class="l">Team</th><th>Total</th><th>Off</th><th>Def</th>${before ? `<th>MPG</th>` : `<th>GP</th>`}</tr></thead><tbody>
+    ${rows.map((r, i) => `<tr><td>${rk[i]}</td><td class="l">${who(r[1])}</td><td class="l"><a href="#" class="plink" data-clse="${r[2]}">${r[2]}</a></td><td class="l"><div class="who">${logoImg(r[3], null)}${esc(r[3])}</div></td><td${cls(r[8])}><b>${sg(r[8])}</b></td><td>${sg(r[6])}</td><td>${sg(r[7])}</td><td>${r[4]}</td></tr>`).join("")}</tbody></table></div>`;
   const stretch = (rows, need, ranked) => { const by = new Map(); for (const r of rows) { const y = +r[2].slice(0, 4), m = by.get(r[1]) || new Map(); m.set(y, Math.max(m.get(y) ?? -99, r[8])); by.set(r[1], m); }
     const out = []; for (const [n, m] of by) { let best = null; for (const y0 of m.keys()) { const v = [...m].filter(([y]) => y >= y0 && y < y0 + 5);
       if (v.length >= need) { const vs = v.map(x => x[1]).sort((p, q) => q - p), w = vs.map((_, i) => ranked ? Math.pow(0.4, i) : 1), a = vs.reduce((s, x, i) => s + x * w[i], 0) / w.reduce((s, x) => s + x, 0); if (!best || a > best[2]) best = [n, `${Math.min(...v.map(x => x[0]))}-${String(Math.max(...v.map(x => x[0])) + 1).slice(2)}`, a, v.length]; } }
       if (best) out.push(best); }
     return out.sort((a, b) => b[2] - a[2]).slice(0, 30); };
-  const stretchTable = rows => `<div class="tscroll"><table><thead><tr><th>#</th><th class="l">Player</th><th class="l">Years</th><th>Seasons</th><th>Chip Equity</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="l">${who(r[0])}</td><td class="l">${r[1]}</td><td>${r[3]}</td><td><b>${sg(r[2])}</b></td></tr>`).join("")}</tbody></table></div>`;
+  const stretchTable = (rows, rk = clRk(rows.map(r => r[2]))) => `<div class="tscroll"><table><thead><tr><th>#</th><th class="l">Player</th><th class="l">Years</th><th>Seasons</th><th>Chip Equity</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${rk[i]}</td><td class="l">${who(r[0])}</td><td class="l">${r[1]}</td><td>${r[3]}</td><td><b>${sg(r[2])}</b></td></tr>`).join("")}</tbody></table></div>`;
   const seg = `<div class="seg" role="group" aria-label="View">${[["rs","Best ever"],["se","By season"],["po","Playoffs"],["pl","By player"]].map(([k, l]) => `<button data-clv="${k}" aria-pressed="${CL_VIEW === k}">${l}</button>`).join("")}</div>`;
   let body = "";
   if (CL_VIEW === "rs") {
@@ -4576,7 +4581,7 @@ async function renderClassic(){
     const QB = {}; for (const c of ["pts", "reb", "ast", "ts", "q"]) QB[c] = pool.map(K[c]).filter(v => v > -1).sort((a, b) => a - b);
     const pb = (c, v) => { const arr = QB[c]; if (!arr.length) return ""; let lo = 0, eq = 0; for (const x of arr){ if (x < v) lo++; else if (x === v) eq++; }
       return pctlQ(Math.min(99, Math.round(100 * (lo + eq / 2) / arr.length)), `among the ${arr.length} players listed${c === "q" ? " who played 300+ playoff possessions" : ""} in ${CL_SE}`); };
-    const ce = RS.filter(r => r[2] === CL_SE && r[5] >= CL_MIN).sort((a, b) => b[8] - a[8]), rk = new Map(ce.map((r, i) => [r[0], i + 1]));
+    const ce = RS.filter(r => r[2] === CL_SE && r[5] >= CL_MIN).sort((a, b) => b[8] - a[8]), ceR = clRk(ce.map(r => r[8])), rk = new Map(ce.map((r, i) => [r[0], ceR[i]]));
     const th = (k, l, t) => `<th data-cls="${k}" class="sortable${CL_SORT === k ? " sorted" : ""}"${t ? ` title="${t}"` : ""}>${l}</th>`, f1 = v => v.toFixed(1);
     body = `<div class="box"><h2>${CL_SE} <small>Chip Equity v1 · regular season with playoffs blended in · ${CL_MIN.toLocaleString()}+ possessions · ${pool.length} players</small></h2>
       <div class="controls" style="margin:0 0 10px"><div class="field"><label for="cl-se">Season</label><select id="cl-se">${seasons.map(x => `<option ${x === CL_SE ? "selected" : ""}>${x}</option>`).join("")}</select></div>
@@ -4588,11 +4593,11 @@ async function renderClassic(){
     if (!B80) loadBox80().then(() => { if (current === "classic" && CL_VIEW === "se") renderClassic(); }).catch(() => {});
   } else if (CL_VIEW === "po") {
     const car = new Map(); for (const r of PO) { const c = car.get(r[1]) || [0, 0, -99]; c[0] += Math.max(0, r[8]); c[1]++; c[2] = Math.max(c[2], r[8]); car.set(r[1], c); }
-    const carRows = [...car].sort((a, b) => b[1][0] - a[1][0]).slice(0, 30);
+    const carRows = [...car].sort((a, b) => b[1][0] - a[1][0]).slice(0, 30), carR = clRk(carRows.map(r => r[1][0]));
     body = `<div class="box"><h2>Best playoff runs <small>playoffs only · 300+ possessions · adjusted for opponents</small></h2>${seasonTable(PO.slice(0, 50), false)}</div>
       <div class="box"><h2>Best 5-year playoff stretches <small>3+ qualifying runs in the window</small></h2>${stretchTable(stretch(PO, 3))}</div>
       <div class="box"><h2>Playoff career value <small>sum of every positive playoff run, 1980-96</small></h2><div class="tscroll"><table><thead><tr><th>#</th><th class="l">Player</th><th>Total</th><th>Runs</th><th>Best</th></tr></thead><tbody>
-        ${carRows.map(([n, c], i) => `<tr><td>${i + 1}</td><td class="l">${who(n)}</td><td><b>${sg(c[0])}</b></td><td>${c[1]}</td><td>${sg(c[2])}</td></tr>`).join("")}</tbody></table></div></div>`;
+        ${carRows.map(([n, c], i) => `<tr><td>${carR[i]}</td><td class="l">${who(n)}</td><td><b>${sg(c[0])}</b></td><td>${c[1]}</td><td>${sg(c[2])}</td></tr>`).join("")}</tbody></table></div></div>`;
   } else {
     const names = [...new Set(RS.map(r => r[1]).concat(PO.map(r => r[1])))].sort((a, b) => a.split(" ").slice(-1)[0].localeCompare(b.split(" ").slice(-1)[0]) || a.localeCompare(b));
     if (!names.includes(CL_PL)) CL_PL = names[0];
