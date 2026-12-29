@@ -750,8 +750,10 @@ html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
 
 /* live-feed game cards: squares, two across on phones. The two teams sit centred in the space between the header line and
    the pick, so a square has no empty gap; a card only grows past square if its text needs the room */
-.games{align-items:stretch}
-.game{aspect-ratio:1/1;min-height:min-content}
+.games{align-items:stretch;container-type:inline-size}
+.game{aspect-ratio:1/1;min-height:auto;width:100%;box-sizing:border-box}
+/* phones: two equal columns, height = the column's width. No aspect-ratio here: Safari sizes a grid item that has one to its text, so the cards came out in different sizes */
+@media (max-width:599px){.game{aspect-ratio:auto;min-height:calc((100cqw - 8px)/2)}}
 .game .gh,.game .tr,.game .pred{flex:none}
 .game .gh{margin-bottom:0}
 .game .gh+.tr{margin-top:auto}
