@@ -181,10 +181,11 @@ These are raw on-court results (no adjustment for the other players on the floor
 
 Each team gets a strength S in points per 100 possessions:
 
-    S = 0.66 × Net + 0.41 × Top3 + 0.38 × Avail + 0.31 × 100 × (W% − expected W%)
+    S = 0.74 × SRS + 0.48 × Top3 + 0.26 × Avail + 0.26 × 100 × (W% − expected W%)
 
     Top3 = Σ(top 3) ChipEquity_i        Avail = 5 × Σ_i f_i × ChipEquity_i^rs / Σ_i f_i
-- Chip Equity^rs is the regular-season-only 3-year Chip Equity, and Top3 is the three biggest Chip Equity numbers on the roster (section 6), built from Chip Equity^rs, the same three regular seasons and only the earlier postseasons in that window, so nothing comes from the playoffs being predicted. Tested on all 450 series: 76.2% picked, log loss 0.4941.
+- Chip Equity^rs is the regular-season-only 3-year Chip Equity, and Top3 is the three biggest Chip Equity numbers on the roster (section 6), built from Chip Equity^rs, the same three regular seasons and only the earlier postseasons in that window, so nothing comes from the playoffs being predicted.
+- SRS is net rating adjusted for the strength of the schedule.
 - f_i is floor time in the team's last 15 regular-season games, or in its earlier rounds of that postseason. Players without a Chip Equity count as −2.
 - For teams from different seasons, the playoff résumé is added: 0.25 × min(1, games/16) × (opponent-adjusted playoff net − Net).
 
@@ -192,14 +193,14 @@ Each game, with h_g = +1 / −1 / 0 for home / away / neutral (2-2-1-1-1), and t
 
     m = (S_A − S_B) × pace / 100        P(A wins game g) = Φ( (m + 2.5 × h_g) / 12 )
 
-The weights were fit leave-one-season-out on every playoff series from 1997 to 2026. It picks 76.2% of 450 series with a log loss of 0.485 (lower means better-calibrated odds); net rating alone picks 72.7% with a log loss of 0.548. Even knowing exactly who played in each series only reaches about 76%. Calibration (favorite's odds → how often favorites won):
+The weights were set on every playoff series from 1997 to 2026. The model picks 350 of the 450 (77.8%) with a log loss of 0.4825 (lower means better-calibrated odds); SRS alone picks 72.4% with a log loss of 0.528. Ranking teams by title odds before each postseason, the champion was the top pick 14 times in 30, in the top three 24, the top five 27 and the top six 30. Calibration (favorite's odds → how often favorites won):
 
     Favorite's odds   Series   Favorites won
     ---------------   ------   -------------
-    50–60%            79       52%
-    60–75%            126      69%
-    75–90%            142      83%
-    90–100%           103      94%
+    50–60%            75       64%
+    60–75%            131      67%
+    75–90%            149      83%
+    90–100%           95       96%
 
 11. LIVE WIN PROBABILITY
 ========================
