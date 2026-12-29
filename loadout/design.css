@@ -941,3 +941,4 @@ table.tape{min-width:480px}@media (max-width:560px){table.tape{min-width:0;width
 .wvx img.face.era{object-fit:cover;object-position:50% 0}
 .ps-st b.ps-tr2 em{font-style:inherit}.ps-st b.ps-tr2 em.p{color:#3ddc84}.ps-st b.ps-tr2 em.n{color:#ff6b6b}.ps-st b.ps-tr2{font-size:min(30px,19.5cqw)!important;letter-spacing:-.02em}.ps-st b.ps-tr2 i{margin:0 .15em}
 .ps-st b.ps-at{font-size:min(32px,27cqw)!important;letter-spacing:-.02em}.ps-st b.ps-at i{margin:0 .2em}.ps-st b.ps-at em{font-style:inherit;font-size:.6em;line-height:1;color:var(--ink-2,#b5b5b5);letter-spacing:0}
+.mu-str{font-size:13px;color:var(--ink-2);margin-top:4px}.tp-card .tp-str{margin-top:2px}.tp-card .tp-str b{font-weight:700}

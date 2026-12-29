@@ -2376,6 +2376,7 @@ function renderMatchup(){
   const likely = r.likely, favSide = r.pA>=r.pB ? "A" : "B", toss = Math.max(r.pA, r.pB) < 0.55;
   const team = x => `<div class="mu-team">${logoImg(ab[x], ss[x], "xl")}<div class="nm">${esc(teamName(ab[x], ss[x]))}</div>
       <div class="yr">${S[ss[x]]} · ${r[x].w}-${r[x].l} · ${hp(r[x].srs)} SRS · ${ord(r[x].rank.srs)} of ${M.leagueOf(r[x]).n}</div>
+      ${(q => q ? `<div class="mu-str">Strength <b>${hp(q.v)}</b> · ${ord(q.rank)} of ${q.n}</div>` : "")(strOf(ab[x], ss[x]))}
       <div class="pct" style="color:${col[x]}">${pctTxt(x==="A"?r.pA:r.pB)}<small>win the series</small></div></div>`;
   const ocs = [...[0,1,2,3].map(j=>({team:"A",games:4+j,p:r.dist.A[j]})), ...[3,2,1,0].map(j=>({team:"B",games:4+j,p:r.dist.B[j]}))];
   const maxP = Math.max(...ocs.map(o=>o.p));
@@ -2416,6 +2417,7 @@ function renderMatchup(){
       <div class="mu-hero">${team("A")}<div class="mu-vs">VS</div>${team("B")}</div>
       <div class="split" role="img" aria-label="${esc(nm.A)} ${pctTxt(r.pA)}, ${esc(nm.B)} ${pctTxt(r.pB)}"><i style="width:${r.pA*100}%;background:${col.A}"></i><i style="width:${r.pB*100}%;background:${col.B}"></i></div>
       <div class="headline">${esc(headline)} (${pctTxt(likely.p)})<span>Projected score on a neutral floor: ${esc(nm.A)} ${Math.round(r.score.A)}, ${esc(nm.B)} ${Math.round(r.score.B)} · one game at ${esc(nm.A)}: ${esc(nm.A)} ${pctTxt(r.single.homeA)} · at ${esc(nm.B)}: ${esc(nm.A)} ${pctTxt(r.single.homeB)} · average length ${r.expGames.toFixed(1)} games</span></div>
+      <p class="note">${strNote(INPROG && (sa === LATEST || sb === LATEST))}</p>
     </div>
     <div class="box actual"><h2>What actually happened</h2>${actualHTML}</div>
     <div class="grid2">
@@ -2906,6 +2908,11 @@ function srsOf(ab, s){
   const all = (DATA.tsrs || []).filter(r => r[1] === s).map(r => r[3]).sort((a,b) => b - a);
   return {srs: v[1], rank: all.indexOf(v[1]) + 1};
 }
+// a team's strength score (M.strengthOf: what the playoff odds are built from) with its rank, and what past champions scored
+const strOf = (ab, s) => { const ti = M.teamRow(DATA.abbrs.indexOf(ab), s, 0); return ti >= 0 ? M.strengthOf(ti) : null; };
+let STR_CH = null;
+const strChamps = () => STR_CH || (STR_CH = (L => ({avg: L.reduce((a, q) => a + q.v, 0)/L.length, low: Math.min(...L.map(q => q.v)), rank: Math.max(...L.map(q => q.rank)), n: L.length}))(M.SERIES.filter(x => x.round === 4).map(x => M.strengthOf(M.teamRow(x.w, x.s, 0))).filter(Boolean)));
+const strNote = live => { const c = strChamps(); return `<b>Strength</b> = points per 100 above an average team, from SRS, the top three players, who's available and record vs. point margin. The ${c.n} champions since 1997 averaged ${sgn1(c.avg)}; the lowest was ${sgn1(c.low)}, and every one ranked ${ord(c.rank)} or better.${live ? " This season's scores don't count who's available yet, which was worth about 3 of those points." : ""} <a href="#" data-method="model">How it works ›</a>`; };
 const TM_PANEL = document.getElementById("p-teams"), TM_CTL = TM_PANEL.querySelector(".controls:not(#tm-top)");
 function renderTeams(){
   const s = +tmSeason.value, all = teamsIn(s);
@@ -3398,7 +3405,7 @@ function renderHome(){
     if (!BT) BT = { full: M.backtest(), base: M.backtest({wTop:0, wLuck:0, wRot:0, k:1, hca:4}), dOff: M.backtest({wTop:0}) };
     mu = `<div class="hsplit"><div>${logoImg(W, ss, "lg")}<div class="hbig">${pctTxt(pW)}</div><div class="muted">${esc(teamNick(W, ss))}</div></div><div class="muted">vs</div><div>${logoImg(Lz, ss, "lg")}<div class="hbig">${pctTxt(1-pW)}</div><div class="muted">${esc(teamNick(Lz, ss))}</div></div></div>
       <p style="margin:0 0 6px"><b>✓ ${esc(teamNick(W, ss))} won ${x.ww}-${x.lw}</b> <span class="muted">in the ${S[ss]} ${RN[x.round]}</span></p>
-      <p class="muted" style="margin:0">The model's pregame odds next to what really happened. Across all ${BT.full.n} playoff series since 1997 it picked the winner 77.3% of the time (348 of 450).</p>`;
+      <p class="muted" style="margin:0">The model's pregame odds next to what really happened. Across all ${BT.full.n} playoff series since 1997 it picked the winner 77.8% of the time (350 of 450).</p>`;
     hmMu = [W, Lz, ss]; }
   // compare teaser: best single-season Chip Equity ever
   const lbK = findPlayer("LeBron James"), mjK = findPlayer("Michael Jordan"), cuK = findPlayer("Stephen Curry");
@@ -3878,7 +3885,7 @@ function standingsBox(){
 function teamCard(ab){
   const ai = DATA.abbrs.indexOf(ab), ti = M.teamRow(ai, LATEST, 0), r = ti >= 0 ? M.tm[ti] : null, res = ai >= 0 ? seasonResult(ai, LATEST) : {txt:""};
   return `<button class="tp-card" data-team="${ab}">${logoImg(ab, LATEST, "lg")}<span class="nm">${esc(CUR.state().teams[ab].name)}</span>
-    <span class="sub">${S[LATEST]}${CUR.C.in_progress ? " so far" : ""}: ${r ? `${r.w}-${r.l}` : "–"}${res.txt && !CUR.C.in_progress ? ` · ${esc(res.txt)}` : ""}</span>${(PR => PR && PR[ab] ? `<span class="tp-proj">Proj. ${recStr(PR[ab])}</span>` : "")(projectAll())}</button>`;
+    <span class="sub">${S[LATEST]}${CUR.C.in_progress ? " so far" : ""}: ${r ? `${r.w}-${r.l}` : "–"}${res.txt && !CUR.C.in_progress ? ` · ${esc(res.txt)}` : ""}</span>${(PR => PR && PR[ab] ? `<span class="tp-proj">Proj. ${recStr(PR[ab])}</span>` : "")(projectAll())}${(q => q ? `<span class="sub tp-str">Strength ${ord(q.rank)} · <b>${hp(q.v)}</b></span>` : "")(strOf(ab, LATEST))}</button>`;
 }
 async function renderSeason(){
   if (!CUR){ seOut.innerHTML = `<div class="msg">Rosters aren't in this build.</div>`; return; }
@@ -3982,13 +3989,15 @@ function teamProfile(ab){
         <div class="tile"><div class="v">${hp(PRJ.net)}</div><div class="k">Projected net rating</div></div>
         ${espnOf(ab) != null ? `<div class="tile"><div class="v">${espnOf(ab).toFixed(1)}</div><div class="k">ESPN BPI wins</div></div>` : ""}` : ""}
         ${LS !== LATEST ? (x => x ? `<div class="tile"><div class="v">${hp(x.srs)}</div><div class="k">${S[LATEST]} SRS so far · ${ord(x.rank)}</div></div>` : "")(srsOf(ab, LATEST)) : ""}
+        ${(q => q ? `<div class="tile"><div class="v">${hp(q.v)}</div><div class="k">Strength score · ${ord(q.rank)} of ${q.n}</div></div>` : "")(strOf(ab, LATEST) || strOf(ab, LS))}
         <div class="tile"><div class="v">${r ? `${r.w}-${r.l}` : "–"}</div><div class="k">${S[LS]} record${CUR.C.in_progress && LS === LATEST ? " so far" : ""}</div></div>
         ${CUR.C.in_progress && LS === LATEST ? "" : `<div class="tile"><div class="v">${esc(res.txt || "–")}</div><div class="k">${S[LS]} playoffs</div></div>`}
         <div class="tile"><div class="v">${r ? hp(netG(r)) : "–"}</div><div class="k">${S[LS]} net rating${r ? ` · ${ord(netGRank(r))}` : ""}</div></div>
         ${(x => x ? `<div class="tile"><div class="v">${hp(x.srs)}</div><div class="k">${S[LS]} SRS · ${ord(x.rank)}</div></div>` : "")(srsOf(ab, LS))}
         <div class="tile"><div class="v">${r ? r.off.toFixed(1) : "–"}</div><div class="k">Off rating${r && r.rank && r.rank.off ? ` · ${ord(r.rank.off)}` : ""}</div></div>
         <div class="tile"><div class="v">${r ? r.def.toFixed(1) : "–"}</div><div class="k">Def rating${r && r.rank && r.rank.def ? ` · ${ord(r.rank.def)}` : ""}</div></div>
-        <div class="tile"><div class="v">${r ? r.pace.toFixed(1) : "–"}</div><div class="k">Pace</div></div></div></div>
+        <div class="tile"><div class="v">${r ? r.pace.toFixed(1) : "–"}</div><div class="k">Pace</div></div></div>
+      <p class="note">${strNote(INPROG)}</p></div>
     <div class="box s5-box"><h2>${s5Live ? `Starting five <small>most-used this season · together in ${S5x.n} of ${S5x.games} game${S5x.games === 1 ? "" : "s"}</small>` : `Projected starting five <small>top performers on the current roster</small>`}</h2>
       <div class="s5">${five.map(fiveCard).join("")}</div></div>
     <div class="box"><h2>Top performers <small>current roster · ranked by 3-year Chip Equity${BX ? ` · stats per game, ${CUR.C.season} so far` : ""}</small></h2><div class="tscroll"><table>
@@ -4046,7 +4055,7 @@ function renderMethod(){
   <div class="box" id="m-read"><h2>5. How we know it works</h2>
     <p>Every version of the model was tested on seasons it never saw: it was fit on all the other seasons, then asked to predict the missing one.</p>
     <ul><li><b>This season's games:</b> picking the side it favored before tip-off, the model is <span class="m-rec">counting…</span>. Every game through the last update is replayed with the current model using only what was known before it tipped off: that morning's ratings, the team's results before that day and the players who dressed (the NBA Cup final is included). Games that finish after that are added as they end, using the pick saved before tip-off. Net error compares each team's average pre-game rating with its opponent-adjusted margin (points per game, lower is better).</li>
-      <li><b>Playoff series:</b> it picks 77.3% of the 450 series since 1997 correctly (348), and its probabilities are well calibrated (when it says 70%, those teams win about 70% of the time).</li>
+      <li><b>Playoff series:</b> it picks 77.8% of the 450 series since 1997 correctly (350), and its probabilities are well calibrated (when it says 70%, those teams win about 70% of the time).</li>
       <li><b>Next season:</b> rating each roster with Chip Equity predicts teams' next-season results to within about 7 wins on average.</li>
       <li><b>What didn't make it:</b> a lot was tried and dropped because it didn't predict better: weighting by usage or shot volume, raw on/off numbers, play-type creation as a value input (play-type scoring made it in 1.1), splitting the whole lead margin proportionally (only the defensive half has its own player: the best defender), and style matchups (rebounding, turnovers, rim protection, pace, threes). A change was kept only when it held up.</li></ul></div>
 
@@ -4056,8 +4065,16 @@ function renderMethod(){
       <li><b>Top three players</b>: the team's three biggest Chip Equity numbers, built only from the regular season and earlier postseasons, never the series being predicted.</li>
       <li><b>Who's actually playing</b>: the roster rated by who played in the last 15 games or the earlier playoff rounds, which is how injuries count.</li>
       <li><b>Record vs point margin</b>: teams that won more games than their point margin suggests get a small boost, since in past playoffs they did a bit better than their margin alone predicted.</li></ul>
+    <p><b>Strength score.</b> Those four parts added up, shown as points per 100 above or below that season's average team. It's on the matchup page and the Live Feed team pages with the team's rank, so you can see how close a team is to championship level.</p>
     <p>Teams from different seasons can be matched up too; then each team's playoff results also count a little.</p>
-    <div class="tscroll"><table><thead><tr><th>Model's favorite odds</th><th>Series</th><th>Favorite won</th></tr></thead><tbody>${bins}</tbody></table></div></div>
+    <div class="tscroll"><table><thead><tr><th>Favorite's odds</th><th>Series</th><th>Won</th></tr></thead><tbody>${bins}</tbody></table></div>
+    <h3 style="margin:18px 0 6px">Can it find the champion?</h3>
+    <p>All 30 postseasons since 1997 were predicted again with the results taken out, then compared with who really won. Teams were ranked by title odds before the playoffs. How often each group had the champion:</p>
+    <div class="tscroll"><table><thead><tr><th class="l">Model's</th><th>Had the champ</th></tr></thead><tbody>
+      <tr><td class="l">Top pick</td><td>14 of 30</td></tr><tr><td class="l">Top 3</td><td>24 of 30</td></tr><tr><td class="l">Top 5</td><td>27 of 30</td></tr><tr><td class="l">Top 6</td><td><b>30 of 30</b></td></tr></tbody></table></div>
+    <ul><li><b>What it knew:</b> only the regular season, plus who was playing in the last 15 games. The weights are the same ones the series odds use, set on all 30 years.</li>
+      <li><b>How teams are ranked:</b> by their chance to win the title. The real bracket is played out every possible way, so a harder path lowers a team's odds.</li>
+      <li><b>How to read it:</b> always picking the best record gets 12 of 30. The 2011 Mavericks, 2022 Warriors and 2026 Knicks were each exactly 6th, so a champion from outside the top six will happen at some point.</li></ul></div>
 
   <div class="box" id="m-live"><h2>7. Live win probability</h2>
     <p>During a game, the odds combine the current lead, how much time is left and the pregame expectation. Early on the pregame expectation matters most; late in the game the lead takes over.</p></div>
@@ -4165,7 +4182,7 @@ function renderPatch(){
       ${row("Josh Smith 2006-07", "+0.25", "+1.01")}
     </tbody></table></div>
     <ul><li>The top three single seasons are now LeBron James 2008-09 (+9.10), LeBron James 2011-12 (+8.93) and LeBron James 2015-16 (+8.78).</li></ul>
-    <p class="note"><b>Update, December 28.</b> The playoff series odds now use SRS (net rating adjusted for schedule) instead of net rating, and SRS is on the Playoff Matchup page. On all 450 series since 1996-97, picks went from 344 right to 348 (76.4% to 77.3%) and log loss from 0.4846 to 0.4821. Most series odds move by about a point; the biggest move was about 8 points. Weights: SRS 0.76, top three players 0.42, who's playing 0.33, record vs. margin 0.29. Player ratings and game picks don't change.</p>
+    <p class="note"><b>Update, December 28.</b> The playoff series odds now use SRS (net rating adjusted for schedule) instead of net rating, and SRS is on the Playoff Matchup page. On all 450 series since 1996-97, picks went from 344 right to 350 (76.4% to 77.8%) and log loss from 0.4846 to 0.4825. Series odds move by about 2 points on average; the biggest move was about 10. Weights: SRS 0.74, top three players 0.48, who's playing 0.26, record vs. margin 0.26. Player ratings and game picks don't change.</p>
   </div>
   <div class="box" id="pn-1-2"><h2>1.2 <small>December 4, 2026 · updated December 16</small></h2>
     <h3>1980-96: Chip Equity v1</h3>

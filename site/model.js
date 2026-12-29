@@ -198,7 +198,7 @@ function buildModel(DATA, PARAMS_IN){
   /* ---------------- team strength + matchup ---------------- */
   // weights fit on all 390 playoff series 2001-2026 (log loss); wStar = points per 100 per point of top-2 Chip Equity gap, only when both seasons have Chip Equity
   const cerm = new Map(); for (const [k,s,v] of (DATA.cerm || [])) cerm.set(k*64+s, v);   // Chip Equity, regular-season-only 3-year Chip Equity
-  const PARAMS = Object.assign({ k:1.0, wNet:0.76, wAv:0.33, wRot:0, wStar:0.75, wDec:0.5, starSrc:"w2prev", starMode:"top3", wTop:0.42, wRapm:0, wLuck:0.29, starN:2, wPO:0.25, hca:2.5, sigma:12 }, PARAMS_IN||{});
+  const PARAMS = Object.assign({ k:1.0, wNet:0.74, wAv:0.26, wRot:0, wStar:0.75, wDec:0.5, starSrc:"w2prev", starMode:"top3", wTop:0.48, wRapm:0, wLuck:0.26, starN:2, wPO:0.25, hca:2.5, sigma:12 }, PARAMS_IN||{});
   const rosterIdx = new Map();
   for (let i=0;i<NP;i++){ const kk = P.tm[i]+"|"+P.s[i]+"|"+P.t[i]; (rosterIdx.get(kk) || rosterIdx.set(kk, []).get(kk)).push(i); }
   rosterIdx.forEach(v => v.sort((x,y)=>P.sec[y]-P.sec[x]));
@@ -239,7 +239,7 @@ function buildModel(DATA, PARAMS_IN){
     const top3Score = top3.length ? top3.reduce((a,i)=>a+impact(i),0) : NaN;          // points per 100 the top 3 add, given their minutes
     const top3Info = top3.map(i => ({ i, r3: r3(i), floor: floor(i), impact: impact(i), mpg: P.sec[i]/60/P.gp[i], w: (v => v==null ? null : {r:v})(rwmOf(P.p[i], t3s)) }));
     // the three shown on the page: best 3-year Chip Equity among regulars (15+ minutes, half the games or 20). The odds keep top3: requiring a
-    // 3-year grade there predicted series worse (342 of 450 right instead of 348)
+    // 3-year grade there predicted series worse (344 of 450 right instead of 350)
     const g3 = i => { const v = rwOf(P.p[i], r.s, 3); return v ? v.r : NaN; };
     const shown = rows.filter(i => !Number.isNaN(g3(i)) && P.sec[i]/60/P.gp[i] >= 15 && P.gp[i] >= Math.min(20, r.gp/2)).sort((x,y)=>g3(y)-g3(x)).slice(0,3);
     const best = top3.length ? top3 : top8.slice(0,3);
@@ -280,6 +280,17 @@ function buildModel(DATA, PARAMS_IN){
     if (crossSeason){ res = playoffResume(ti); if (res.made){ const relia = Math.min(1, res.games/16); parts.po = prm.wPO*relia*(res.adj - r.net); } }
     parts.total = parts.net + parts.avail + parts.rot + parts.star + parts.rapm + parts.luck + parts.po;
     return {parts, roster: ro, resume: res};
+  }
+  // strength score: the points per 100 the playoff odds are built from (before the opponent, home court and pace), above or below that season's average team, and its rank.
+  // Who's available = the last 15 games, so it is one number per team; past seasons never see their playoffs
+  const strengthCache = new Map();
+  function strengthOf(ti){
+    const s = tm[ti].s;
+    if (!strengthCache.has(s)){
+      const L = []; tm.forEach((r, i) => { if (r.s !== s || r.t !== 0) return; const ro = roster(i), av = T.late ? T.late[i] : null, z = v => v == null || Number.isNaN(v) ? 0 : v;
+        L.push([i, PARAMS.wNet*(r.net + z(r.sched)) + PARAMS.wTop*z(ro.top3Score) + PARAMS.wAv*z(av) + PARAMS.wLuck*r.luck*100]); });
+      const mean = L.reduce((a, x) => a + x[1], 0)/L.length, o = new Map(); L.sort((a, b) => b[1] - a[1]).forEach(([i, v], j) => o.set(i, {v: v - mean, rank: j + 1, n: L.length})); strengthCache.set(s, o); }
+    return strengthCache.get(s).get(ti) || null;
   }
   function probs(ia, ib, home, prm, crossSeason, need=4){
     const ra = roster(ia), rb = roster(ib);
@@ -443,7 +454,7 @@ function buildModel(DATA, PARAMS_IN){
             single:{neutral:Phi(m/PARAMS.sigma), homeA:Phi((m+PARAMS.hca)/PARAMS.sigma), homeB:Phi((m-PARAMS.hca)/PARAMS.sigma)}};
   }
 
-  return {tieRank, setTieBreak: f => { TIEBREAK = f; }, S, P, T, tm, lg, LGA, leagueOf, rel, z, teamIdx, teamRow, MIN_SEC, possv, PEAK_DS, peakOf, decOf, decadesOf, rwOf, rwSeries,
+  return {strengthOf, tieRank, setTieBreak: f => { TIEBREAK = f; }, S, P, T, tm, lg, LGA, leagueOf, rel, z, teamIdx, teamRow, MIN_SEC, possv, PEAK_DS, peakOf, decOf, decadesOf, rwOf, rwSeries,
           rowsByPlayer, rowsOf, rsRowOf, sumRows, rapmOf, rapmRow, rapmPool, rapmSeasons, hasRapm, rapmSummary, RAPM_SRC: CEPM.src,
           roster, matchup, probs, backtest, homeFor, needFor, Phi, seriesDist, ordinal,
           SERIES, seriesIn, teamPath, findSeries, playoffResume, ROUND_NAME, PARAMS, lgTS};
