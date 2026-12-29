@@ -257,6 +257,11 @@ def main():
             run([PY, "update/model_stats.py", DIST, os.path.join(live, f"games_{CUR}.csv"), os.path.join(live, f"minutes_{CUR}.csv")], out=os.path.join(tmp, "model_stats.log"))
         except SystemExit as e:
             print(f"::warning::game-pick record not updated ({e})")
+    # points from assists for the compare page (history is already in dist/ast_points.json)
+    try:
+        run([PY, "update/ast_points.py", "site/data.json", "dist", CUR, os.path.join(wd, "pbp_rs"), os.path.join(wd, "pbp_po")], cwd=ROOT, out=os.path.join(tmp, "ast_points.log"))
+        log(open(os.path.join(tmp, "ast_points.log")).read().strip())
+    except SystemExit as e: print(f"::warning::assist points not updated ({e})")
     # time on the ball and passing for the player pages; keeps the last saved rows if the source can't be read
     try: run([PY, "update/tracking.py", "site/data.json", "dist", CUR], cwd=ROOT, out=os.path.join(tmp, "tracking.log"))
     except SystemExit as e: print(f"::warning::tracking not updated ({e})")

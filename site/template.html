@@ -2186,8 +2186,8 @@ function fillCmSeason(j){
 const fillCmSeasons = () => cmIn.forEach((_,j)=>fillCmSeason(j));
 
 /* ---- head to head: two players, one row per stat, the leader's edge on his side ---- */
-let CX_TAB = "all", CX_OK = null, AST_PTS = null, AST_REQ = 0;
-const cxLoad = () => { if (!AST_REQ){ AST_REQ = 1; fetch("ast_points.json").then(r => r.ok ? r.json() : []).catch(() => []).then(a => { AST_PTS = new Map(a.map(r => [(r[0]*64 + r[1])*2 + r[2], r[3]])); if (current === "compare" && CX_OK) cxDraw(); }); }
+let CX_TAB = "all", CX_OK = null, AST_PTS = null, AST_HAS = null, AST_REQ = 0;
+const cxLoad = () => { if (!AST_REQ){ AST_REQ = 1; fetch("ast_points.json", {cache: "no-cache"}).then(r => r.ok ? r.json() : []).catch(() => []).then(a => { AST_PTS = new Map(a.map(r => [(r[0]*64 + r[1])*2 + r[2], r[3]])); AST_HAS = new Set(a.map(r => r[1]*2 + r[2])); if (current === "compare" && CX_OK) cxDraw(); }); }
   if (!WOWY && !WOWY_ERR) loadWowy().then(() => { if (current === "compare" && CX_OK) cxDraw(); }); };
 const CX_LG = new Map();                       // league points per 100, garbage time out, by season and type: the zero for rORtg / rDRtg
 function cxLeague(s, ty){ const key = s*2 + ty; if (!CX_LG.has(key)){ let p = 0, f = 0; for (const [q, e] of Object.entries(WOWY)){ const [a, , t] = q.split("|"); if (+a === s && +t === ty){ p += e[0][0]; f += e[0][1]; } } CX_LG.set(key, p ? 100*f/p : NaN); } return CX_LG.get(key); }
@@ -2206,7 +2206,7 @@ function cxData(it){
   { const g = {}; let n = 0; for (const s of seas) for (const t of types){ const Z = PTSETS[t], r = Z && Z.MAP.get(it.k*64 + s); if (!r) continue; n++; for (const c of ["transition_fga","putback_fga","rim_fga","mid_fga","three_fga","rim_pts","mid_pts","transition_pts"]) g[c] = (g[c] || 0) + r[Z.PTC[c]]; } if (n){ x.pt = g; g.fga = g.transition_fga + g.putback_fga + g.rim_fga + g.mid_fga + g.three_fga; } }
   { const g = {}; let n = 0; for (const s of seas) for (const t of types){ const r = DPTMAP.get((it.k*64 + s)*2 + t); if (!r) continue; n++; for (const c of ["blk_rim","stl_int","stl_strip"]) g[c] = (g[c] || 0) + r[DPC[c]]; } if (n) x.dp = g; }
   { const g = [0,0,0]; for (const s of seas) for (const t of types){ const r = DMUMAP.get((it.k*64 + s)*2 + t); if (r){ g[0] += r[DMC.fgm] * (r[DMC.xfga] / Math.max(1, r[DMC.fga])); g[1] += r[DMC.xfgm]; g[2] += r[DMC.xfga]; } } if (g[2] > 200) x.dfg = 100*(g[0] - g[1])/g[2]; }
-  if (AST_PTS){ let v = 0, miss = false; for (const s of seas) for (const t of types){ const q = AST_PTS.get((it.k*64 + s)*2 + t); if (q != null) v += q; else if (t === ty || TYPE === 2 && !t) miss = true; } if (v && !miss) x.astp = v; }
+  if (AST_PTS){ let v = 0, miss = false; for (const s of seas) for (const t of types){ const q = AST_PTS.get((it.k*64 + s)*2 + t); if (q != null) v += q; else if (!AST_HAS.has(s*2 + t) && (t === ty || TYPE === 2 && !t)) miss = true; } if (v && !miss) x.astp = v; }
   const PK_ = {2:"Peak 2Y CEPM", 3:"Peak 3Y CEPM"};
   x.ce = w => it.s == null ? (w === 1 ? ONE_PK.get(it.k) : M.peakOf(it.k, PK_[w])) : M.rwOf(it.k, it.s, w);
   x.po = it.s != null ? POC.get(it.k*64 + it.s) : POC_CAREER.get(it.k);
@@ -2272,13 +2272,13 @@ function cxPool(s, ty = TYPE){ const key = s + "|" + ty; if (CX_POOL.has(key)) r
   CX_POOL.set(key, out); return out; }
 function cxDraw(){
   const box = document.getElementById("cx"); if (!box || !CX_OK) return;
-  const X = CX_OK.map(cxData), N = X.length, many = N > 2, all = cxRows(), key = {all:"a", off:"o", def:"d", six:"f"}[CX_TAB], F = (v, f) => f === "txt" ? esc(v || "–") : f === "pct" && Number.isFinite(v) ? `${ord(v)}${many ? "" : `<small class="cx-pc">%ile</small>`}` : !Number.isFinite(v) ? "–" : f === "pm" ? sgn1(+v.toFixed(1) || 0) : f === "int" ? Math.round(v).toLocaleString() : v.toFixed(1);
+  const X = CX_OK.map(cxData), N = X.length, many = N !== 2, all = cxRows(), key = {all:"a", off:"o", def:"d", six:"f"}[CX_TAB], F = (v, f) => f === "txt" ? esc(v || "–") : f === "pct" && Number.isFinite(v) ? `${ord(v)}${many ? "" : `<small class="cx-pc">%ile</small>`}` : !Number.isFinite(v) ? "–" : f === "pm" ? sgn1(+v.toFixed(1) || 0) : f === "int" ? Math.round(v).toLocaleString() : v.toFixed(1);
   const secs = ["Chip Equity","Scoring and passing","Shooting","Boards and defense","With him on the floor","Six factors","Winning","Playing time"]; if (CX_TAB !== "six") all.sort((a, b) => secs.indexOf(cxSect(a[0])) - secs.indexOf(cxSect(b[0])));
   let rows = all.filter(r => r[2].includes(key)), sec = null;
-  const body = rows.map(([id, lab, , f, ff, low, sub, sc]) => { const v = X.map(f); if (ff !== "txt" && !v.some(Number.isFinite)) return "";
+  const body = rows.map(([id, lab, , f, ff, low, sub, sc]) => { const v = X.map((x, j) => CX_OK[j].none && !/^(ce\d[od]?|rec|res)$/.test(id) ? NaN : f(x)); if (ff !== "txt" && !v.some(Number.isFinite)) return "";
     const p = v.map(z => ff === "txt" ? NaN : ff === "int" ? Math.round(z) : +z.toFixed(1)), d = p[0] - p[1], ok = v.every(Number.isFinite) && low !== 2 && Math.abs(d) > .04, sg = low === 1 ? -1 : 1, top = Math.max(...p.filter(Number.isFinite).map(z => z*sg));
     const w = many ? (low === 2 || p.filter(Number.isFinite).length < 2 || p.filter(z => z*sg === top).length !== 1 ? -1 : p.findIndex(z => z*sg === top)) : ok ? ((d > 0) !== (low === 1) ? 0 : 1) : -1;
-    const cell = j => `<td class="cx-v cx-v${j}${w === j ? " cx-w" : w >= 0 ? " cx-l" : ""}">${F(v[j], ff)}${sub && CX_TAB === "six" ? `<small>${esc(sub(X[j]))}</small>` : ""}${many && low !== 2 && Number.isFinite(p[j]) ? `<span class="cx-bar cx-m" aria-hidden="true"><i style="background:var(--c${j});width:${Math.max(6, 100 - 100*(top - p[j]*sg)/(2*cxFull(id))).toFixed(0)}%"></i></span>` : ""}</td>`;
+    const cell = j => `<td class="cx-v cx-v${j}${w === j ? " cx-w" : w >= 0 ? " cx-l" : ""}">${F(v[j], ff)}${sub && CX_TAB === "six" ? `<small>${esc(sub(X[j]))}</small>` : ""}${N > 2 && low !== 2 && Number.isFinite(p[j]) ? `<span class="cx-bar cx-m" aria-hidden="true"><i style="background:var(--c${j});width:${Math.max(6, 100 - 100*(top - p[j]*sg)/(2*cxFull(id))).toFixed(0)}%"></i></span>` : ""}</td>`;
     const sect = CX_TAB === "six" ? (sc === "Both" ? "Offense + defense" : sc) : cxSect(id), head = sect !== sec ? (sec = sect, `<tr class="cx-s"><td colspan="${many ? N + 1 : 3}"><span>${sect}</span></td></tr>`) : "";
     const big = /^(ce\d|poce)[od]?$/.test(id) && !(CX_TAB !== "off" && /o$/.test(id)) && !(CX_TAB !== "def" && /d$/.test(id));
     const bar = low === 2 ? "" : `<span class="cx-bar" aria-hidden="true">${w >= 0 ? `<i class="cx-b${w}" style="width:${Math.max(3, Math.min(50, 50*Math.abs(d)/cxFull(id))).toFixed(1)}%"></i>` : ""}</span>`;
@@ -2290,12 +2290,12 @@ function cxDraw(){
     return `<div class="cx-c cx-c${j}"><div class="cx-ph"><span class="cx-lg">${logoImg(ab, Math.min(P.s[last], LATEST), "lg")}</span>${it.s == null ? faceImg(it.k) : faceAt(it.k, it.s)}${many ? "" : `<b>${esc(tag)}</b>`}</div><div class="cx-nm">${pLink(it.k, esc(DATA.names[it.k]), it.s)}</div>${many && !same ? `<div class="cx-yr">${esc(tag)}</div>` : ""}</div>`; };
   const tabs = [["all","Overall"],["off","Offense"],["def","Defense"],["six","Six factors"]];
   const none = CX_TAB === "six" ? (TYPE === 1 ? "Six factors are regular season only." : "Six factors start in 2000-01.") : "Nothing to show here for these players.";
-  box.classList.toggle("cx-many", many); box.style.setProperty("--np", N);
+  box.classList.toggle("cx-many", many); box.classList.toggle("cx-one", N === 1); box.style.setProperty("--np", N);
   box.innerHTML = `<div class="cx-hd">${many ? `<div class="cx-cor">${same ? (CX_OK[0].s == null ? "Career" : S[CX_OK[0].s].replace("-", "–")) : ""}</div>` + CX_OK.map((_, j) => who(j)).join("") : `${who(0)}<div class="cx-vs">vs</div>${who(1)}`}</div>
     <div class="cx-tabs" role="group" aria-label="Stat group">${tabs.map(([t, l]) => `<button type="button" data-cxt="${t}" aria-pressed="${CX_TAB === t}">${l}</button>`).join("")}</div>
     <div class="cx-mode"><div class="seg sm" role="group" aria-label="Rate"><button type="button" data-cxm="p75" aria-pressed="${cmMode === "p75"}">Per 75</button><button type="button" data-cxm="pg" aria-pressed="${cmMode === "pg"}">Per game</button></div><button type="button" class="btn cx-b" id="cx-fs">${box.classList.contains("cx-full") ? "✕" : "Full screen"}</button></div>
     ${body ? `<table class="cx-t${CX_TAB === "six" ? " cx-6" : ""}"><colgroup>${many ? `<col class="cx-lk">${"<col>".repeat(N)}` : `<col class="cx-k"><col><col class="cx-k">`}</colgroup><tbody>${body}</tbody></table>` : `<div class="msg">${none}</div>`}
-    <div class="cx-ft"><b>NBA <span>Chip Equity</span></b><small>${typeName()}${CX_TAB === "six" ? " · points per 100 from each factor" : cmMode === "p75" ? " · per 75 possessions" : " · per game"}${CX_TAB === "all" || CX_TAB === "off" || CX_TAB === "def" ? "<span>" + (many ? "Full bar = best of the group" : "Longer bar = bigger lead") + " · rORtg / rDRtg = team rating with him on vs. league · factors in points per 100 · rim = restricted area, mid = twos outside the paint · Paint (no RA) = the rest of the paint · Val = make percentage scaled by how often he shoots from there per 75, as a percentile among regulars with 50 threes, 50 free throws or 20 shots from the spot (20, 20 and 10 in the playoffs; five times that for careers)</span>" : ""}</small></div>`;
+    <div class="cx-ft"><b>NBA <span>Chip Equity</span></b><small>${typeName()}${CX_TAB === "six" ? " · points per 100 from each factor" : cmMode === "p75" ? " · per 75 possessions" : " · per game"}${CX_TAB === "all" || CX_TAB === "off" || CX_TAB === "def" ? "<span>" + (N === 1 ? "" : (many ? "Full bar = best of the group" : "Longer bar = bigger lead") + " · ") + "rORtg / rDRtg = team rating with him on vs. league · factors in points per 100 · rim = restricted area, mid = twos outside the paint · Paint (no RA) = the rest of the paint · Val = make percentage scaled by how often he shoots from there per 75, as a percentile among regulars with 50 threes, 50 free throws or 20 shots from the spot (20, 20 and 10 in the playoffs; five times that for careers)</span>" : ""}</small></div>`;
   box.querySelectorAll("[data-cxt]").forEach(b => b.onclick = () => { CX_TAB = b.dataset.cxt; cxDraw(); });
   box.querySelectorAll("[data-cxm]").forEach(b => b.onclick = () => { cmMode = b.dataset.cxm; for (const [i, m] of [["cm-pg","pg"],["cm-75","p75"]]) document.getElementById(i).setAttribute("aria-pressed", String(m === cmMode)); cxDraw(); });
   box.style.setProperty("--n", Math.max(12, box.querySelectorAll(".cx-t tr:not(.cx-s):not(.cx-txt)").length + box.querySelectorAll(".cx-big").length*.6));
@@ -2304,99 +2304,29 @@ function cxDraw(){
 }
 function renderCompare(){
   const scope = cmScope.value, career = scope === "career", pick = scope === "pick", seen = new Set(), items = [];
-  fillCmSeasons(); document.getElementById("cm-mode-f").hidden = false;
+  fillCmSeasons(); document.getElementById("cm-mode-f").hidden = true;   // the card has its own per 75 / per game switch
   const missing = cmIn.filter(x=>x.value.trim() && findPlayer(x.value)<0).map(x=>x.value);
   cmIn.forEach((x,j)=>{ if (!x.value.trim()) return; const k = findPlayer(x.value); if (k<0) return;
     const s = career ? null : pick ? +cmSeas[j].value : +scope, key = k + ":" + s;
     if (seen.has(key)) return; seen.add(key);
     let rows = playerRows(k); if (!career) rows = rows.filter(i=>P.s[i]===s);
-    items.push({k, s, rows, a: agg(rows)}); });
-  // same season for everyone -> plain names; different seasons -> "2015-16 Stephen Curry"
-  const mixed = !career && new Set(items.map(it=>it.s)).size > 1;
-  const nameOf = it => mixed ? `${S[it.s]} ${DATA.names[it.k]}` : DATA.names[it.k];
+    const none = !rows.length; if (none) rows = (rowsByPlayer[k] || []).filter(i => career || P.s[i] === s);
+    items.push({k, s, rows, none, a: agg(rows)}); });
   let html = missing.length ? `<div class="msg">No player matches ${missing.map(m=>`“${esc(m)}”`).join(", ")}.</div>` : "";
-  const empty = items.filter(it=>!it.rows.length);
-  if (empty.length) html += `<div class="msg">${empty.map(it=>esc(DATA.names[it.k])).join(", ")}: no ${typeName().toLowerCase()} games ${career?"in this data":empty.length===1?"in "+S[empty[0].s]:"in the chosen seasons"}.</div>`;
+  const empty = items.filter(it=>it.none);
+  if (empty.length) html += `<div class="msg">${empty.map(it=>esc(DATA.names[it.k])).join(", ")}: no ${["regular season ","playoff ",""][TYPE]}games ${career?"in this data":empty.length===1?"in "+S[empty[0].s]:"in the chosen seasons"}.</div>`;
   const ok = items.filter(it=>it.rows.length);
-  if (!ok.length){ cmOut.innerHTML = html || `<div class="msg">Pick at least one player.</div>`; return; }
-  ok.forEach((it,j)=>{ it.color = SERIES[j]; it.name = nameOf(it); it.res = playerResume(it.k);
-    const pk = peakGet(it.k, "Peak 1Y CEPM") || M.peakOf(it.k, PEAK_HEAD); it.pk = pk;   // career headline: best single season
-    if (career) Object.assign(it, {r:pk?pk.r:NaN, o:pk?pk.o:NaN, d:pk?pk.d:NaN});
-    else { const v = M.rwOf(it.k, it.s, 3); Object.assign(it, {v, r:v?v.r:NaN, o:v?v.o:NaN, d:v?v.d:NaN}); } });
-  // the Impact box follows the chart stat: headline, chips and bars show only that stat
-  const sk = cmStat.value, st = STATS[sk], isCepm = !!st.rw, part = st.part || "r";
-  const PEAK_FOR = {2:"Peak 2Y CEPM", 3:"Peak 3Y CEPM", 4:"Peak 4Y CEPM", 5:"Peak 5Y CEPM"};
-  const statOf = it => {
-    if (isCepm){
-      if (career && st.rw === 1){ let b = null; for (const v of M.rwSeries(it.k, 1)) if (!b || v[part] > b[part]) b = v;
-        return {v: b ? b[part] : NaN, sub: b ? `Best single season, ${S[b.s]}${part==="r" && b.rank ? ` · ${ord(b.rank)} that year` : ""}` : "No single-season Chip Equity"}; }
-      if (career){ const v = M.peakOf(it.k, PEAK_FOR[st.rw]); return {v: v ? v[part] : NaN, sub: v ? (part==="r" ? `Best ${st.rw}-year Chip Equity · ${ord(v.rank)} all-time` : `Best ${st.rw}-year window`) : "No peak Chip Equity"}; }
-      const v = M.rwOf(it.k, it.s, st.rw);
-      return {v: v ? v[part] : NaN, sub: v ? `${st.rw}-yr window ${rwSpan(it.s, st.rw)}${part==="r" && v.rank ? ` · ${ord(v.rank)} of ${v.n||"–"}` : ""}` : `No ${st.rw}-yr window`};
-    }
-    return {v: val(it.a, sk), sub: career ? `Career · ${it.a.gp.toLocaleString()} games` : `${S[it.s]} · ${it.a.gp} games`};
-  };
-  ok.forEach(it => { const x = statOf(it); it.sv = x.v; it.ssub = x.sub; });
-  const lower = sk === "TOV75";                                   // only turnovers are better when lower
-  const withV = ok.filter(it=>!Number.isNaN(it.sv)).sort((x,y)=> lower ? x.sv-y.sv : y.sv-x.sv), noV = ok.filter(it=>Number.isNaN(it.sv));
-  const pname = {r:"Chip Equity", o:"Off", d:"Def"}[part];
-  const shortLbl = (isCepm ? (career ? (part==="r" ? `best ${st.rw}-year Chip Equity` : `${pname} in best ${st.rw}-year window`) : `${st.rw}-year ${pname}`)
-                                  : st.label.charAt(0).toLowerCase() + st.label.slice(1)) + (career && !isCepm ? " (career)" : "");
-  const one = !career && !mixed, s0 = one ? ok[0].s : null;
-  let headline;
-  if (!withV.length) headline = `No ${shortLbl} for these players${one ? " in " + S[s0] : ""}.`;
-  else if (withV.length === 1) headline = `${withV[0].name}: ${fmt(withV[0].sv, st.fmt)} ${shortLbl}`;
-  else { const [x,y] = withV, close = isCepm ? Math.abs(x.sv - y.sv) < 1 : Math.abs(x.sv - y.sv) <= 0.02 * Math.max(Math.abs(x.sv), Math.abs(y.sv));
-    headline = close ? `Too close to separate by ${shortLbl}: ${x.name} ${fmt(x.sv, st.fmt)}, ${y.name} ${fmt(y.sv, st.fmt)}`
-                     : `${x.name} has the ${lower ? "lower" : "higher"} ${shortLbl}: ${fmt(x.sv, st.fmt)} to ${fmt(y.sv, st.fmt)}`; }
-  const chips = withV.concat(noV).map(it=>`<div class="chip">${career ? faceImg(it.k,"sm") : faceAt(it.k, it.s, "sm")}<div><div class="sc" style="color:${it.color}">${fmt(it.sv, st.fmt)}</div>
-      <div class="cn">${esc(it.name)}</div><div class="cs">${esc(it.ssub)}</div></div></div>`).join("");
-  // bars: Chip Equity grows both ways from zero; other stats grow from zero to the right
-  const posBars = rows => { const mx = Math.max(...rows.map(r=>Math.abs(r.v)), 1e-9);
-    return `<div class="rb">${rows.map(r=>`<div class="rb-row"><span class="lb">${esc(r.label)}</span><div class="rb-track"><i style="left:0;width:${Math.max(0.6, Math.abs(r.v)/mx*100)}%;background:${r.color}"></i></div><span class="v">${fmt(r.v, st.fmt)}</span></div>`).join("")}</div>`; };
-  const barRows = withV.map(it=>({label:it.name, v:it.sv, color:it.color}));
-  const bars = withV.length ? `<div style="margin-top:18px">${isCepm ? rapmBars([{title:"", rows:barRows}]) : posBars(barRows)}</div>` : "";
-  const note = isCepm ? (career ? `Career view uses each player's best ${st.rw}-season window (back to 1996-97).` : one ? `Uses the ${st.rw}-year Chip Equity window ending ${S[s0]} (${rwSpan(s0, st.rw)}), regular season and playoffs.` : `Each player is rated on the ${st.rw}-year window ending his chosen season, regular season and playoffs.`)
-    : `${typeName()}${career ? ", whole careers since 1996-97" : ""}.${mixed ? " Seasons differ, so per 75 and rTS are the fairer comparisons." : ""}`;
-  const duo = ok.length > 1; document.getElementById("cm-mode-f").hidden = duo;   // the card has its own switch
-  if (duo) cxColors(...ok.map(it => { const i = it.rows[it.rows.length-1]; return teamHex(AB(P.tm[i]), P.s[i]); })).forEach((h, j) => { ok[j].color = h; });
-      // two to four players: the comparison card replaces the impact and side-by-side boxes
-  if (duo) html += `<div id="cx-slot"><div class="box cx" id="cx"></div></div>`; else html += `<div class="box"><h2>Impact: ${esc(isCepm ? shortLbl.replace(/^best /,"Best ") : st.label)} <small>${career?"career":one?S[s0]:"each player's chosen season"}${isCepm?" · points per 100 possessions vs. an average player":""} · change it with Chart stat</small></h2>
-    <p class="verdict">${esc(headline)}</p>
-    <div class="chips">${chips}</div>${bars}
-    ${isCepm ? `<p class="mlink"><a href="#" data-method="what">What Chip Equity is and how it's calculated ›</a></p>` : ""}</div>`;
-  // side by side
-  const keys = MODE_KEYS[cmMode], labels = ["Points","Rebounds","Assists","Steals","Blocks","3-pointers made"];
-  const heads = ok.map(it=>{ const last=it.rows[it.rows.length-1], ab=AB(P.tm[last]);
-    const yrs = career ? `${S[P.s[it.rows[0]]]} to ${S[P.s[last]]}` : S[it.s];
-    return `<td>${career ? faceImg(it.k) : faceAt(it.k, it.s)}<div class="nm">${pLink(it.k, esc(DATA.names[it.k]), career ? null : it.s)}</div><div class="tl">${career ? stintsNow(it.k).map(st => `<span title="${esc(st.now ? curTeamName(st.ab) : teamName(st.ab, st.s1))} ${stintYrs(st)}">${logoImg(st.ab, Math.min(st.s1, LATEST))}</span>`).join("") : playerTeams(it.k, it.s, ab).map(([a]) => logoImg(a, it.s) + esc(teamName(a, it.s))).join(" / ")}</div><div class="yr">${yrs}</div></td>`; }).join("");
-  const pkv = (n,f="r") => it => { const v = M.peakOf(it.k,n); return v ? v[f] : NaN; };
-  const decRow = n => [PEAK_LABEL[n], it => { const v = M.peakOf(it.k,n); return v ? `${pm(v.r)} (${ord(v.rank)})` : "–"; }, null, true];
-  const rowDefs = career
-    ? [["Best single season Chip Equity",it => { const v = ONE_PK.get(it.k); return v ? v.r : NaN; },"pm",true],["Best 2-year Chip Equity",pkv("Peak 2Y CEPM"),"pm",true],["Best 3-year Chip Equity",pkv("Peak 3Y CEPM"),"pm",true],["  offensive Chip Equity",pkv("Peak 3Y CEPM","o"),"pm",true],["  defensive Chip Equity",pkv("Peak 3Y CEPM","d"),"pm",true],
-       ["Best 4-year Chip Equity",pkv("Peak 4Y CEPM"),"pm",true],["Best 5-year Chip Equity",pkv("Peak 5Y CEPM"),"pm",true],
-       decRow("1990s CEPM"), decRow("2000s CEPM"), decRow("2010s CEPM"), decRow("2020s CEPM")]
-    : [["2-year Chip Equity (ending that season)",it=>{ const v=M.rwOf(it.k,it.s,2); return v?v.r:NaN; },"pm",true],["3-year Chip Equity (ending that season)",it=>it.r,"pm",true],
-       ["  offensive Chip Equity",it=>it.o,"pm",true],["  defensive Chip Equity",it=>it.d,"pm",true],["Best 3-year Chip Equity (career)",pkv("Peak 3Y CEPM"),"pm",true]];
-  if (career) rowDefs.push(["Titles",it=>it.res.titles,"int",true],["Finals trips",it=>it.res.finals,"int",true],["Playoff series won",it=>it.res.series,"int",true]);
-  else rowDefs.push(["Team record",it=>{ const last=it.rows[it.rows.length-1]; return recTxt(AB(P.tm[last]), P.s[last]); },null,null],
-                    ["Team result",it=>{ const last=it.rows[it.rows.length-1]; return seasonResult(P.tm[last], P.s[last]).txt; },null,null]);
-  rowDefs.push(["Games",it=>it.a.gp,"int",null],["Minutes per game",it=>val(it.a,"MPG"),1,null]);
-  keys.forEach((k,j)=>rowDefs.push([labels[j]+(cmMode==="p75"?" per 75":""),it=>val(it.a,k),1,true]));
-  rowDefs.push([cmMode==="p75"?"Turnovers per 75":"Turnovers per game",it=>cmMode==="p75"?val(it.a,"TOV75"):it.a.tov/it.a.gp,1,false],
-    ["True shooting",it=>val(it.a,"TS"),"pct",true],["rTS (vs. league)",it=>val(it.a,"RTS"),"rel",true],["Usage rate",it=>it.a.usg,1,null]);
-  if (mixed) rowDefs.push(["League TS% that season",it=>M.lgTS(it.s),"pct",null]);
-  rowDefs.push(["Total points",it=>it.a.pts,"int",true],["Total rebounds",it=>it.a.reb,"int",true],["Total assists",it=>it.a.ast,"int",true]);
-  if (!duo) html += `<div class="box"><h2>Side by side <small>${cmMode==="p75"?"per 75 possessions":"per game"} unless the row says total · rTS = true shooting minus league average</small></h2><div class="tscroll"><table class="cmp" style="min-width:${130+ok.length*125}px;width:100%;max-width:${200+ok.length*240}px;margin-inline:auto">
-    <tr class="head"><td class="lbl"></td>${heads}</tr>${rowDefs.map(([lbl,f,ff,hb])=>`<tr><td class="lbl">${lbl}</td>${bestMark(ok.map(it=>f(it)),hb,ff)}</tr>`).join("")}</table></div>
-    <p class="note">▲ marks the leader.</p></div>`;
+  if (!ok.some(it=>!it.none)){ cmOut.innerHTML = html || `<div class="msg">Pick at least one player.</div>`; return; }
+  ok.forEach(it => { it.res = playerResume(it.k); });
+  cxColors(...ok.map(it => { const i = it.rows[it.rows.length-1]; return teamHex(AB(P.tm[i]), P.s[i]); })).forEach((h, j) => { ok[j].color = h; });
+  html += `<div id="cx-slot"><div class="box cx" id="cx"></div></div>`;
   html += `<div class="box"><h2>${esc(STATS[cmStat.value].label)}, season by season</h2><div id="cm-chart"></div></div>`;
   const oldCx = document.querySelector("body > #cx"); if (oldCx){ oldCx.remove(); document.documentElement.classList.remove("tb-lock"); }
   cmOut.innerHTML = html;
-  CX_OK = duo ? ok : null; if (duo){ cxDraw(); cxLoad(); }
+  CX_OK = ok; cxDraw(); cxLoad();
   // chart: one line per player (a player picked twice in different seasons gets one line)
   const lines = []; const had = new Set();
-  for (const it of ok){ if (had.has(it.k)) continue; had.add(it.k); lines.push({name:DATA.names[it.k], color: duo ? it.color : null, pts: playerRows(it.k).map(i=>({x:P.s[i], y:rowVal(i,cmStat.value), sub:AB(P.tm[i])}))}); }
+  for (const it of ok){ if (had.has(it.k)) continue; had.add(it.k); lines.push({name:DATA.names[it.k], color: it.color, pts: playerRows(it.k).map(i=>({x:P.s[i], y:rowVal(i,cmStat.value), sub:AB(P.tm[i])}))}); }
   lineChart(document.getElementById("cm-chart"), lines, STATS[cmStat.value]);
 }
 cmScope.addEventListener("change", renderCompare);
