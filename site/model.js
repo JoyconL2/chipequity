@@ -239,7 +239,7 @@ function buildModel(DATA, PARAMS_IN){
     const top3Score = top3.length ? top3.reduce((a,i)=>a+impact(i),0) : NaN;          // points per 100 the top 3 add, given their minutes
     const top3Info = top3.map(i => ({ i, r3: r3(i), floor: floor(i), impact: impact(i), mpg: P.sec[i]/60/P.gp[i], w: (v => v==null ? null : {r:v})(rwmOf(P.p[i], t3s)) }));
     // the three shown on the page: best 3-year Chip Equity among regulars (15+ minutes, half the games or 20). The odds keep top3: requiring a
-    // 3-year grade there predicted series worse (344 of 450 right instead of 350)
+    // 3-year grade there predicted series worse (343 of 450 right instead of 351)
     const g3 = i => { const v = rwOf(P.p[i], r.s, 3); return v ? v.r : NaN; };
     const shown = rows.filter(i => !Number.isNaN(g3(i)) && P.sec[i]/60/P.gp[i] >= 15 && P.gp[i] >= Math.min(20, r.gp/2)).sort((x,y)=>g3(y)-g3(x)).slice(0,3);
     const best = top3.length ? top3 : top8.slice(0,3);
@@ -307,13 +307,20 @@ function buildModel(DATA, PARAMS_IN){
     return {A, B, poss, m, pGame, dist, pA, useRapm, mode};
   }
 
-  /* backtest on every real series: home court to the better record (2019-20 bubble = neutral) */
-  function homeFor(x){
-    if (S[x.s]==="2019-20") return "N";
-    const a = tm[teamRow(x.w, x.s, 0)], b = tm[teamRow(x.l, x.s, 0)];
+  /* home court: the better record. Tied records go to the better net rating, except in the real series below, where the league's
+     tiebreakers gave it to the other team ("season home-team opponent") */
+  const TIED_HOME = new Set(["1996-97 HOU SEA", "1997-98 SEA LAL", "1997-98 UTA CHI", "2000-01 LAL PHI", "2001-02 CHH ORL", "2002-03 SAS DAL", "2009-10 DEN UTA",
+    "2014-15 HOU LAC", "2015-16 MIA CHA", "2016-17 LAC UTA", "2016-17 CLE TOR", "2017-18 OKC UTA", "2020-21 NYK ATL", "2024-25 DEN LAC"]);
+  function homeTeam(ia, ib){
+    const a = tm[ia], b = tm[ib];
     if (a.wpct !== b.wpct) return a.wpct > b.wpct ? "A" : "B";
+    if (a.s === b.s){ const A = DATA.abbrs[a.a], B = DATA.abbrs[b.a];
+      if (TIED_HOME.has(`${S[a.s]} ${A} ${B}`)) return "A";
+      if (TIED_HOME.has(`${S[a.s]} ${B} ${A}`)) return "B"; }
     return a.net >= b.net ? "A" : "B";
   }
+  /* every real series (2019-20 bubble = neutral) */
+  const homeFor = x => S[x.s]==="2019-20" ? "N" : homeTeam(teamRow(x.w, x.s, 0), teamRow(x.l, x.s, 0));
   const needFor = x => (x.round===1 && +S[x.s].slice(0,4) <= 2001) ? 3 : 4;   // first round was best-of-5 through 2002
   function backtest(prmIn, filter){
     const prm = Object.assign({}, PARAMS, prmIn||{});
@@ -456,7 +463,7 @@ function buildModel(DATA, PARAMS_IN){
 
   return {strengthOf, tieRank, setTieBreak: f => { TIEBREAK = f; }, S, P, T, tm, lg, LGA, leagueOf, rel, z, teamIdx, teamRow, MIN_SEC, possv, PEAK_DS, peakOf, decOf, decadesOf, rwOf, rwSeries,
           rowsByPlayer, rowsOf, rsRowOf, sumRows, rapmOf, rapmRow, rapmPool, rapmSeasons, hasRapm, rapmSummary, RAPM_SRC: CEPM.src,
-          roster, matchup, probs, backtest, homeFor, needFor, Phi, seriesDist, ordinal,
+          roster, matchup, probs, backtest, homeFor, homeTeam, needFor, Phi, seriesDist, ordinal,
           SERIES, seriesIn, teamPath, findSeries, playoffResume, ROUND_NAME, PARAMS, lgTS};
 }
 if (typeof module !== "undefined") module.exports = { buildModel };

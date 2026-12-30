@@ -193,13 +193,13 @@ Each game, with h_g = +1 / −1 / 0 for home / away / neutral (2-2-1-1-1), and t
 
     m = (S_A − S_B) × pace / 100        P(A wins game g) = Φ( (m + 2.5 × h_g) / 12 )
 
-The weights were set on every playoff series from 1997 to 2026. The model picks 350 of the 450 (77.8%) with a log loss of 0.4825 (lower means better-calibrated odds); SRS alone picks 72.4% with a log loss of 0.528. Ranking teams by title odds before each postseason, the champion was the top pick 14 times in 30, in the top three 24, the top five 27 and the top six 30. Calibration (favorite's odds → how often favorites won):
+The weights were set on every playoff series from 1997 to 2026. The model picks 351 of the 450 (78.0%) with a log loss of 0.4822 (lower means better-calibrated odds); SRS alone picks 72.7% with a log loss of 0.527. Ranking teams by title odds before each postseason, the champion was the top pick 14 times in 30, in the top three 24, the top five 27 and the top six 30. Calibration (favorite's odds → how often favorites won):
 
     Favorite's odds   Series   Favorites won
     ---------------   ------   -------------
-    50–60%            75       64%
-    60–75%            131      67%
-    75–90%            149      83%
+    50–60%            76       66%
+    60–75%            129      67%
+    75–90%            150      83%
     90–100%           95       96%
 
 11. LIVE WIN PROBABILITY

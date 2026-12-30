@@ -34,10 +34,13 @@ def main():
     for r in R:
         for x, ab in (("A", r["w"]), ("B", r["l"])):
             T[r["s"], ab] = dict(f=np.array([num(r[c + x]) for c in COLS]), pace=r["pace" + x], wp=r["wp" + x], net=r["net" + x])
+    REAL = {(r["s"], r["w"], r["l"]): {"A": 1, "B": -1, "N": 0}[r["home"]] for r in R}      # who really had home court in the series that were played
     row = lambda s, a, b: np.nan_to_num(T[s, a]["f"] - T[s, b]["f"]) * (T[s, a]["pace"] + T[s, b]["pace"]) / 200
 
     def home(s, a, b):
         if s == "2019-20": return 0
+        if (s, a, b) in REAL: return REAL[s, a, b]
+        if (s, b, a) in REAL: return -REAL[s, b, a]
         A, B = T[s, a], T[s, b]
         return 1 if (A["wp"], A["net"]) >= (B["wp"], B["net"]) else -1
     need = lambda s, rd: 3 if rd == 1 and int(s[:4]) <= 2001 else 4
