@@ -1166,6 +1166,12 @@ const loadTrk = () => TRK_P || (TRK_P = fetch("tracking.json", {cache: "no-cache
   TRK = new Map(); for (const r of j.rows){ const q = (r[c.k]*64 + r[c.s])*2 + r[c.t], ps = pos.get(q), sc = sec.get(q); if (!ps || !sc) continue;
     const o = {k: r[c.k], pos: ps, p: ps * Math.min(1.05, r[c.min] * 60 / sc)}; for (const x of j.cols.slice(3)) o[x] = r[c[x]]; TRK.set(q, o); const pk = r[c.s]*2 + r[c.t]; (TRKPOOL.get(pk) || TRKPOOL.set(pk, []).get(pk)).push(o); }
 }).catch(() => { TRK_ERR = true; TRK_P = null; }));
+// off-ball offense (NBA.com play types and tracking, 2013-14 on, regular season): dist/offball.json, loaded on first use
+let OFFB = null, OFFB_P = null, OFFB_ERR = false; const OFFBPOOL = new Map();
+const loadOffb = () => OFFB_P || (OFFB_P = fetch("offball.json", {cache: "no-cache"}).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => { const pos = new Map();
+  for (let i = 0; i < P.p.length; i++) if (P.t[i] === 0 && P.s[i] >= TRK_FROM){ const q = P.p[i]*64 + P.s[i]; pos.set(q, (pos.get(q) || 0) + (P.pos[i] || 0)); }
+  OFFB = new Map(); for (const r of j.rows){ const q = r[0]*64 + r[1], ps = pos.get(q); if (!ps) continue; const o = {pos: ps}; j.cols.forEach((c, i) => o[c] = r[i]); OFFB.set(q, o); (OFFBPOOL.get(r[1]) || OFFBPOOL.set(r[1], []).get(r[1])).push(o); }
+}).catch(() => { OFFB = null; OFFB_ERR = true; }));
 const TRK_ROWS = [
   ["On-ball %", o => 200 * o.top / o.min, 1, "%", "Share of his team's time on offense, while he plays, that the ball is in his hands"],
   ["Touches per 100", o => 100 * o.touch / o.p, 1, "", "Per 100 possessions"],
@@ -1177,15 +1183,30 @@ const TRK_ROWS = [
   ["Potential assists per on-ball minute", o => o.top >= 5 ? o.pot / o.top : NaN, 2, "", "Shots he sets up for each minute he has the ball"],
   ["Hockey + free-throw assists per 100", o => 100 * (o.sec + o.ft) / o.p, 1, "", "The pass before the assist, and passes that led to free throws"],
   ["Points created by assists per 100", o => 100 * o.apts / o.p, 1, "", ""]];
+const OFFB_ROWS = [
+  ["Off-ball points", o => 75 * o.obpts / o.pos, 1, "", "Points finished on cuts, off-ball screens, handoffs, spot-ups and rolls to the rim"],
+  ["Points per off-ball play", o => o.obposs >= 25 ? o.obpts / o.obposs : NaN, 2, "", "Per play he finished: shots, free throws and turnovers"],
+  ["Off screens and handoffs, points", o => 75 * o.scr / o.pos, 1, "", ""],
+  ["Cuts and rolls, points", o => 75 * o.cut / o.pos, 1, "", ""],
+  ["Catch-and-shoot threes made", o => 75 * o.c3m / o.pos, 1, "", ""],
+  ["Catch-and-shoot threes taken", o => 75 * o.c3a / o.pos, 1, "", ""],
+  ["Screen assists", o => o.sa < 0 ? NaN : 75 * o.sa / o.pos, 1, "", "Teammate baskets right off his screens, counted since 2017-18"]];
+function offbBox(k, si, t){
+  const o = !t && OFFB ? OFFB.get(k*64 + si) : null; if (!o || o.pos < 50) return "";
+  const pool = (OFFBPOOL.get(si) || []).filter(q => q.pos >= poolMinT(si, 0)), txt = `among players with ${poolMinT(si, 0).toLocaleString()}+ possessions that season`;
+  return `<h3 style="margin:16px 0 6px;font-size:13px">Off the ball <span class="sub" style="margin-left:6px">NBA.com play types and tracking · per 75 possessions</span></h3><div class="tscroll"><table class="trk-t"><thead><tr><th class="l">Stat</th><th>Value</th><th title="Percentile ${txt}">Pct</th><th title="Average of the same players, weighted by possessions">Avg</th></tr></thead><tbody>${OFFB_ROWS.map(([l, f, d, u, tip]) => { const v = f(o); if (!Number.isFinite(v)) return "";
+    const xs = pool.filter(q => Number.isFinite(f(q))), n = xs.filter(q => f(q) <= v).length, w = xs.reduce((a, q) => a + q.pos, 0), av = w ? xs.reduce((a, q) => a + f(q) * q.pos, 0) / w : NaN;
+    return `<tr><td class="l"${tip ? ` title="${esc(tip)}"` : ""}>${l}</td><td><strong>${v.toFixed(d)}${u}</strong></td><td>${xs.length ? pctlQ(Math.max(1, Math.min(99, Math.round(100 * n / xs.length))), txt) : "–"}</td><td>${Number.isFinite(av) ? av.toFixed(d) + u : "–"}</td></tr>`; }).join("")}</tbody></table></div>`; }
 function trkBox(k, si, t){
   const o = TRK.get((k*64 + si)*2 + t); if (!o || o.min < 24) return "";
   const pool = (TRKPOOL.get(si*2 + t) || []).filter(q => q.pos >= poolMinT(si, t)), txt = `among players with ${poolMinT(si, t).toLocaleString()}+ ${t ? "playoff " : ""}possessions that ${t ? "postseason" : "season"}`, W = pool.reduce((a, q) => a + q.pos, 0);
   return `<h3 style="margin:0 0 6px;font-size:13px">On the ball <span class="sub" style="margin-left:6px">NBA.com tracking · ${o.gp} game${o.gp === 1 ? "" : "s"}</span></h3><div class="tscroll"><table class="trk-t"><thead><tr><th class="l">Stat</th><th>Value</th><th title="Percentile ${txt}">Pct</th><th title="Average of the same players, weighted by possessions">Avg</th></tr></thead><tbody>${TRK_ROWS.map(([l, f, d, u, tip]) => { const v = f(o); if (!Number.isFinite(v)) return "";
     const xs = pool.filter(q => Number.isFinite(f(q))), n = xs.filter(q => f(q) <= v).length, w = xs.reduce((a, q) => a + q.pos, 0), av = w ? xs.reduce((a, q) => a + f(q) * q.pos, 0) / w : NaN;
-    return `<tr><td class="l"${tip ? ` title="${esc(tip)}"` : ""}>${l}</td><td><strong>${v.toFixed(d)}${u}</strong></td><td>${xs.length ? pctlQ(Math.min(99, Math.round(100 * n / xs.length)), txt) : "–"}</td><td>${Number.isFinite(av) ? av.toFixed(d) + u : "–"}</td></tr>`; }).join("")}</tbody></table></div><h3 style="margin:16px 0 6px;font-size:13px">Shots by play type</h3>`; }
+    return `<tr><td class="l"${tip ? ` title="${esc(tip)}"` : ""}>${l}</td><td><strong>${v.toFixed(d)}${u}</strong></td><td>${xs.length ? pctlQ(Math.min(99, Math.round(100 * n / xs.length)), txt) : "–"}</td><td>${Number.isFinite(av) ? av.toFixed(d) + u : "–"}</td></tr>`; }).join("")}</tbody></table></div>`; }
 const poolMinT = (si, t) => t ? 200 : si === LATEST && INPROG ? ipFloor() : 1000;
-const trkFill = () => { const el = [...document.querySelectorAll(".trk-box:empty")]; if (!el.length || TRK_ERR) return; if (!TRK){ loadTrk().then(() => { if (TRK) trkFill(); }); return; }
-  for (const e of el){ const [k, s, t] = e.dataset.trk.split("|").map(Number); e.innerHTML = trkBox(k, s, t) || "<span hidden></span>"; } };
+const trkFill = () => { const el = [...document.querySelectorAll(".trk-box:empty")]; if (!el.length) return;
+  if ((!TRK && !TRK_ERR) || (!OFFB && !OFFB_ERR)){ Promise.all([loadTrk(), loadOffb()]).then(trkFill); return; }
+  for (const e of el){ const [k, s, t] = e.dataset.trk.split("|").map(Number); const b = (TRK ? trkBox(k, s, t) : "") + offbBox(k, s, t); e.innerHTML = b ? b + `<h3 style="margin:16px 0 6px;font-size:13px">Shots by play type</h3>` : "<span hidden></span>"; } };
 const trkSlot = (k, si, t) => { if (si < TRK_FROM) return ""; setTimeout(trkFill, 0); return `<div class="trk-box" data-trk="${k}|${si}|${t}"></div>`; };
 function ptBox(k, si, t = 0){ return trkSlot(k, si, t) + ptBox0(k, si, t); }
 function ptBox0(k, si, t = 0){ ptUse(t); try { return ptBox_(k, si); } finally { ptUse(0); } }
@@ -1509,15 +1530,9 @@ function psTraits(k, si){
     const as = (r, c) => PC_[c] == null ? 0 : 75 * (r[PC_[c]] || 0) / r[PC_.pos], rimA = r => as(r, "ast_rim"), thrA = r => as(r, "ast_three");
     const play = r => rimA(r) + 0.5 * thrA(r) + 0.5 * as(r, "ast_transition") + 0.25 * (as(r, "ast_mid") + as(r, "ast_putback")), pv_ = play(pr);
     add(off, "Playmaking", pv_, `${(75 * mine.ast / mine.pos).toFixed(1)} ast / 75, weighted by the shots they create`, poolPct(pp, play, pv_));
-    for (const [lab, f, t] of [["Rim assists", rimA, " half-court assists at the rim / 75"], ["3-point assists", thrA, " half-court assists on threes / 75"]]){ const v = f(pr), n = off.length; add(off, lab, v, v.toFixed(1) + t, poolPct(pp, f, v)); if (off.length > n) off[n].sub = true; }
     for (const [lab, f, t] of [["Self-creation", selfc, v => v.toFixed(0) + "% of half-court shots self-made"], ["Transition", trn, v => v.toFixed(1) + " transition shots / 75"]]){
       const v = f(pr); add(off, lab, v, Number.isFinite(v) ? t(v) : "", poolPct(pp, f, v)); }
   }
-  // chances created and hockey + free-throw assists: NBA.com tracking, 2013-14 on (loaded on first use)
-  const tk = TRK && TRK.get((k * 64 + si) * 2);
-  if (tk){ const tp = (TRKPOOL.get(si * 2) || []).filter(o => o.pos >= psMin(si));
-    for (const [lab, f, t] of [["Chances created", o => 75 * o.pot / o.p, " potential assists / 75, made or missed"], ["Hockey + FT assists", o => 75 * (o.sec + o.ft) / o.p, " / 75"]]){
-      const v = f(tk), n = off.length; add(off, lab, v, v.toFixed(1) + t, poolPct(tp, f, v)); if (off.length > n) off[n].sub = true; } }
   // Val: how much he shoots from each spot and how well, in one number
   { const V = psVal(k, si); for (const [id, lab, w] of [["ra", "Rim Val", "at the rim"], ["pt", "Paint (no RA) Val", "in the paint"], ["mid", "Mid Val", "from mid-range"], ["f3", "3P Val", "from three"], ["ft", "FT Val", "at the line"]])
       if (V[id]) off.push({lab, txt: `${V[id].m.toFixed(1)} of ${V[id].a.toFixed(1)} ${w} / 75 (${V[id].p.toFixed(0)}%)`, pc: V[id].pc}); }
@@ -1642,7 +1657,7 @@ function psCardSec(k, si){
 function psTraitSec(k, si){
   const {off, def} = psTraits(k, si);
   if (!off.length && !def.length) return `<p class="muted">No play-type data for ${S[si]}.</p>`;
-  const best = off.map(t => ({...t, side: "Offense"})).concat(def.map(t => ({...t, side: "Defense"}))).filter(t => !t.ce && !t.sub).sort((a, b) => b.pc - a.pc).slice(0, 3);   // sub: parts of playmaking, so passing can't fill all three
+  const best = off.map(t => ({...t, side: "Offense"})).concat(def.map(t => ({...t, side: "Defense"}))).filter(t => !t.ce).sort((a, b) => b.pc - a.pc).slice(0, 3);
   const tier = q => q >= 90 ? "Elite" : q >= 75 ? "Strong" : q >= 50 ? "Solid" : "Below average";
   const meter = (t, j) => `<div class="ps-m ps-r ${psTier(t.pc)}" style="--d:${j * 50}ms"><span class="ps-ml">${esc(t.lab)}</span><span class="ps-mq">${ord(t.pc)}</span><div class="ps-tr"><i style="--w:${t.pc}"></i></div><span class="ps-mv">${esc(t.txt)}</span></div>`;
   return `${best.length ? `<div class="ps-best">${best.map((t, j) => `<div class="ps-bc ps-r ${psTier(t.pc)}" style="--d:${j * 90}ms"><span class="ps-side">${t.side}</span><div class="ps-bq">${psCnt(t.pc, "int")}<sup>${ord(t.pc).replace(/^\d+/, "")}</sup></div><strong>${esc(t.lab)}</strong><span class="ps-bt">${tier(t.pc)} · ${esc(t.txt)}</span></div>`).join("")}</div>` : ""}
@@ -1650,13 +1665,13 @@ function psTraitSec(k, si){
       <div class="ps-panel ps-side-o"><h4><i></i>Offense</h4>${off.map(meter).join("") || `<p class="muted">No offensive data.</p>`}</div>
       <div class="ps-panel ps-side-d"><h4><i></i>Defense</h4>${def.map(meter).join("") || `<p class="muted">No defensive data.</p>`}</div>
     </div>
-    <p class="ps-foot">Percentiles among players with ${psMin(si).toLocaleString()}+ possessions in ${S[si]}. Scoring potency is points per 75 possessions weighted by true shooting relative to the league average. Playmaking counts an assist at the rim in full, on a three or in transition as half, and on anything else as a quarter: about how much each kind goes with good offense.${si >= TRK_FROM ? " Chances created are passes that led straight to a shot, and hockey assists the pass before the assist (NBA.com tracking, 2013-14 on)." : ""} Val is his make percentage scaled by how often he shoots from there per 75 possessions: average volume keeps half of it, twice the average keeps two thirds. It needs 50 threes, 50 free throws, or 20 shots from the spot otherwise, and ranks him against players who have that many. Rim = restricted area, Paint (no RA) = the rest of the paint, mid = twos outside the paint. Shot types come from play-by-play and shot charts; matchup numbers from NBA.com tracking (2017-18 on).</p>`;
+    <p class="ps-foot">Percentiles among players with ${psMin(si).toLocaleString()}+ possessions in ${S[si]}. Scoring potency is points per 75 possessions weighted by true shooting relative to the league average. Playmaking counts an assist at the rim in full, on a three or in transition as half, and on anything else as a quarter: about how much each kind goes with good offense. Val is his make percentage scaled by how often he shoots from there per 75 possessions: average volume keeps half of it, twice the average keeps two thirds. It needs 50 threes, 50 free throws, or 20 shots from the spot otherwise, and ranks him against players who have that many. Rim = restricted area, Paint (no RA) = the rest of the paint, mid = twos outside the paint. Shot types come from play-by-play and shot charts; matchup numbers from NBA.com tracking (2017-18 on).</p>`;
 }
 function psDyn(k, si){
   return `<section class="ps-sec" id="ps-card"><header class="ps-h"><span class="ps-k">01</span><h3>The card</h3>
       <label class="ps-sel"><span class="sr">Season</span><select id="ps-season">${psSeasons(k).slice().reverse().map(s => `<option value="${s}"${s === si ? " selected" : ""}>${S[s]}</option>`).join("")}</select></label></header>
       ${psCardSec(k, si)}</section>
-    <section class="ps-sec"><header class="ps-h"><span class="ps-k">02</span><h3>Best traits <small>${S[si]} · offense and defense</small></h3></header><div id="ps-traits">${psTraitSec(k, si)}</div></section>`;
+    <section class="ps-sec"><header class="ps-h"><span class="ps-k">02</span><h3>Best traits <small>${S[si]} · offense and defense</small></h3></header>${psTraitSec(k, si)}</section>`;
 }
 function renderStory(k){
   const si = PLV.k === k && PLV.s != null && psSeasons(k).includes(PLV.s) ? PLV.s : psFocus(k);
@@ -1685,9 +1700,6 @@ function psBind(k){
   root.querySelectorAll("[data-pspart]").forEach(b => b.onclick = () => { PLV.part = b.dataset.pspart; root.querySelectorAll("[data-pspart]").forEach(x => x.setAttribute("aria-pressed", x === b)); psChart(k, true); });
   root.querySelector(".ps-cue").onclick = e => { e.preventDefault(); const t = document.getElementById("ps-card"); if (t) window.scrollTo({top: t.getBoundingClientRect().top + scrollY - 70, behavior: "smooth"}); };
   psBind2(k); psModeBind(root, () => renderStory(k)); psObserve(root); psChart(k, false); psHeroFx(); psDeepBind(k, PLV.s);
-  // the tracking stats in Best traits: once tracking.json is in, redraw just the two meter panels
-  if (!TRK && !TRK_ERR && PLV.s >= TRK_FROM){ const s = PLV.s; loadTrk().then(() => { const old = document.querySelector("#ps-traits .ps-split"); if (!TRK || !old || PLV.k !== k || PLV.s !== s) return;
-    const d = document.createElement("div"); d.innerHTML = psTraitSec(k, s); const nw = d.querySelector(".ps-split"); if (nw) old.innerHTML = nw.innerHTML; }); }
 }
 function psBind2(k){ const sel = document.getElementById("ps-season"); if (sel) sel.onchange = () => { PLV.s = +sel.value; const y = scrollY; renderStory(k); window.scrollTo(0, y); }; }
 /* reveal on scroll: fade/rise, count-ups, meters, ring */
@@ -4135,7 +4147,7 @@ function renderMethod(){
       <li><b>Half court</b>, by where the shot came from (shot-chart distance): at the rim (0–4 ft), mid-range (other 2-pointers) and threes. Each is split into <b>self-created</b> and <b>set up</b> using the share of his made shots there that were unassisted (pulled toward the league rate for small samples). Self-created covers drives, pull-ups, isolations and post-ups; set up covers catch-and-shoot shots, cuts, rolls and lobs. The split is estimated for misses, since only made shots record an assist.</li>
       <li><b>Points per shot (pps)</b> is shown against the league average for that play type and season, and percentiles compare players with 1,000+ possessions that season (for the season being played, its early-season minimum). The season being played is built every morning from the same NBA.com play-by-play as Chip Equity.</li>
       <li><b>Shots created for teammates</b>: his assists per 75 possessions, split by the shot they created.</li>
-      <li><b>Does it help predict?</b> Added to what the model already knows, play types improve the forecast of a player's next-season offensive impact slightly (error 1.356 to 1.340). They aren't part of Chip Equity yet; they're shown for context.</li><li><b>On the ball</b> (2013-14 on) comes from NBA.com's player tracking, read from the public tables in github.com/gabriel1200/site_Data. <b>On-ball %</b> is his time holding or dribbling the ball divided by his team's time on offense while he plays, taken as half his minutes. A <b>potential assist</b> is a pass that led straight to a shot, made or missed. These stats describe how he plays; they aren't an input to Chip Equity.</li></ul></div>
+      <li><b>Does it help predict?</b> Added to what the model already knows, play types improve the forecast of a player's next-season offensive impact slightly (error 1.356 to 1.340). They aren't part of Chip Equity yet; they're shown for context.</li><li><b>On the ball</b> (2013-14 on) comes from NBA.com's player tracking, read from the public tables in github.com/gabriel1200/site_Data. <b>On-ball %</b> is his time holding or dribbling the ball divided by his team's time on offense while he plays, taken as half his minutes. A <b>potential assist</b> is a pass that led straight to a shot, made or missed. These stats describe how he plays; they aren't an input to Chip Equity.</li><li><b>Off the ball</b> (2013-14 on, regular season) comes from NBA.com's play types and tracking, read from the same public tables. Off-ball points are what he scored finishing cuts, off-ball screens, handoffs, spot-ups and rolls to the rim. Catch-and-shoot threes here are the league's own count, so they can differ from the estimate in the shot table. Screen assists start in 2017-18.</li></ul></div>
 
   <div class="box" id="m-dpt"><h2>Defensive play types</h2>
     <p>Two sources. Play-by-play, every season since 1996-97: blocks by the zone of the shot (rim 0–4 ft, mid-range, threes) and how often his team kept the ball after the block, steals split into interceptions (bad-pass steals) and strips (lost-ball steals), charges drawn (marked in the play-by-play from 2010-11 on), defensive rebounds and shooting fouls, all per 75 defensive possessions.</p>
