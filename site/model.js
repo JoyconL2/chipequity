@@ -238,10 +238,11 @@ function buildModel(DATA, PARAMS_IN){
     const top3 = t3Pool.slice(0, 3);
     const top3Score = top3.length ? top3.reduce((a,i)=>a+impact(i),0) : NaN;          // points per 100 the top 3 add, given their minutes
     const top3Info = top3.map(i => ({ i, r3: r3(i), floor: floor(i), impact: impact(i), mpg: P.sec[i]/60/P.gp[i], w: (v => v==null ? null : {r:v})(rwmOf(P.p[i], t3s)) }));
-    // the three shown on the page: best 3-year Chip Equity among regulars (15+ minutes, half the games or 20). The odds keep top3: requiring a
+    // the three shown on the page: best 1-year Chip Equity among regulars (15+ minutes, half the games or 20).
+    // Display only. The odds keep top3: requiring a
     // 3-year grade there predicted series worse (343 of 450 right instead of 351)
-    const g3 = i => { const v = rwOf(P.p[i], r.s, 3); return v ? v.r : NaN; };
-    const shown = rows.filter(i => !Number.isNaN(g3(i)) && P.sec[i]/60/P.gp[i] >= 15 && P.gp[i] >= Math.min(20, r.gp/2)).sort((x,y)=>g3(y)-g3(x)).slice(0,3);
+    const g1 = i => { const v = rwOf(P.p[i], r.s, 1); return v ? v.r : NaN; };
+    const shown = rows.filter(i => !Number.isNaN(g1(i)) && P.sec[i]/60/P.gp[i] >= 15 && P.gp[i] >= Math.min(20, r.gp/2)).sort((x,y)=>g1(y)-g1(x)).slice(0,3);
     const best = top3.length ? top3 : top8.slice(0,3);
     // minutes-weighted team Chip Equity: roughly the net rating the roster "should" have (players without Chip Equity count as average)
     let rs=0, ss=0; for (const i of rows){ ss += P.sec[i]; const v = rv(i); if (!Number.isNaN(v)) rs += v*P.sec[i]; }

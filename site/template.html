@@ -568,6 +568,10 @@ function logoImg(ab, s, cls=""){
 // teams per player-season: traded players list every team, in the order he played for them (data.json ptm)
 const PTM = new Map(); for (const [k,s,list] of (DATA.ptm || [])) PTM.set(k*64+s, list.map(([a,n]) => [DATA.abbrs[a], n]));
 const playerTeams = (k, s, ab) => PTM.get(k*64+s) || [[ab, null]];
+// the one team shown for a player-season (photo, logo, colors). ab = the team he finished with. Regular season: the team he played the most
+// games for. Playoffs, and the season being played: the team he finished with / is on now
+const seasonTm = (k, s, t, ab) => { const l = t === 1 || (s === LATEST && DATA.inprog && !DATA.inprog.done) ? null : PTM.get(k*64+s);
+  return l ? l.reduce((a, b) => b[1] >= a[1] ? b : a)[0] : ab; };
 const yrSpan = (s0, s1) => { const a = +S[s0].slice(0,4), b = +S[s1].slice(0,4) + 1; return s0 === s1 ? S[s0] : `${a}–${String(b).slice(2)}`; };
 function careerStints(k){                       // [{ab, s0, s1}] in order; same team again after a gap continues the stint
   const out = [];
@@ -791,7 +795,7 @@ function peakTeams(k, s, w){
   if (s == null) return []; const out = [];
   for (let x = s - (w || 1) + 1; x <= s; x++){ let best = -1, gp = -1;
     for (const i of rowsByPlayer[k] || []) if (P.s[i] === x && P.t[i] === 0 && P.gp[i] > gp){ gp = P.gp[i]; best = i; }
-    if (best >= 0){ const t = AB(P.tm[best]); if (!out.length || out[out.length - 1][0] !== t) out.push([t, x]); } }
+    if (best >= 0){ const t = seasonTm(k, x, 0, AB(P.tm[best])); if (!out.length || out[out.length - 1][0] !== t) out.push([t, x]); } }
   return out.slice(-3);
 }
 // did he win the title that season (with any team he played for in those playoffs)?
@@ -1081,7 +1085,7 @@ function renderPoCepm(m){
   const teamCell = e => { const t = pcepmTeam.get(e.k*64 + e.s), ab = t!=null ? AB(t) : ""; return `<td class="l"><div class="who">${ab ? logoImg(ab, e.s) : ""}${ab}</div></td>`; };
   ldOut.innerHTML = `<div class="box"><h2>${head} <small>${sub}</small></h2><div class="tscroll"><table>
     <thead><tr><th>#</th><th class="l">Player</th>${career ? sth("n","Postseasons") : `<th class="l lx">Team</th>${m==="best"?"<th>Season</th>":""}`}${sth("p","Playoff poss.")}${sth("r","Playoff Chip Equity")}${sth("o","Off")}${sth("d","Def")}${career ? sth("b","Best run") : `<th>Rank that year${K!=="r" ? ` (${SORT_NAME[K]})` : ""}</th>`}</tr></thead><tbody>
-    ${shown.map((e,i)=>`<tr><td>${e.pos}</td><td class="l"><div class="who">${career ? faceImg(e.k,"sm") : faceAt(e.k, e.s, "sm")}${pLink(e.k, esc(DATA.names[e.k]), career ? null : e.s)}${career ? "" : trophyIf(e.k, e.s)}</div></td>${career ? `<td class="nw lx">${sb("n", e.n)}${pc("n", e)}</td>` : teamCell(e).replace('<td class="', '<td class="lx ') + (m==="best" ? `<td>${S[e.s]}</td>` : "")}<td class="nw lx">${sb("p", e.p.toLocaleString())}${pc("p", e)}</td><td class="nw">${sb("r",pm(e.r))}${pc("r", e)}</td><td class="nw">${sb("o",pm(e.o))}${pc("o", e)}</td><td class="nw">${sb("d",pm(e.d))}${pc("d", e)}</td>${career ? `<td class="l sub nw">${sb("b", `${S[e.best[1]]} ${pm(e.best[2])}`)}${pc("b", e)}</td>` : `<td class="sub">${ord(e.yrk)} of ${yrN.get(e.s).toLocaleString()}</td>`}</tr>`).join("")}</tbody></table></div>
+    ${shown.map((e,i)=>`<tr><td>${e.pos}</td><td class="l"><div class="who">${career ? faceImg(e.k,"sm") : pcepmTeam.get(e.k*64 + e.s) != null ? faceImgSeason(e.k, e.s, AB(pcepmTeam.get(e.k*64 + e.s)), "sm") : faceAt(e.k, e.s, "sm")}${pLink(e.k, esc(DATA.names[e.k]), career ? null : e.s)}${career ? "" : trophyIf(e.k, e.s)}</div></td>${career ? `<td class="nw lx">${sb("n", e.n)}${pc("n", e)}</td>` : teamCell(e).replace('<td class="', '<td class="lx ') + (m==="best" ? `<td>${S[e.s]}</td>` : "")}<td class="nw lx">${sb("p", e.p.toLocaleString())}${pc("p", e)}</td><td class="nw">${sb("r",pm(e.r))}${pc("r", e)}</td><td class="nw">${sb("o",pm(e.o))}${pc("o", e)}</td><td class="nw">${sb("d",pm(e.d))}${pc("d", e)}</td>${career ? `<td class="l sub nw">${sb("b", `${S[e.best[1]]} ${pm(e.best[2])}`)}${pc("b", e)}</td>` : `<td class="sub">${ord(e.yrk)} of ${yrN.get(e.s).toLocaleString()}</td>`}</tr>`).join("")}</tbody></table></div>
     <p class="note">Click any column with an arrow to rank by it.</p><p class="mlink"><a href="#" data-method="po">How it's calculated ›</a></p></div>`;
 }
 let TITLE_RUNS = null;
@@ -1103,7 +1107,7 @@ function renderTitles(){
         <div class="tile"><div class="v">${hp(r.fieldSrs)}</div><div class="k">Avg opponent SRS</div></div>
         <div class="tile"><div class="v">${sgn1(r.fieldDef)}</div><div class="k">Opp DRtg vs league</div></div></div>
       ${r.partial ? `<p class="note" style="margin:6px 0 0">Play-by-play covers ${r.gamesWithLines} of their ${r.w + r.l} playoff games${S[r.s]==="2025-26" ? " (the archive ends May 10, 2026)" : ""}, so the leading-player line and series nets use those games. Team totals and the ranking use every game.</p>` : ""}
-      ${r.lead ? `<div class="tr-lead">${faceAt(r.lead.k, r.s, "sm")}<div><strong>${pLink(r.lead.k, esc(DATA.names[r.lead.k]), r.s)}</strong> <span class="muted">· Playoff Chip Equity</span> <strong>${pm(r.lead.pc.v)}</strong> <span class="muted">(${ord(r.lead.pc.rank)} of ${r.lead.pc.n} that postseason; offensive Chip Equity ${pm(r.lead.pc.o)}, defensive Chip Equity ${pm(r.lead.pc.d)}) ·${L.pts75.toFixed(1)} pts, ${L.reb75.toFixed(1)} reb, ${L.ast75.toFixed(1)} ast per 75 · TS ${(L.ts*100).toFixed(1)}% · opp-adj rTS ${sgn1(L.rtsOpp)} · roRTG ${sgn1(L.roRtg)}</span></div></div>` : ""}
+      ${r.lead ? `<div class="tr-lead">${faceImgSeason(r.lead.k, r.s, AB((P.tm[(rowsByPlayer[r.lead.k] || []).find(i => P.s[i] === r.s && P.t[i] === 1)])), "sm")}<div><strong>${pLink(r.lead.k, esc(DATA.names[r.lead.k]), r.s)}</strong> <span class="muted">· Playoff Chip Equity</span> <strong>${pm(r.lead.pc.v)}</strong> <span class="muted">(${ord(r.lead.pc.rank)} of ${r.lead.pc.n} that postseason; offensive Chip Equity ${pm(r.lead.pc.o)}, defensive Chip Equity ${pm(r.lead.pc.d)}) ·${L.pts75.toFixed(1)} pts, ${L.reb75.toFixed(1)} reb, ${L.ast75.toFixed(1)} ast per 75 · TS ${(L.ts*100).toFixed(1)}% · opp-adj rTS ${sgn1(L.rtsOpp)} · roRTG ${sgn1(L.roRtg)}</span></div></div>` : ""}
       <details class="how"><summary>Who they beat</summary><div class="tscroll"><table>
         <thead><tr><th>Round</th><th class="l">Opponent</th><th class="l">Result</th><th>ORtg</th><th>DRtg</th><th>Net</th><th>SRS</th><th>Series net</th></tr></thead>
         <tbody>${oppRows}</tbody></table></div></details></div>`; };
@@ -1362,8 +1366,8 @@ function simSeasonBox(k, s){
   for (const r of X.rows){ if (r.k === k) continue; const d = simDist(me.z, r.z), b = best.get(r.k); if (!b || d < b.d) best.set(r.k, {r, d}); }
   const all = [...best.values()].sort((a, b) => a.d - b.d), med = median(all.map(x => x.d)), top = all.slice(0, 8);
   return `<div class="box"><h2>Similar seasons <small>closest regular seasons since 1996-97 by Chip Equity offense and defense, box score per 75 possessions, shot diet and usage, each against its own season's league · one season per player</small></h2><div class="tscroll"><table>
-    <thead><tr><th class="l">Player</th><th>Season</th><th class="l">Team</th><th>Chip Equity</th><th>Match</th></tr></thead><tbody>${top.map(({r, d}) => `<tr><td class="l"><div class="who">${faceImgSeason(r.k, r.s, AB(r.tm), "sm")}<span class="n">${pLink(r.k, esc(DATA.names[r.k]), r.s)}</span>${trophyIf(r.k, r.s)}</div></td><td>${S[r.s]}</td>
-    <td class="l"><div class="who">${tLink(AB(r.tm), r.s, `${logoImg(AB(r.tm), r.s)}${AB(r.tm)}`)}</div></td><td>${pm(r.ce)}</td><td><strong>${simPct(d, med)}%</strong></td></tr>`).join("")}</tbody></table></div></div>`;
+    <thead><tr><th class="l">Player</th><th>Season</th><th class="l">Team</th><th>Chip Equity</th><th>Match</th></tr></thead><tbody>${top.map(({r, d}) => { const tb = seasonTm(r.k, r.s, 0, AB(r.tm)); return `<tr><td class="l"><div class="who">${faceImgSeason(r.k, r.s, tb, "sm")}<span class="n">${pLink(r.k, esc(DATA.names[r.k]), r.s)}</span>${trophyIf(r.k, r.s)}</div></td><td>${S[r.s]}</td>
+    <td class="l"><div class="who">${tLink(tb, r.s, `${logoImg(tb, r.s)}${tb}`)}</div></td><td>${pm(r.ce)}</td><td><strong>${simPct(d, med)}%</strong></td></tr>`; }).join("")}</tbody></table></div></div>`;
 }
 function simCareerBox(k){
   const X = simBuild(), me = X.careers.get(k); if (!me || me.n < 2) return "";
@@ -1531,6 +1535,7 @@ function psTraits(k, si){
 function psSeasonTeam(k, si){
   const h = homeTeamOf(k);
   if (h && h.now && si === LATEST) return {ab: h.ab, s: LATEST, active: true, also: []};
+  if (TYPE === 1 && PTM.has(k*64+si)){ const j = (rowsByPlayer[k] || []).find(i => P.s[i] === si && P.t[i] === 1); if (j != null) return {ab: AB(P.tm[j]), s: si, active: false, also: PTM.get(k*64+si).map(x => x[0]).filter(a => a !== AB(P.tm[j]))}; }
   const by = new Map(); for (const i of psSeasonRows(k, si)) for (const [ab, n] of playerTeams(k, si, AB(P.tm[i]))) by.set(ab, Math.max(by.get(ab) || 0, n || P.gp[i]));
   const L = [...by].sort((a, b) => b[1] - a[1]).map(x => x[0]);
   return {ab: L[0] || (h ? h.ab : ""), s: si, active: false, also: L.slice(1)};
@@ -2071,7 +2076,7 @@ const TROPHY_SM = `<img class="sc-tr" src="trophy.png" alt="">`;
 function seasonCard(k, s, tl, rsR, poR, myRank){
   const t = TYPE && poR.length ? 1 : 0, rows = t ? poR : rsR, L = rows.length ? scLine(rows) : null, pool = scPool(s, t), AT = scAllTime();
   const c1 = M.rwOf(k, s, 1), pc = POC.get(k*64 + s), won = wonTitle(k, s), name = DATA.names[k];
-  const team = tl[tl.length - 1][0], ai = DATA.abbrs.indexOf(team), sr = ai >= 0 ? seasonResult(ai, s) : {txt: ""};
+  const fin = tl[tl.length - 1][0], team = seasonTm(k, s, t, fin), ai = DATA.abbrs.indexOf(fin), sr = ai >= 0 ? seasonResult(ai, s) : {txt: ""};
   const tile = (v, lab, cls = "") => `<div class="tile ${cls}"><div class="v">${v}</div><div class="k">${lab}</div></div>`;
   const facts = [];
   if (won) facts.push(`${TROPHY_SM} Champion`); else if (sr.txt && sr.txt !== "Missed playoffs") facts.push(esc(sr.txt));
@@ -2092,7 +2097,7 @@ function seasonCard(k, s, tl, rsR, poR, myRank){
     return `<span class="pctl ${SC_NEUTRAL.has(c) ? "pn" : q >= 90 ? "p90" : q >= 70 ? "p70" : q >= 50 ? "p50" : "p0"}" title="${ord(q)} percentile of ${n} players">${q}</span>`; };
   return `<div class="box scard" id="scard"><div class="sc-top">${faceImgSeason(k, s, team)}<div style="min-width:0">
       <h2 class="pname"><span class="sc-nm">${esc(name)} </span><span class="ps-yr">${S[s]}${ipTag(s)}</span></h2>
-      <div class="teamline">${tl.map(([tm]) => tLink(tm, s, `${logoImg(tm, s)}${esc(team === tm && tl.length === 1 ? teamName(tm, s) : tm)}`)).join(" · ")} <span class="muted">· ${recTxt(team, s)}</span></div>
+      <div class="teamline">${tl.map(([tm]) => tLink(tm, s, `${logoImg(tm, s)}${esc(team === tm && tl.length === 1 ? teamName(tm, s) : tm)}`)).join(" · ")} <span class="muted">· ${tl.length > 1 ? team + " " : ""}${recTxt(team, s)}</span></div>
       ${facts.length ? `<p class="sc-facts">${facts.join(" · ")}</p>` : ""}</div>
       <div class="seg sm sc-seg" role="group" aria-label="Season type"><button data-sct="0" aria-pressed="${!t}">Regular</button><button data-sct="1" aria-pressed="${!!t}" ${poR.length ? "" : "disabled"}>Playoffs</button></div></div>
       <div class="tiles">${tiles}</div>
@@ -2136,7 +2141,7 @@ function renderPlayerSeason(k, s){
   const ptB = (TYPE ? [1] : [0, 1]).filter(t => ptHas(k, s, t)).map(t => `<div class="box"><h2>${t ? "Playoff play types" : "Play types"} <small>${S[s]} ${t ? "playoffs" : "regular season"} · from play-by-play and shot charts</small></h2>${ptBox(k, s, t)}<p class="mlink"><a href="#" data-method="pt">How play types are measured ›</a></p></div>`).join("");
   const dptB = DPTMAP.has((k*64 + s)*2 + TYPE) ? `<div class="box"><h2>Defensive play types <small>${S[s]} ${typeName().toLowerCase()}</small></h2>${defBox(k, s)}<p class="mlink"><a href="#" data-method="dpt">How defensive play types are measured ›</a></p></div>` : "";
   const live = s === LATEST && TYPE === 0 && typeof CUR !== "undefined" && CUR && Date.now() >= +CUR.seasonStart;
-  const mainAb = tl.length ? tl[0][0] : AB(P.tm[main]);
+  const mainAb = seasonTm(k, s, TYPE === 1 && poR.length ? 1 : 0, AB(P.tm[main]));
   const top = PS_EMBED ? "" : psPageTop(k, s, mainAb, [["WOWY", `data-pswv="${mainAb}|${s}"`, `${mainAb} ${S[s]} with and without him`], ["Player card", `data-pscard="${s}"`, `${S[s]} card`], ["Full profile", `data-psfull="1"`, "every season"]]);
   const hl = hlLinks(k, s, poR.length > 0);
   plOut.innerHTML = top + (PS_EMBED ? "" : nav + seasonCard(k, s, tl, rsR, poR, myRank)) + (tl.length > 1 || hl ? `<div class="box">${tl.length > 1 ? `<div class="stints">${teamLine}</div>` : ""}${hl}${ctx ? `<p class="note" style="margin-bottom:0">${ctx}</p>` : ""}</div>` : ctx ? `<p class="note ps-ctx">${ctx}</p>` : "") + `
@@ -2284,10 +2289,10 @@ function cxDraw(){
     const bar = low === 2 ? "" : `<span class="cx-bar" aria-hidden="true">${w >= 0 ? `<i class="cx-b${w}" style="width:${Math.max(3, Math.min(50, 50*Math.abs(d)/cxFull(id))).toFixed(1)}%"></i>` : ""}</span>`;
     const cls = [big && "cx-big", ff === "txt" && "cx-txt"].filter(Boolean).join(" "), th = `<th scope="row"><span class="cx-lab">${esc(CX_TAB === "six" ? lab.replace(/ factor$/, "").replace("TOV", id === "fo2" ? "Turnovers" : "turnovers") : many ? lab.replace("Chip Equity", "CE") : lab)}${sub && CX_TAB === "six" ? ` <small>${esc(sub.t)}</small>` : ""}</span>${many ? "" : bar}</th>`;
     return `${head}<tr class="${cls}">${many ? th + X.map((_, j) => cell(j)).join("") : cell(0) + th + cell(1)}</tr>`; }).join("");
-  const hx = cxColors(...CX_OK.map(it => { const i = it.rows[it.rows.length-1]; return teamHex(AB(P.tm[i]), P.s[i]); })); hx.forEach((h, j) => { box.style.setProperty("--c" + j, h); box.style.setProperty("--k" + j, hexInk(h)); });
+  const hx = cxColors(...CX_OK.map(it => { const i = it.rows[it.rows.length-1]; return teamHex(it.s == null ? AB(P.tm[i]) : seasonTm(it.k, it.s, P.t[i], AB(P.tm[i])), P.s[i]); })); hx.forEach((h, j) => { box.style.setProperty("--c" + j, h); box.style.setProperty("--k" + j, hexInk(h)); });
   const same = CX_OK.every(it => it.s === CX_OK[0].s);
-  const who = j => { const it = CX_OK[j], last = it.rows[it.rows.length-1], ab = AB(P.tm[last]), tag = it.s == null ? "Career" : `${S[it.s].slice(2).replace("-", "–")}`;
-    return `<div class="cx-c cx-c${j}"><div class="cx-ph"><span class="cx-lg">${logoImg(ab, Math.min(P.s[last], LATEST), "lg")}</span>${it.s == null ? faceImg(it.k) : faceAt(it.k, it.s)}${many ? "" : `<b>${esc(tag)}</b>`}</div><div class="cx-nm">${pLink(it.k, esc(DATA.names[it.k]), it.s)}</div>${many && !same ? `<div class="cx-yr">${esc(tag)}</div>` : ""}</div>`; };
+  const who = j => { const it = CX_OK[j], last = it.rows[it.rows.length-1], ab = it.s == null ? AB(P.tm[last]) : seasonTm(it.k, it.s, P.t[last], AB(P.tm[last])), tag = it.s == null ? "Career" : `${S[it.s].slice(2).replace("-", "–")}`;
+    return `<div class="cx-c cx-c${j}"><div class="cx-ph"><span class="cx-lg">${logoImg(ab, Math.min(P.s[last], LATEST), "lg")}</span>${it.s == null ? faceImg(it.k) : faceImgSeason(it.k, it.s, ab)}${many ? "" : `<b>${esc(tag)}</b>`}</div><div class="cx-nm">${pLink(it.k, esc(DATA.names[it.k]), it.s)}</div>${many && !same ? `<div class="cx-yr">${esc(tag)}</div>` : ""}</div>`; };
   const tabs = [["all","Overall"],["off","Offense"],["def","Defense"],["six","Six factors"]];
   const none = CX_TAB === "six" ? (TYPE === 1 ? "Six factors are regular season only." : "Six factors start in 2000-01.") : "Nothing to show here for these players.";
   box.classList.toggle("cx-many", many); box.classList.toggle("cx-one", N === 1); box.style.setProperty("--np", N);
@@ -2318,7 +2323,7 @@ function renderCompare(){
   const ok = items.filter(it=>it.rows.length);
   if (!ok.some(it=>!it.none)){ cmOut.innerHTML = html || `<div class="msg">Pick at least one player.</div>`; return; }
   ok.forEach(it => { it.res = playerResume(it.k); });
-  cxColors(...ok.map(it => { const i = it.rows[it.rows.length-1]; return teamHex(AB(P.tm[i]), P.s[i]); })).forEach((h, j) => { ok[j].color = h; });
+  cxColors(...ok.map(it => { const i = it.rows[it.rows.length-1]; return teamHex(it.s == null ? AB(P.tm[i]) : seasonTm(it.k, it.s, P.t[i], AB(P.tm[i])), P.s[i]); })).forEach((h, j) => { ok[j].color = h; });
   html += `<div id="cx-slot"><div class="box cx" id="cx"></div></div>`;
   html += `<div class="box"><h2>${esc(STATS[cmStat.value].label)}, season by season</h2><div id="cm-chart"></div></div>`;
   const oldCx = document.querySelector("body > #cx"); if (oldCx){ oldCx.remove(); document.documentElement.classList.remove("tb-lock"); }
@@ -2389,12 +2394,12 @@ function renderMatchup(){
   const tape = r.tape.map(t=>`<tr><td class="${t.better==="A"?"best":""}" style="text-align:right">${t.a}${t.ra?` <span class="muted">${ord(t.ra)}</span>`:""}</td>
       <td style="text-align:center;color:var(--ink-2);white-space:normal">${t.label}</td><td class="${t.better==="B"?"best":""}" style="text-align:left">${t.b}${t.rb?` <span class="muted">${ord(t.rb)}</span>`:""}</td></tr>`).join("");
   const top3Rows = ro => ro.shown.length ? ro.shown.map(i=>{ const k=P.p[i], a=agg([i]);
-    return `<tr><td class="l"><div class="who">${faceAt(k, P.s[i], "sm")}<span class="n">${pLink(k, esc(DATA.names[k]), P.s[i])}</span></div></td>
-      ${(c => `<td class="nw"><strong>${pm(c?c.r:NaN)}</strong>${pctl(c)}</td><td class="nw">${pm(c?c.o:NaN)}${pctlO(c)}</td><td class="nw">${pm(c?c.d:NaN)}${pctlD(c)}</td>`)(M.rwOf(k, P.s[i], 3))}<td>${fmt(val(a,"MPG"),1)}</td><td>${fmt(val(a,"PPG"),1)}</td><td>${fmt(val(a,"RPG"),1)}</td><td>${fmt(val(a,"APG"),1)}</td><td>${fmt(val(a,"TS"),"pct")}</td></tr>`; }).join("")
+    return `<tr><td class="l"><div class="who">${faceImgSeason(k, P.s[i], AB(P.tm[i]), "sm")}<span class="n">${pLink(k, esc(DATA.names[k]), P.s[i])}</span></div></td>
+      ${(c => `<td class="nw"><strong>${pm(c?c.r:NaN)}</strong>${pctl(c)}</td><td class="nw">${pm(c?c.o:NaN)}${pctlO(c)}</td><td class="nw">${pm(c?c.d:NaN)}${pctlD(c)}</td>`)(M.rwOf(k, P.s[i], 1))}<td>${fmt(val(a,"MPG"),1)}</td><td>${fmt(val(a,"PPG"),1)}</td><td>${fmt(val(a,"RPG"),1)}</td><td>${fmt(val(a,"APG"),1)}</td><td>${fmt(val(a,"TS"),"pct")}</td></tr>`; }).join("")
     : `<tr><td colspan="9" class="muted">No data for this team.</td></tr>`;
   const keyBox = x => { const ro = x==="A"?r.rA:r.rB;
-    return `<div class="box"><h2><span class="dot" style="background:${col[x]}"></span>${esc(nm[x])} top performers <small>regular season · ranked by 3-year Chip Equity</small></h2><div class="tscroll"><table>
-      <thead><tr><th class="l">Player</th><th title="3-year Chip Equity, regular season + playoffs">3-yr Chip Equity</th><th title="3-year offensive Chip Equity">Off</th><th title="3-year defensive Chip Equity">Def</th><th>MPG</th><th>PTS</th><th>REB</th><th>AST</th><th>TS%</th></tr></thead><tbody>${top3Rows(ro)}</tbody></table></div><p class="note">Players with 15+ minutes a game and a 3-year grade. The odds use the team's three biggest numbers, including players without a 3-year grade yet.</p></div>`; };
+    return `<div class="box"><h2><span class="dot" style="background:${col[x]}"></span>${esc(nm[x])} top performers <small>regular season · ranked by 1-year Chip Equity</small></h2><div class="tscroll"><table>
+      <thead><tr><th class="l">Player</th><th title="Chip Equity for that season">1-yr Chip Equity</th><th title="1-year offensive Chip Equity">Off</th><th title="1-year defensive Chip Equity">Def</th><th>MPG</th><th>PTS</th><th>REB</th><th>AST</th><th>TS%</th></tr></thead><tbody>${top3Rows(ro)}</tbody></table></div><p class="note">Players with 15+ minutes a game. This list is for reading only: the odds use a longer window, weighted by minutes.</p></div>`; };
   const headline = toss ? `Toss-up. Most likely: ${nm[likely.team]} in ${likely.games}` : `${nm[favSide]} favored. Most likely: ${nm[likely.team]} in ${likely.games}`;
   // what actually happened
   let actualHTML;
@@ -2511,11 +2516,11 @@ function renderLeaders(){
         // one row per player-season: a traded player's teams are combined (games summed, team = where he played most)
         const key = P.p[i]*64 + P.s[i], e = byKS.get(key);
         if (e){ e.gp += P.gp[i]; if (P.gp[i] > e.g1){ e.g1 = P.gp[i]; e.tm = AB(P.tm[i]); } }
-        else byKS.set(key, {k:P.p[i], v:rv.r, rv, sortv: Number.isFinite(rv[K]) ? rv[K] : -99, gp:P.gp[i], g1:P.gp[i], s:P.s[i], tm:AB(P.tm[i])});
+        else byKS.set(key, {k:P.p[i], v:rv.r, rv, sortv: Number.isFinite(rv[K]) ? rv[K] : -99, gp:P.gp[i], g1:P.gp[i], s:P.s[i], tm:seasonTm(P.p[i], P.s[i], P.t[i], AB(P.tm[i]))});
         continue; }
       if (P.gp[i]<min) continue;
       const v = rowVal(i,stat); if (Number.isNaN(v)) continue;
-      list.push({k:P.p[i], v, sortv: v, gp:P.gp[i], s:P.s[i], tm:AB(P.tm[i])}); }
+      list.push({k:P.p[i], v, sortv: v, gp:P.gp[i], s:P.s[i], tm:seasonTm(P.p[i], P.s[i], P.t[i], AB(P.tm[i]))}); }
     if (rwW){ pool = [...byKS.values()]; list = pool.filter(x => x.gp >= min); M.tieRank(pool, x => x.rv[K], "prk"); }
   } else {
     for (let k=0;k<rowsByPlayer.length;k++){ const rows = playerRows(k); if (!rows.length) continue; const a = agg(rows); if (a.gp<min) continue;
@@ -2538,7 +2543,7 @@ function renderLeaders(){
   const valCells = r => rwW ? `<td class="nw">${sb("r",pm(r.rv.r))}${bpl("r", r)}</td><td class="nw">${sb("o",pm(r.rv.o))}${bpl("o", r)}</td><td class="nw">${sb("d",pm(r.rv.d))}${bpl("d", r)}</td>` : `<td><strong>${fmt(r.v,f)}</strong></td>`;
   ldOut.innerHTML = `<div class="box"><h2>${esc(title)}${rwW && LD_SORT!=="r"?` · ranked by ${SORT_NAME[LD_SORT]}`:""} <small>${isC ? "regular season + playoffs" : typeName()}</small></h2><div class="tscroll"><table>
     <thead><tr><th>#</th><th class="l">Player</th><th class="l lx">Team</th><th class="l${m==="season"?" lx":""}">${m==="season"||m==="best"?(rwW?"Window":"Season"):"Years"}</th><th class="lx">GP</th>${rwW ? sth("r",esc(head))+sth("o","Off")+sth("d","Def") : `<th>${esc(head)}</th>`}</tr></thead>
-    <tbody>${list.map((r,i)=>`<tr><td>${r.pos}</td><td class="l"><div class="who">${m==="season" || m==="best" ? faceAt(r.k, r.s, "sm") : faceImg(r.k,"sm")}<span class="n">${pLink(r.k, esc(DATA.names[r.k]), m==="season" || m==="best" ? r.s : null)}</span>${(m==="season" || m==="best") && (!rwW || rwW === 1) ? trophyIf(r.k, r.s) : ""}</div></td>
+    <tbody>${list.map((r,i)=>`<tr><td>${r.pos}</td><td class="l"><div class="who">${m==="season" || m==="best" ? faceImgSeason(r.k, r.s, r.tm, "sm") : faceImg(r.k,"sm")}<span class="n">${pLink(r.k, esc(DATA.names[r.k]), m==="season" || m==="best" ? r.s : null)}</span>${(m==="season" || m==="best") && (!rwW || rwW === 1) ? trophyIf(r.k, r.s) : ""}</div></td>
       <td class="l lx"><div class="who">${tLink(r.tm, r.s, `${logoImg(r.tm, r.s)}${r.tm||""}`)}</div></td><td class="l${m==="season"?" lx":""}">${m==="season"||m==="best"?(rwW?rwSpan(r.s,rwW):S[r.s]):r.span}</td><td class="lx">${r.gp.toLocaleString()}</td>${valCells(r)}</tr>`).join("")}</tbody>
     </table></div><p class="note">${rwW ? "Click a column to rank by it." : "Click a column to sort."}</p>${rwW ? `<p class="mlink"><a href="#" data-method="windows">How it's calculated ›</a></p>` : ""}</div>`;
 }
@@ -2608,7 +2613,7 @@ function renderRoster(ab, s){
   const rows = pl.map(x => { const k = x[0], i = (rowsByPlayer[k] || []).find(j => P.s[j] === s && P.t[j] === TYPE), a = i != null ? agg([i]) : null;
     const tl = playerTeams(k, s, i != null ? AB(P.tm[i]) : ab), traded = tl.length > 1, gpHere = traded ? (tl.find(t => t[0] === ab) || [])[1] : null;
     const c = M.rwOf(k, s, 1), onN = netOf(x.slice(1)), offN = netOf(off(x));
-    return `<tr><td class="l"><div class="who">${faceAt(k, s, "sm")}<span class="n">${pLink(k, esc(DATA.names[k]), s)}</span></div></td>
+    return `<tr><td class="l"><div class="who">${faceImgSeason(k, s, ab, "sm")}<span class="n">${pLink(k, esc(DATA.names[k]), s)}</span></div></td>
       <td>${a ? (traded && gpHere ? gpHere : a.gp) : "–"}</td><td>${a ? fmt(val(a, "MPG"), 1) : "–"}${traded ? `<sup title="Season totals across all his ${S[s]} teams">†</sup>` : ""}</td><td>${a ? fmt(val(a, "PPG"), 1) : "–"}</td><td>${a ? fmt(val(a, "RPG"), 1) : "–"}</td><td>${a ? fmt(val(a, "APG"), 1) : "–"}</td><td>${a ? fmt(val(a, "TS"), "pct") : "–"}</td>
       <td><strong>${pm(c ? c.r : NaN)}</strong></td><td>${Math.round(x[1]).toLocaleString()}</td><td>${hp(onN)}</td><td>${hp(offN)}</td><td>${hp(onN - offN, 0, 1)}</td></tr>`; }).join("");
   tmOut.innerHTML = head + `
@@ -3385,7 +3390,7 @@ function renderHome(){
   let cand = [], W = 1;
   for (const w of [1, 3]){
     cand = []; const seen = new Set(); W = w;
-    for (let i=0;i<NP;i++){ if (P.s[i]!==s || P.t[i]!==0 || seen.has(P.p[i])) continue; seen.add(P.p[i]); const v = M.rwOf(P.p[i], s, w); if (v && P.gp[i] >= minGp) cand.push({rv:v, k:P.p[i], v:v.r, o:v.o, d:v.d, tm:AB(P.tm[i])}); }
+    for (let i=0;i<NP;i++){ if (P.s[i]!==s || P.t[i]!==0 || seen.has(P.p[i])) continue; seen.add(P.p[i]); const v = M.rwOf(P.p[i], s, w); if (v && P.gp[i] >= minGp) cand.push({rv:v, k:P.p[i], v:v.r, o:v.o, d:v.d, tm:seasonTm(P.p[i], s, 0, AB(P.tm[i]))}); }
     if (cand.length >= 5 || !(s === LATEST && INPROG)) break;
   }
   cand.sort((a,b)=>b.v-a.v);
