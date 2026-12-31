@@ -1496,17 +1496,28 @@ function psTraits(k, si){
   const potMin = si === LATEST && INPROG ? 60 : 200, pot = a => psTsa(a) >= potMin ? (75 * a.pts / a.pos) * ((a.pts / (2 * psTsa(a))) / lgTs) : NaN, pv = pot(mine);
   if (Number.isFinite(pv)){ const ts = 100 * mine.pts / (2 * psTsa(mine)), rel = ts - 100 * M.lgTS(si);
     add(off, "Scoring potency", pv, `${(75 * mine.pts / mine.pos).toFixed(1)} pts / 75 on ${ts.toFixed(1)}% TS (${rel >= 0 ? "+" : ""}${rel.toFixed(1)} vs league)`, poolPct(pool, pot, pv)); }
-  for (const t of BOXT){ const f = t.f, v = f(mine); add(off, t.lab, v, Number.isFinite(v) ? t.t(v) : "", poolPct(pool, f, v, t.low)); }
-  // shot diet from play-by-play + shot charts
   const pr = PTSETS[0].MAP.get(k * 64 + si);
+  for (const t of BOXT){ if (pr && t.lab === "Playmaking") continue; const f = t.f, v = f(mine); add(off, t.lab, v, Number.isFinite(v) ? t.t(v) : "", poolPct(pool, f, v, t.low)); }
+  // shot diet from play-by-play + shot charts
   if (pr){ const PC_ = PTSETS[0].PTC, pp = (PTSETS[0].SEASON.get(si) || []).filter(r => r[PC_.pos] >= psMin(si));
     const tot = r => r[PC_.rim_fga] + r[PC_.mid_fga] + r[PC_.three_fga] + r[PC_.transition_fga] + r[PC_.putback_fga];
     const hcp = r => r[PC_.rim_fga] + r[PC_.putback_fga] + r[PC_.mid_fga] + r[PC_.three_fga];   // half-court + putback shots (transition has no zone)
     const selfc = r => { const hc = r[PC_.rim_fga] + r[PC_.mid_fga] + r[PC_.three_fga]; return hc >= 150 ? 100 * (r[PC_.rim_self75] + r[PC_.mid_self75] + r[PC_.three_self75]) / (75 * hc / r[PC_.pos]) : NaN; };
     const trn = r => 75 * r[PC_.transition_fga] / r[PC_.pos];
+    // playmaking: assists per 75 weighted by the shot they create. Rim 1, three and transition 1/2, mid-range and the rest 1/4: about how much each
+    // goes with offensive plus-minus once a player's own scoring is accounted for (1996-97 to 2025-26; explains more of it than assists alone)
+    const as = (r, c) => PC_[c] == null ? 0 : 75 * (r[PC_[c]] || 0) / r[PC_.pos], rimA = r => as(r, "ast_rim"), thrA = r => as(r, "ast_three");
+    const play = r => rimA(r) + 0.5 * thrA(r) + 0.5 * as(r, "ast_transition") + 0.25 * (as(r, "ast_mid") + as(r, "ast_putback")), pv_ = play(pr);
+    add(off, "Playmaking", pv_, `${(75 * mine.ast / mine.pos).toFixed(1)} ast / 75, weighted by the shots they create`, poolPct(pp, play, pv_));
+    for (const [lab, f, t] of [["Rim assists", rimA, " half-court assists at the rim / 75"], ["3-point assists", thrA, " half-court assists on threes / 75"]]){ const v = f(pr), n = off.length; add(off, lab, v, v.toFixed(1) + t, poolPct(pp, f, v)); if (off.length > n) off[n].sub = true; }
     for (const [lab, f, t] of [["Self-creation", selfc, v => v.toFixed(0) + "% of half-court shots self-made"], ["Transition", trn, v => v.toFixed(1) + " transition shots / 75"]]){
       const v = f(pr); add(off, lab, v, Number.isFinite(v) ? t(v) : "", poolPct(pp, f, v)); }
   }
+  // chances created and hockey + free-throw assists: NBA.com tracking, 2013-14 on (loaded on first use)
+  const tk = TRK && TRK.get((k * 64 + si) * 2);
+  if (tk){ const tp = (TRKPOOL.get(si * 2) || []).filter(o => o.pos >= psMin(si));
+    for (const [lab, f, t] of [["Chances created", o => 75 * o.pot / o.p, " potential assists / 75, made or missed"], ["Hockey + FT assists", o => 75 * (o.sec + o.ft) / o.p, " / 75"]]){
+      const v = f(tk), n = off.length; add(off, lab, v, v.toFixed(1) + t, poolPct(tp, f, v)); if (off.length > n) off[n].sub = true; } }
   // Val: how much he shoots from each spot and how well, in one number
   { const V = psVal(k, si); for (const [id, lab, w] of [["ra", "Rim Val", "at the rim"], ["pt", "Paint (no RA) Val", "in the paint"], ["mid", "Mid Val", "from mid-range"], ["f3", "3P Val", "from three"], ["ft", "FT Val", "at the line"]])
       if (V[id]) off.push({lab, txt: `${V[id].m.toFixed(1)} of ${V[id].a.toFixed(1)} ${w} / 75 (${V[id].p.toFixed(0)}%)`, pc: V[id].pc}); }
@@ -1631,7 +1642,7 @@ function psCardSec(k, si){
 function psTraitSec(k, si){
   const {off, def} = psTraits(k, si);
   if (!off.length && !def.length) return `<p class="muted">No play-type data for ${S[si]}.</p>`;
-  const best = off.map(t => ({...t, side: "Offense"})).concat(def.map(t => ({...t, side: "Defense"}))).filter(t => !t.ce).sort((a, b) => b.pc - a.pc).slice(0, 3);
+  const best = off.map(t => ({...t, side: "Offense"})).concat(def.map(t => ({...t, side: "Defense"}))).filter(t => !t.ce && !t.sub).sort((a, b) => b.pc - a.pc).slice(0, 3);   // sub: parts of playmaking, so passing can't fill all three
   const tier = q => q >= 90 ? "Elite" : q >= 75 ? "Strong" : q >= 50 ? "Solid" : "Below average";
   const meter = (t, j) => `<div class="ps-m ps-r ${psTier(t.pc)}" style="--d:${j * 50}ms"><span class="ps-ml">${esc(t.lab)}</span><span class="ps-mq">${ord(t.pc)}</span><div class="ps-tr"><i style="--w:${t.pc}"></i></div><span class="ps-mv">${esc(t.txt)}</span></div>`;
   return `${best.length ? `<div class="ps-best">${best.map((t, j) => `<div class="ps-bc ps-r ${psTier(t.pc)}" style="--d:${j * 90}ms"><span class="ps-side">${t.side}</span><div class="ps-bq">${psCnt(t.pc, "int")}<sup>${ord(t.pc).replace(/^\d+/, "")}</sup></div><strong>${esc(t.lab)}</strong><span class="ps-bt">${tier(t.pc)} · ${esc(t.txt)}</span></div>`).join("")}</div>` : ""}
@@ -1639,13 +1650,13 @@ function psTraitSec(k, si){
       <div class="ps-panel ps-side-o"><h4><i></i>Offense</h4>${off.map(meter).join("") || `<p class="muted">No offensive data.</p>`}</div>
       <div class="ps-panel ps-side-d"><h4><i></i>Defense</h4>${def.map(meter).join("") || `<p class="muted">No defensive data.</p>`}</div>
     </div>
-    <p class="ps-foot">Percentiles among players with ${psMin(si).toLocaleString()}+ possessions in ${S[si]}. Scoring potency is points per 75 possessions weighted by true shooting relative to the league average. Val is his make percentage scaled by how often he shoots from there per 75 possessions: average volume keeps half of it, twice the average keeps two thirds. It needs 50 threes, 50 free throws, or 20 shots from the spot otherwise, and ranks him against players who have that many. Rim = restricted area, Paint (no RA) = the rest of the paint, mid = twos outside the paint. Shot types come from play-by-play and shot charts; matchup numbers from NBA.com tracking (2017-18 on).</p>`;
+    <p class="ps-foot">Percentiles among players with ${psMin(si).toLocaleString()}+ possessions in ${S[si]}. Scoring potency is points per 75 possessions weighted by true shooting relative to the league average. Playmaking counts an assist at the rim in full, on a three or in transition as half, and on anything else as a quarter: about how much each kind goes with good offense.${si >= TRK_FROM ? " Chances created are passes that led straight to a shot, and hockey assists the pass before the assist (NBA.com tracking, 2013-14 on)." : ""} Val is his make percentage scaled by how often he shoots from there per 75 possessions: average volume keeps half of it, twice the average keeps two thirds. It needs 50 threes, 50 free throws, or 20 shots from the spot otherwise, and ranks him against players who have that many. Rim = restricted area, Paint (no RA) = the rest of the paint, mid = twos outside the paint. Shot types come from play-by-play and shot charts; matchup numbers from NBA.com tracking (2017-18 on).</p>`;
 }
 function psDyn(k, si){
   return `<section class="ps-sec" id="ps-card"><header class="ps-h"><span class="ps-k">01</span><h3>The card</h3>
       <label class="ps-sel"><span class="sr">Season</span><select id="ps-season">${psSeasons(k).slice().reverse().map(s => `<option value="${s}"${s === si ? " selected" : ""}>${S[s]}</option>`).join("")}</select></label></header>
       ${psCardSec(k, si)}</section>
-    <section class="ps-sec"><header class="ps-h"><span class="ps-k">02</span><h3>Best traits <small>${S[si]} · offense and defense</small></h3></header>${psTraitSec(k, si)}</section>`;
+    <section class="ps-sec"><header class="ps-h"><span class="ps-k">02</span><h3>Best traits <small>${S[si]} · offense and defense</small></h3></header><div id="ps-traits">${psTraitSec(k, si)}</div></section>`;
 }
 function renderStory(k){
   const si = PLV.k === k && PLV.s != null && psSeasons(k).includes(PLV.s) ? PLV.s : psFocus(k);
@@ -1674,6 +1685,9 @@ function psBind(k){
   root.querySelectorAll("[data-pspart]").forEach(b => b.onclick = () => { PLV.part = b.dataset.pspart; root.querySelectorAll("[data-pspart]").forEach(x => x.setAttribute("aria-pressed", x === b)); psChart(k, true); });
   root.querySelector(".ps-cue").onclick = e => { e.preventDefault(); const t = document.getElementById("ps-card"); if (t) window.scrollTo({top: t.getBoundingClientRect().top + scrollY - 70, behavior: "smooth"}); };
   psBind2(k); psModeBind(root, () => renderStory(k)); psObserve(root); psChart(k, false); psHeroFx(); psDeepBind(k, PLV.s);
+  // the tracking stats in Best traits: once tracking.json is in, redraw just the two meter panels
+  if (!TRK && !TRK_ERR && PLV.s >= TRK_FROM){ const s = PLV.s; loadTrk().then(() => { const old = document.querySelector("#ps-traits .ps-split"); if (!TRK || !old || PLV.k !== k || PLV.s !== s) return;
+    const d = document.createElement("div"); d.innerHTML = psTraitSec(k, s); const nw = d.querySelector(".ps-split"); if (nw) old.innerHTML = nw.innerHTML; }); }
 }
 function psBind2(k){ const sel = document.getElementById("ps-season"); if (sel) sel.onchange = () => { PLV.s = +sel.value; const y = scrollY; renderStory(k); window.scrollTo(0, y); }; }
 /* reveal on scroll: fade/rise, count-ups, meters, ring */
