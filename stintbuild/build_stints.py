@@ -154,7 +154,7 @@ def lineup(ev, team):
 
 def game_stints(poss, gid, season, stype, date, H, A):
     rows, cur = [], None
-    hs = as_ = 0; skipped = 0
+    hs = as_ = 0; skipped = 0; owed = {"home": 0, "away": 0}
     for p in poss:
         if not p.events: continue
         off = getattr(p, "offense_team_id", None)
@@ -165,9 +165,12 @@ def game_stints(poss, gid, season, stype, date, H, A):
             pts = event_points(ev)
             if hl is None or al is None:
                 skipped += 1
-                if pts:
+                if pts:                 # scored while a substitution is half logged (four players listed): goes to the lineup before it
+                    sd = "home" if ev.team_id == H else "away" if ev.team_id == A else None
                     if ev.team_id == H: hs += pts
                     elif ev.team_id == A: as_ += pts
+                    if sd and cur is not None and cur["period"] == per: cur[f"{sd}_pts"] += pts
+                    elif sd: owed[sd] += pts        # nobody on yet this period: to the first lineup that is
                 continue
             key = (per, hl, al)
             if cur is None or cur["key"] != key:
@@ -179,8 +182,9 @@ def game_stints(poss, gid, season, stype, date, H, A):
                     t = float(720 if per <= 4 else 300)
                 cur = dict(key=key, game_id=gid, season=season, season_type=stype, game_date=date, period=per,
                            start_sec=t, end_sec=0.0, home_team=H, away_team=A, home_players=hl, away_players=al,
-                           home_poss=0, away_poss=0, home_pts=0, away_pts=0, start_margin=hs - as_,
+                           home_poss=0, away_poss=0, home_pts=owed["home"], away_pts=owed["away"], start_margin=hs - as_ - owed["home"] + owed["away"],
                            **{f"{sd}_{c}": 0 for sd in ("home", "away") for c in FAC})   # extra keys; COLS leaves them out of the stints file
+                owed = {"home": 0, "away": 0}
             if first and not (type(ev).__name__.endswith(("StartOfPeriod", "Substitution")) and ev.seconds_remaining >= (720 if per <= 4 else 300) and len(p.events) > 1):
                 # (a period's first possession belongs to the lineup that opens it, not to one being swapped out at the break)
                 if off == H: cur["home_poss"] += 1
