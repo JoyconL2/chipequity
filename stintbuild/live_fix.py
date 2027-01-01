@@ -12,14 +12,40 @@ box_from_live.py):
 - each period opens with its "period start" record: a play logged at the same clock but before it (a 2026-27 game had
   a violation at 12:00 ahead of the start) made pbpstats treat that play as the period start and crash the game; a
   violation logged between the period start and the first play is dropped (no score or possession, and pbpstats can't
-  place it)."""
+  place it).
+- the "possession" tag of records that aren't plays (substitutions, timeouts, period / game ends...) follows the plays
+  around them. Since 2025-26, substitutions made at a quarter break carry the team that had the ball when the last
+  quarter ended, which pbpstats read as an extra zero-second possession; and the "game end" record carries no team,
+  which gave both teams a defensive possession."""
 import re
+from itertools import groupby
 _CLK = re.compile(r"PT(\d+)M([\d.]+)S")
 
 
 def _secs(c):
     m = _CLK.match(c or ""); return float(m.group(1)) * 60 + float(m.group(2)) if m else None
 SHOTS = {"2pt", "3pt", "freethrow"}
+PLAYS = SHOTS | {"heave", "rebound", "turnover", "steal", "block", "foul", "jumpball", "violation"}
+
+
+def possession_tags(actions):
+    """Within each period, a stretch of records with the same possession tag and no play in it takes the tag of the plays
+    before it (at the start of a period: after it). A period's opening 0 (nobody has the ball yet) is left alone."""
+    for _, g in groupby(actions, key=lambda a: a.get("period")):
+        runs = []                                       # [team, records]
+        for a in g:
+            t = a.get("possession") or 0
+            if runs and (t == runs[-1][0] or not t): runs[-1][1].append(a)
+            else: runs.append([t, [a]])
+        play = [any(a.get("actionType") in PLAYS for a in r) for _, r in runs]
+        for i, (t, r) in enumerate(runs):
+            if not t: continue
+            if not play[i]:
+                j = next((k for k in range(i - 1, -1, -1) if play[k] and runs[k][0]), None)
+                if j is None: j = next((k for k in range(i + 1, len(runs)) if play[k]), i)
+                t = runs[j][0]
+            for a in r: a["possession"] = t
+    return actions
 
 
 def fix(actions):
@@ -51,4 +77,4 @@ def fix(actions):
             dropped += 1; continue
         if a.get("actionType") in SHOTS and a.get("actionNumber") is not None: seen.add(a["actionNumber"])
         out.append(a)
-    return out, dropped
+    return possession_tags(out), dropped

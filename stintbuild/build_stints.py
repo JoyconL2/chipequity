@@ -19,6 +19,24 @@ COLS = ["game_id", "season", "season_type", "game_date", "period", "start_sec", 
 STATS = {"filled": 0}
 
 
+# quarters and overtimes where one player was on the floor throughout without a single play in the log, so only four of the
+# five who started it can be read. The fifth is the one player whose minutes make every teammate's official total add up
+# (1996-97's comes from the lineup Miami started in the nine games around it). Same layout as pbpstats' own overrides file.
+STARTERS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "period_starters.json")
+
+
+def add_overrides(d):
+    """put the known starters where pbpstats looks for them (d = a game's temporary folder)"""
+    os.makedirs(f"{d}/overrides", exist_ok=True); shutil.copy(STARTERS, f"{d}/overrides/missing_period_starters.json")
+
+
+def drop_blank_rows(headers, rows):
+    """records with nothing in them: a substitution missing a player, or a period that starts and has no plays"""
+    ti, pi, p1, p2 = (headers.index(c) for c in ("EVENTMSGTYPE", "PERIOD", "PLAYER1_ID", "PLAYER2_ID"))
+    played = {r[pi] for r in rows if r[ti] not in (12, 13)}
+    return [r for r in rows if r[pi] in played and not (r[ti] == 8 and not (r[p1] and r[p2]))]
+
+
 # ---- offline period-starter fallback (the library would call the dead stats.nba.com boxscore) ----
 from pbpstats.data_loader.nba_enhanced_pbp_loader import NbaEnhancedPbpLoader
 from pbpstats.data_loader.nba_possession_loader import NbaPossessionLoader
@@ -57,7 +75,9 @@ def _set_period_start_items(self):
         first_in = _period_players(sop)
         teams = set(found) | set(prev)
         fixed = {}
+        known = json.load(open(STARTERS)).get(str(sop.game_id), {}).get(str(sop.period), {})
         for t in teams:
+            if str(t) in known: fixed[t] = list(known[str(t)]); continue
             f = [p for p in found.get(t, []) if p not in first_in]
             pv = list(prev.get(t, []))
             if len(f) > 5:                       # keep those also on the floor at the end of last period first
@@ -161,7 +181,8 @@ def game_stints(poss, gid, season, stype, date, H, A):
                            start_sec=t, end_sec=0.0, home_team=H, away_team=A, home_players=hl, away_players=al,
                            home_poss=0, away_poss=0, home_pts=0, away_pts=0, start_margin=hs - as_,
                            **{f"{sd}_{c}": 0 for sd in ("home", "away") for c in FAC})   # extra keys; COLS leaves them out of the stints file
-            if first:
+            if first and not (type(ev).__name__.endswith(("StartOfPeriod", "Substitution")) and ev.seconds_remaining >= (720 if per <= 4 else 300) and len(p.events) > 1):
+                # (a period's first possession belongs to the lineup that opens it, not to one being swapped out at the break)
                 if off == H: cur["home_poss"] += 1
                 elif off == A: cur["away_poss"] += 1
                 first = False; pcur = cur
@@ -215,8 +236,8 @@ def work(args):
     gid, headers, rowset, season, stype, date = args
     d = tempfile.mkdtemp(prefix="pbp_")
     try:
-        rowset = add_period_markers(headers, rowset)
-        os.makedirs(f"{d}/pbp"); os.makedirs(f"{d}/game_details")
+        rowset = add_period_markers(headers, drop_blank_rows(headers, rowset))
+        os.makedirs(f"{d}/pbp"); os.makedirs(f"{d}/game_details"); add_overrides(d)
         json.dump({"resultSets": [{"name": "PlayByPlay", "headers": headers, "rowSet": rowset}]}, open(f"{d}/pbp/stats_{gid}.json", "w"))
         for side in ("home", "away"):
             json.dump(EMPTY_SHOTS, open(f"{d}/game_details/stats_{side}_shots_{gid}.json", "w"))

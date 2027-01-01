@@ -1,5 +1,6 @@
 name: po26 logs
 on: { push: { branches: [po26-logs] } }
+permissions: { contents: write }
 jobs:
   get:
     runs-on: ubuntu-latest
@@ -7,7 +8,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -q requests
+      - run: pip install -q numpy pandas scipy requests && python update/setup_pbp.py
       - run: |
           cat > /tmp/g.py <<'P'
           import sys, os, json
@@ -21,5 +22,9 @@ jobs:
           print(n, "games")
           P
           python /tmp/g.py
-      - uses: actions/upload-artifact@v4
-        with: { name: po26, path: out }
+      - run: |
+          cd stintbuild
+          python build_live_json.py ../out 2025-26 po ../po26_st.csv /tmp/bg.csv
+          python box_from_live.py ../out 2025-26 po ../po26_box.csv
+          cd .. && git config user.name kevaughn && git config user.email 65196658+JoyconL2@users.noreply.github.com
+          git add po26_st.csv po26_box.csv && git commit -qm "2025-26 playoff stints" && git push -q

@@ -42,8 +42,8 @@ def work(args):
     d = tempfile.mkdtemp(prefix="box_")
     try:
         rowset = fix_franchise_ids(headers, rowset)
-        rowset = B.add_period_markers(headers, rowset)
-        os.makedirs(f"{d}/pbp"); os.makedirs(f"{d}/game_details")
+        rowset = B.add_period_markers(headers, B.drop_blank_rows(headers, rowset))
+        os.makedirs(f"{d}/pbp"); os.makedirs(f"{d}/game_details"); B.add_overrides(d)
         json.dump({"resultSets": [{"name": "PlayByPlay", "headers": headers, "rowSet": rowset}]}, open(f"{d}/pbp/stats_{gid}.json", "w"))
         json.dump({"resultSets": [{"name": "Shot_Chart_Detail", "headers": sh_headers, "rowSet": sh_rows}]}, open(f"{d}/game_details/stats_home_shots_{gid}.json", "w"))
         json.dump(B.EMPTY_SHOTS, open(f"{d}/game_details/stats_away_shots_{gid}.json", "w"))
@@ -55,7 +55,7 @@ def work(args):
             json.dump({"resultSets": [{"name": "PlayByPlay", "headers": headers, "rowSet": drop_orphan_rebounds(headers, rowset)}]}, open(f"{d}/pbp/stats_{gid}.json", "w"))
             poss = parse()
         tot = defaultdict(float)
-        for s in poss.player_stats:
+        for s in (s for p in poss.items for ev in p.events for s in event_stats(ev)):
             if SKIP.match(s["stat_key"]): continue
             tot[(s["player_id"], s["team_id"], s["stat_key"])] += s["stat_value"]
         return gid, dict(tot), None
@@ -63,6 +63,13 @@ def work(args):
         return gid, {}, f"{type(e).__name__}: {str(e)[:120]}"
     finally:
         shutil.rmtree(d, ignore_errors=True)
+
+
+def event_stats(ev):
+    """a play's box stats. A few old records can't be read (1990s illegal-defense calls have no team, a free throw has no
+    foul before it...): those count only the time and possession on the floor, instead of the whole game being lost"""
+    try: return list(ev.event_stats)
+    except (KeyError, AttributeError): return list(ev.base_stats)
 
 
 def conv(v):
