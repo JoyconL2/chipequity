@@ -1,5 +1,5 @@
 name: d27 test
-on: { push: { branches: [po26-logs], paths: [d27.py] } }
+on: { push: { branches: [po26-logs], paths: [s21run.py] } }
 permissions: { contents: write }
 jobs:
   fit:
@@ -15,9 +15,9 @@ jobs:
       - run: pip install -q numpy pandas scipy requests && cd m && python update/setup_pbp.py
       - uses: actions/cache/restore@v4
         with: { path: live, key: live-none, restore-keys: live- }
-      - run: mv live m/live && python -W ignore b/d27.py
+      - run: mv live m/live && python -W ignore b/s21run.py
       - if: always()
         run: |
-          tar cJf b/o27.tar.xz o27 && cd b
+          cp o21.tar.xz b/ && cd b
           git config user.name kevaughn && git config user.email 65196658+JoyconL2@users.noreply.github.com
-          git add o27.tar.xz && git commit -qm "Season fits" && git push -q
+          git add o21.tar.xz && git commit -qm "Season fits" && git push -q
