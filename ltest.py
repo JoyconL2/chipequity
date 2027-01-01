@@ -4,7 +4,7 @@ held-out games are in none of them; no playoffs of that season, no 3-point luck 
 scored on lineups in (a) the held-out games, (b) that season's playoffs, (c) next regular season.
 usage: steady.py <repo> <season> <raw dir> <out dir> [variants]"""
 import sys, os, glob, json, shutil, subprocess, pickle, numpy as np, pandas as pd
-R, S, RAW, OUT = sys.argv[1:5]; VAR = ["now", "mix", "donly", "dplus"]
+R, S, RAW, OUT = sys.argv[1:5]; VAR = ["x1", "x0.5", "x0.25", "x0.125", "nobox"]
 R, RAW, OUT = map(os.path.abspath, (R, RAW, OUT)); os.makedirs(OUT, exist_ok=True); sys.path[:0] = [R + "/update", R + "/stintbuild", R]; os.chdir(R)
 import run as U, rapm_engine as E
 ALL = [f"{y}-{str(y + 1)[-2:]}" for y in range(1996, 2026)]; I = ALL.index(S); USE = ALL[I - 2:I + 1]; PY = sys.executable; BS = [0.4]; REP = -1.5
@@ -31,7 +31,7 @@ from dvar import patch
 for n in ("box_prior", "box_prior1"): x = patch(open(f"cepm/{n}.py").read()); assert "def dfit(" in x; open(f"cepm/{n}.py", "w").write(x)
 SRC = open("load/chip_build.py").read(); SRC = SRC[:SRC.index("MINP = {2")]
 for var in VAR:
-    tr = {0, 1, 2, 3}; os.environ["D_VAR"] = var
+    tr = {0, 1, 2, 3}; os.environ["D_VAR"] = "now"; LM = 1.0 if var == "nobox" else float(var[1:])
     [os.remove(f) for f in glob.glob("stints/*.csv") + glob.glob("rapm_out/stints_*.pkl")]; U.BASE = R + "/base"; U.restore_base(); [os.remove(f) for f in glob.glob("stints/*.csv")]; shutil.copy("site/data_base.json", "site/data.json")
     l = pd.read_csv("base/luck3/delta.csv.xz", dtype={"w": str}); l[l.window_end != S].to_csv("load/luck3.csv", index=False)
     for s in USE[:2]:
@@ -39,7 +39,8 @@ for var in VAR:
     cur[cur.g.map(GRP).isin(tr)].drop(columns="g").to_csv(f"stints/stints_{S}_rs.csv", index=False)
     for s in ("box_prior", "split_priors", "box_prior1"): sh([PY, s + ".py"], "cepm", {"ONLY_END": S} if s != "split_priors" else {})
     for w in (1, 3):
-        lam = pd.read_csv(f"cepm/disp{w}.csv").query("window_end == @S")["lambda"].iloc[0]
+        lam = pd.read_csv(f"cepm/disp{w}.csv").query("window_end == @S")["lambda"].iloc[0] * LM
+        if var == "nobox": z = pd.read_csv(f"cepm/prior_w{w}.csv"); z[["prior_o", "prior_d"]] = 0.0; z.to_csv(f"cepm/prior_w{w}.csv", index=False)
         sh([PY, "../rapm_engine.py", "../stints/stints_*.csv", "--cache", "../rapm_out/stints_all.pkl", "--window", str(w), "--prior", f"prior_w{w}.csv", "--lam", str(lam), "--min-poss", "250", "--decay", "1", "--only-end", S, "--out", f"new_disp{w}.csv"], "cepm"); U.merge_rows(f"cepm/disp{w}.csv", f"cepm/new_disp{w}.csv", S, "window_end")
     f = pd.read_pickle("rapm_out/stints_all.pkl"); f[f.season == S].to_pickle("rapm_out/stints_cur.pkl"); del f
     for n in ("margin_attr_od", "tm_sums", "comp_share", "def_share"):

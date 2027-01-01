@@ -1,5 +1,5 @@
-name: defense box test
-on: { push: { branches: [po26-logs], paths: [dtest.py] } }
+name: lineup share test
+on: { push: { branches: [po26-logs], paths: [ltest.py] } }
 permissions: { contents: write }
 jobs:
   fit:
@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -q numpy pandas scipy requests && python -W ignore dtest.py . ${{ matrix.s }} /tmp /tmp/out
+      - run: pip install -q numpy pandas scipy requests && python -W ignore ltest.py . ${{ matrix.s }} /tmp /tmp/out
       - uses: actions/upload-artifact@v4
         with: { name: "d-${{ matrix.s }}", path: /tmp/out }
   gather:
@@ -22,8 +22,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { path: dt, pattern: d-*, merge-multiple: true }
+        with: { path: lt, pattern: d-*, merge-multiple: true }
       - run: |
-          tar cJf dt.tar.xz dt && rm -rf dt
+          tar cJf lt.tar.xz lt && rm -rf lt
           git config user.name kevaughn && git config user.email 65196658+JoyconL2@users.noreply.github.com
-          git add dt.tar.xz && git commit -qm "Defense box results" && git push -q
+          git add lt.tar.xz && git commit -qm "Lineup share results" && git push -q
