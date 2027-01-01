@@ -1,0 +1,33 @@
+name: refit history
+on: { push: { branches: [po26-logs], paths: [refit_job.py] } }
+permissions: { contents: write }
+jobs:
+  fit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: { s: ["1996-97", "1997-98", "1998-99", "1999-00", "2000-01", "2001-02", "2002-03", "2003-04", "2004-05", "2005-06", "2006-07", "2007-08", "2008-09", "2009-10", "2010-11", "2011-12", "2012-13", "2013-14", "2014-15", "2015-16", "2016-17", "2017-18", "2018-19", "2019-20", "2020-21", "2021-22", "2022-23", "2023-24", "ddec1990", "ddec2000", "ddec2010"] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy pandas scipy requests
+      - run: |
+          git fetch -q --depth 1 origin 2ca4ea7d9d480ff09b6ada0721bf5f5e32c1664c
+          mkdir /tmp/old && git archive 2ca4ea7d9d480ff09b6ada0721bf5f5e32c1664c base | tar x -C /tmp/old
+          python refit_job.py . /tmp/old/base ${{ matrix.s }} /tmp/out
+      - uses: actions/upload-artifact@v4
+        with: { name: "fit-${{ matrix.s }}", path: /tmp/out }
+  gather:
+    needs: fit
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: fits, pattern: fit-*, merge-multiple: true }
+      - run: |
+          tar cJf fits.tar.xz fits && rm -rf fits && ls -la fits.tar.xz
+          git config user.name kevaughn && git config user.email 65196658+JoyconL2@users.noreply.github.com
+          git add fits.tar.xz && git commit -qm "Refit results" && git push -q
