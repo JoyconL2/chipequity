@@ -1,0 +1,33 @@
+name: steadiness test
+on: { push: { branches: [po26-logs], paths: [steady.py] } }
+permissions: { contents: write }
+jobs:
+  fit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix: { s: ["1998-99", "1999-00", "2000-01", "2001-02", "2002-03", "2003-04", "2004-05", "2005-06", "2006-07", "2007-08", "2008-09", "2009-10", "2010-11", "2011-12", "2012-13", "2013-14", "2014-15", "2015-16", "2016-17", "2017-18", "2018-19", "2019-20", "2020-21", "2021-22", "2022-23", "2023-24", "2024-25", "2025-26"] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy pandas scipy requests && python update/setup_pbp.py
+      - run: |
+          mkdir -p /tmp/raw && cd /tmp/raw; Y=$(echo "${{ matrix.s }}" | cut -c1-4); [ $Y = 2025 ] && F=cdnnba_2025 || F="nbastats_$Y shotdetail_$Y"
+          for f in $F; do curl -sfL --retry 4 -o $f.tar.xz https://github.com/shufinskiy/nba_data/raw/main/datasets/$f.tar.xz; tar xJf $f.tar.xz; done
+          cd $GITHUB_WORKSPACE && python -W ignore steady.py . ${{ matrix.s }} /tmp/raw /tmp/out
+      - uses: actions/upload-artifact@v4
+        with: { name: "sd-${{ matrix.s }}", path: /tmp/out }
+  gather:
+    needs: fit
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: sd, pattern: sd-*, merge-multiple: true }
+      - run: |
+          tar cJf sd.tar.xz sd && rm -rf sd
+          git config user.name kevaughn && git config user.email 65196658+JoyconL2@users.noreply.github.com
+          git add sd.tar.xz && git commit -qm "Steadiness results" && git push -q
