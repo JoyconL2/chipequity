@@ -4,6 +4,7 @@ import sys, os, json, shutil, tempfile, time
 from multiprocessing import Pool
 import pandas as pd
 import build_stints as B
+from live_fix import fix
 from pbpstats.client import Client
 
 LIST_COLS = {"qualifiers", "personIdsFilter"}
@@ -27,7 +28,7 @@ def work(args):
     gid, actions, season, stype, date = args
     d = tempfile.mkdtemp(prefix="live_")
     try:
-        os.makedirs(f"{d}/pbp")
+        os.makedirs(f"{d}/pbp"); B.add_overrides(d)
         json.dump({"game": {"gameId": gid, "actions": actions}}, open(f"{d}/pbp/live_{gid}.json", "w"))
         H = A = None; ph = pa = 0
         for a in actions:
@@ -57,6 +58,7 @@ def main():
         for row in gdf.itertuples(index=False, name=None):
             a = {k: conv(k, v) for k, v in zip(cols, row) if k != "gameId"}
             acts.append({k: v for k, v in a.items() if v is not None})
+        acts, _ = fix(acts)
         date = ""
         t = gdf.timeActual.iloc[0]
         if t:   # UTC tip-off -> US date (games tip 7pm-10:30pm ET = next-day UTC for late games)

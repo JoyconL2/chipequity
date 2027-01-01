@@ -74,7 +74,7 @@ that shows it: leaderboards, player and team pages, playoff odds, team projectio
 
 ## Results (as of Dec 2026)
 
-- Stints: about 36,600 games parsed through 2025-26; 99.9% match the real final score. About 1.2 million stints. The 2026-27 season is added daily.
+- Stints: 37,986 games, every regular-season and playoff game from 1996-97 through 2025-26, and about 1.7 million stints. Checked on the 1st of every month (`update/validate.py`): five players a side, clock, running score, possessions, team records, player minutes, and this season's final scores against NBA.com. The 2026-27 season is added daily.
 - Box component alone explains about 51% of 3-year RAPM out of sample.
 - Next-season team net rating (863 team-seasons, 1997-98 to 2025-26): Chip Equity misses by 2.99 points per 100 (3.00 on 2012-13 onward, fit only on earlier seasons). For scale: every team average 5.22, last season's net rating 4.14, players' raw on-court net 3.66; the season-to-season sampling noise alone is about 1.64.
 - Title odds before each postseason (`pomodel/champions.py`; real bracket, regular-season inputs, the series model's weights): the champion was the top pick 14 times in 30, in the top three 24, top five 27, top six 30 (weights set on all 30 years).
