@@ -24,3 +24,10 @@ def test_records_without_a_play_follow_the_plays():
 def test_opening_zero_and_real_plays_are_untouched():
     g = [act("period", "PT12M00.00S", 0, "start", period=1), act("jumpball", "PT11M58.00S", A, period=1), act("2pt", "PT11M40.00S", H, period=1)]
     assert [a["possession"] for a in possession_tags(copy.deepcopy(g))] == [0, A, H]
+
+
+def test_a_game_corrected_after_download_is_noticed(tmp_path):
+    import json, os, sys
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "update")); import fetch_season as F
+    f = tmp_path / "g.json"; f.write_text(json.dumps({"game": {"actions": [{"scoreHome": "2", "scoreAway": "0"}, {"scoreHome": "119", "scoreAway": "128"}]}}))
+    assert F.stale(str(f), {"hp": 120, "ap": 128}) and not F.stale(str(f), {"hp": 119, "ap": 128}) and not F.stale(str(tmp_path / "none.json"), {"hp": 1, "ap": 0})

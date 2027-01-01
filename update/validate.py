@@ -87,7 +87,7 @@ def check_scores(d, G):
     """this season: every finished game is in, with NBA.com's own final score"""
     g = d.groupby("game_id")[["home_pts", "away_pts"]].sum(); G = G.set_index("gid"); no = [x for x in G.index if x not in g.index]
     j = G.join(g, how="inner"); bad = list(j.index[(j.hp != j.home_pts) | (j.ap != j.away_pts)])
-    return {"every finished game is in": (not no, f"{len(g)} of {len(G)} {no[:5]}"), "final scores match NBA.com": (not bad, f"{len(bad)} differ {bad[:5]}")}
+    return {"every finished game is in": (not no, f"{len(g)} of {len(G)} {no[:5]}"), "final scores match NBA.com": (not bad, f"{len(bad)} differ " + ", ".join(f"{x} ({j.home_pts[x]}-{j.away_pts[x]} in our data, {j.hp[x]}-{j.ap[x]} official)" for x in bad[:5]))}
 
 
 def main():

@@ -98,6 +98,14 @@ def games_from_ids(season):
     return out
 
 
+def stale(path, g):
+    """a saved play-by-play whose last score isn't the official one: NBA.com corrected the game after it was downloaded"""
+    try: A = json.load(open(path))["game"]["actions"]
+    except (OSError, ValueError, KeyError): return False
+    sc = [tuple(int(a.get(k) or 0) for k in ("scoreHome", "scoreAway")) for a in A]
+    return bool(sc and g["hp"] + g["ap"] > 0) and max(sc) != (g["hp"], g["ap"])
+
+
 def main():
     out = sys.argv[1]
     url = f"{CDN}/staticData/scheduleLeagueV2.json"
@@ -143,10 +151,17 @@ def main():
     def one(g):
         p = os.path.join(d, f"pbp_{g['stype']}", f"{g['gid']}.json"); b = os.path.join(d, "box", f"{g['gid']}.json")
         ok = True
+        if stale(p, g):                                  # download both files again; keep the old ones if that fails
+            print(f"{g['gid']}: score corrected by NBA.com since it was downloaded, downloading it again", flush=True)
+            for q in (p, b):
+                if os.path.exists(q): os.replace(q, q + ".old")
         for path, url in ((p, f"{CDN}/liveData/playbyplay/playbyplay_{g['gid']}.json"), (b, f"{CDN}/liveData/boxscore/boxscore_{g['gid']}.json")):
             if os.path.exists(path) and os.path.getsize(path) > 1000: continue
             j = get(url)
-            if j is None: ok = False; continue
+            if j is None:
+                if os.path.exists(path + ".old"): os.replace(path + ".old", path)
+                else: ok = False
+                continue
             with open(path + ".tmp", "w") as f: json.dump(j, f)
             os.replace(path + ".tmp", path)
         return g["gid"], ok
