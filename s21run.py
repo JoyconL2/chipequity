@@ -1,4 +1,4 @@
-# rerun with the final scale
+# one lead on each end
 import os,sys,subprocess,shutil,tarfile
 os.chdir("m");subprocess.run(["tar","xJf","../b/s21.tar.xz"],check=True)
 r=subprocess.run([sys.executable,"update/run.py","--skip-fetch"],capture_output=True,text=True);print(r.returncode,r.stdout[-6000:],r.stderr[-3000:])

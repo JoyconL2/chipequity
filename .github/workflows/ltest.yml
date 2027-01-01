@@ -1,13 +1,10 @@
-name: credit review
-on: { push: { branches: [po26-logs], paths: [rvrun.py] } }
+name: full build test
+on: { push: { branches: [po26-logs], paths: [s21run.py] } }
 permissions: { contents: write }
 jobs:
   fit:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix: { v: ["rating", "one", "70", "50", "532", "even", "po50"] }
     steps:
       - uses: actions/checkout@v4
         with: { path: b }
@@ -18,18 +15,9 @@ jobs:
       - run: pip install -q numpy pandas scipy requests && cd m && python update/setup_pbp.py
       - uses: actions/cache/restore@v4
         with: { path: live, key: live-none, restore-keys: live- }
-      - run: mv live m/live && python -W ignore b/rvrun.py ${{ matrix.v }}
-      - uses: actions/upload-artifact@v4
-        with: { name: "d-${{ matrix.v }}", path: out }
-  gather:
-    needs: fit
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { path: rvout, pattern: d-*, merge-multiple: true }
-      - run: |
-          tar cf rvout.tar rvout && rm -rf rvout
+      - run: mv live m/live && python -W ignore b/s21run.py
+      - if: always()
+        run: |
+          cp o21.tar.xz b/ && cd b
           git config user.name kevaughn && git config user.email 65196658+JoyconL2@users.noreply.github.com
-          git add rvout.tar && git commit -qm "Review results" && git push -q
+          git add o21.tar.xz && git commit -qm "Season fits" && git push -q
