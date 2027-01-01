@@ -1,0 +1,25 @@
+name: po26 logs
+on: { push: { branches: [po26-logs] } }
+jobs:
+  get:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q requests
+      - run: |
+          cat > /tmp/g.py <<'P'
+          import sys, os, json
+          sys.path.insert(0, "update"); sys.argv = ["x", "/tmp/live", "2025-26"]
+          import fetch_season as F
+          os.makedirs("out", exist_ok=True); n = 0
+          for g in [204,205,206,207,214,224,234,235,236,301,302,303,304,311,312,313,314,315,316,317,401,402,403,404,405]:
+              i = f"0042500{g}"; j = F.get(f"{F.CDN}/liveData/playbyplay/playbyplay_{i}.json")
+              if j: json.dump(j, open(f"out/playbyplay_{i}.json", "w")); n += 1
+              else: print("no", i, F.STATUS)
+          print(n, "games")
+          P
+          python /tmp/g.py
+      - uses: actions/upload-artifact@v4
+        with: { name: po26, path: out }
