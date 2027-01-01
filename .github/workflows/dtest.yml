@@ -1,0 +1,29 @@
+name: defense box test
+on: { push: { branches: [po26-logs], paths: [dtest.py] } }
+permissions: { contents: write }
+jobs:
+  fit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: { s: ["1998-99", "1999-00", "2000-01", "2001-02", "2002-03", "2003-04", "2004-05", "2005-06", "2006-07", "2007-08", "2008-09", "2009-10", "2010-11", "2011-12", "2012-13", "2013-14", "2014-15", "2015-16", "2016-17", "2017-18", "2018-19", "2019-20", "2020-21", "2021-22", "2022-23", "2023-24", "2024-25", "2025-26"] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy pandas scipy requests && python -W ignore dtest.py . ${{ matrix.s }} /tmp /tmp/out
+      - uses: actions/upload-artifact@v4
+        with: { name: "d-${{ matrix.s }}", path: /tmp/out }
+  gather:
+    needs: fit
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dt, pattern: d-*, merge-multiple: true }
+      - run: |
+          tar cJf dt.tar.xz dt && rm -rf dt
+          git config user.name kevaughn && git config user.email 65196658+JoyconL2@users.noreply.github.com
+          git add dt.tar.xz && git commit -qm "Defense box results" && git push -q
