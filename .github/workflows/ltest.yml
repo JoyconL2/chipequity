@@ -1,29 +1,23 @@
-name: lineup share test
-on: { push: { branches: [po26-logs], paths: [ltest.py] } }
+name: d27 test
+on: { push: { branches: [po26-logs], paths: [d27.py] } }
 permissions: { contents: write }
 jobs:
   fit:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix: { s: ["1998-99", "1999-00", "2000-01", "2001-02", "2002-03", "2003-04", "2004-05", "2005-06", "2006-07", "2007-08", "2008-09", "2009-10", "2010-11", "2011-12", "2012-13", "2013-14", "2014-15", "2015-16", "2016-17", "2017-18", "2018-19", "2019-20", "2020-21", "2021-22", "2022-23", "2023-24", "2024-25", "2025-26"] }
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with: { path: b }
+      - uses: actions/checkout@v4
+        with: { ref: main, path: m }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -q numpy pandas scipy requests && python -W ignore ltest.py . ${{ matrix.s }} /tmp /tmp/out
-      - uses: actions/upload-artifact@v4
-        with: { name: "d-${{ matrix.s }}", path: /tmp/out }
-  gather:
-    needs: fit
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { path: lt, pattern: d-*, merge-multiple: true }
-      - run: |
-          tar cJf lt.tar.xz lt && rm -rf lt
+      - run: pip install -q numpy pandas scipy requests && cd m && python update/setup_pbp.py
+      - uses: actions/cache/restore@v4
+        with: { path: live, key: live-none, restore-keys: live- }
+      - run: mv live m/live && python -W ignore b/d27.py
+      - if: always()
+        run: |
+          tar cJf b/o27.tar.xz o27 && cd b
           git config user.name kevaughn && git config user.email 65196658+JoyconL2@users.noreply.github.com
-          git add lt.tar.xz && git commit -qm "Lineup share results" && git push -q
+          git add o27.tar.xz && git commit -qm "Season fits" && git push -q
