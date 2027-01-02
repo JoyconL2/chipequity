@@ -1,14 +1,15 @@
 """Chip Equity (v3, version A): the site's one impact stat (replaces CEPM in every display).
-  Chip Equity = (0.60 x CEPM + 0.40 x LeadMargin) x (0.5 + 0.5 x CompShare)        (offense and defense the same way)
+  Offense = (0.75 x CEPM + 0.25 x LeadMargin) x (0.5 + 0.5 x CompShare), defense the same way (2.1; was 0.60 / 0.40),
+  plus a small box score adjustment to each single season (2.1, load/box_adj.py)
   CEPM       = the ridge regression (cepm/disp{w}.csv), points per 100 possessions on the floor,
                with 3-point luck taken out (1.3, update/luck3.py)
   LeadMargin = offense: his team's points scored vs league per 100 in the stints where he is the lead (best player on the
-               floor, load/lead_map.py), shrunk x n/(n+K); defense: points allowed vs league, credited to the best defender on
-               the floor by 3-year defensive rating (load/def_share.py), shrunk the same way, x n/(n+K)
-               (1.1: was the lead's for both ends, with one shrink). Garbage time out.
+               floor, load/lead_map.py), shrunk x n/(n+K); defense: points allowed vs league when he is the
+               defensive lead: the best defender on the floor by 3-year defensive rating and solo lineups
+               (load/def_credit.py, def_share.py), shrunk the same way, x n/(n+K). Garbage time out.
   CompShare  = his share of his team's non-garbage minutes, in games he played. Only half of its gap from 1 counts
                (tested 1997-2026: better next-season player and team prediction than the full share)
-LeadMargin also counts his playoff stints (offense as the lead; defense half to the lead, half to the best defender on the floor, load/po_def.py), each playoff possession worth PO_OWN (3) regular-season ones in his own season, MPO (6) in steadying later seasons, PO_WIN (1) inside windows
+LeadMargin also counts his playoff stints (offense as the lead; defense as the defensive lead, load/po_def.py), each playoff possession worth PO_OWN (2) regular-season ones in his own season, MPO (6) in steadying later seasons, PO_WIN (1) inside windows
 (1.1; was 2), with the margin adjusted for the opponent: + the opponent team's regular-season offense/defense vs league
 (load/po_lead.py).
 Lead margin is also adjusted for teammates, offense and defense separately: the four teammates' 3-year o (or d), centred
@@ -16,7 +17,7 @@ by season, x 0.5 when they are above average and x 2.0 when below.
 Playoff-only Chip Equity (pcepm) = (0.70 x playoff-only regression + 0.30 x opponent-adjusted playoff lead margin, offense
 and defense each x n/(n+2000)) x (0.5 + 0.5 x playoff competitive share) (1.1; tested on next-postseason team results).
 Single seasons are steadied 40% toward the 3-season window (first full window 1996-99 for the first two seasons), and the
-single-season lead margin is shrunk with K = 6000 (window: 9000). Each season with playoffs then blends in playoff-only
+single-season lead margin is shrunk with K = 8000 (window: 8000 too; 2.1). Each season with playoffs then blends in playoff-only
 Chip Equity: weight 0.15 x n/(n+500), n = his playoff possessions (0.2 for seasons inside a window). (1.1, tested on next-season team prediction 1997-98..2025-26.)
 2-5 year windows (only for players with a rated season in every year of the window) are a weighted average of the single seasons in them (WIN_W: by possessions at 2 and 3 years, by rank within the window at 4 and 5), each steadied 20% (2-year
 windows) or not at all (3-5 years).
@@ -24,25 +25,32 @@ Writes data.json rw (1-5 year rows), peak (best 2-5 year windows + decades), cer
 and empties the old Chip Equity layer (ce, cepeak)."""
 import json, numpy as np, pandas as pd
 from decimal import Decimal, ROUND_HALF_UP
-WL, B, K1, KS, MPO, KPO = 0.40, 0.4, 6000, 9000, 6.0, 2000
+WL, B, K1, KS, MPO, KPO = 0.25, 0.4, 8000, 8000, 6.0, 2000
+WLD = 0.25                   # lead-margin weight on defense (2.1; offense uses WL)
 KD = 1.0                     # the defensive half of lead margin is shrunk with KD x the possessions of the offensive half
 WLPO = 0.30                  # lead-margin weight in playoff-only Chip Equity
 POB, POK = 0.2, 500          # playoff-only Chip Equity blended into each season with playoffs, by his playoff possessions
 D = json.load(open("../site/data.json")); S = D["seasons"]; SI = {s: i for i, s in enumerate(S)}
 ids = [int(x) for x in D["ids"]]; kOf = {p: k for k, p in enumerate(ids)}
-M = pd.read_csv("margin_attr_od.csv"); LEAD = {(int(p), s): (n, o) for p, s, n, o in zip(M.p, M.season, M.lead_poss, M.lead_off)}
-DSH = pd.read_csv("def_share.csv")          # defensive credit (best defender on the floor): possessions, defensive margin, teammates' 3-year defense
+M = pd.read_csv("margin_attr_od.csv")
+def vs_opp(x, n, opp):
+    """opponent strength in his lead stints minus the season's possession-weighted average"""
+    g = x.assign(w=x[opp] * x[n]).groupby("season"); return x[opp] - x.season.map(g.w.sum() / g[n].sum())
+M["lead_off"] += vs_opp(M, "lead_poss", "lead_opp").where(M.lead_poss > 0, 0.0)      # stints against better defenses count for more
+LEAD = {(int(p), s): (n, o) for p, s, n, o in zip(M.p, M.season, M.lead_poss, M.lead_off)}
+DSH = pd.read_csv("def_share.csv")          # defensive credit (the defensive lead on the floor): his possessions as the lead, defensive margin, teammates' 3-year defense
 PO = pd.read_csv("po_lead.csv"); POL = {(int(p), s): r for p, s, r in zip(PO.p, PO.season, PO.to_dict("records"))}
-# teammate adjustment (half strength): in his lead stints, subtract 0.5 x his four teammates' 3-year o and d, centred
+# teammate adjustment: in his lead stints, subtract 0.5 x his four teammates' 3-year o and d, centred
 # on the season average, so a star carrying a thin roster isn't marked down for his teammates (load/tm_sums.py)
 BETA = 0.5
 _TM = pd.read_csv("tm_sums.csv"); _g = _TM.assign(wo=_TM.tmo * _TM.n, wd=_TM.tmd * _TM.n).groupby(["stype", "season"])
 _co = (_g.wo.sum() / _g.n.sum()).to_dict(); _cd = (_g.wd.sum() / _g.n.sum()).to_dict()
 TMA = {(int(p), s_, t): (o - _co[(t, s_)], d - _cd[(t, s_)]) for p, s_, t, o, d in zip(_TM.p, _TM.season, _TM.stype, _TM.tmo, _TM.tmd)}
-# per side: where his teammates were below average (offense or defense), give back twice their shortfall (x2.0);
+# per side: where his teammates were below average (offense or defense), give back two and a half times their shortfall (x2.5; was x2.0);
 # where they were above average, take off half (x0.5). Tested 1997-2026: better next-season player and team prediction.
-BETA_WEAK = 2.0
+BETA_WEAK = 2.5
 bet = lambda a: BETA_WEAK if a < 0 else BETA
+DSH["dlead"] += vs_opp(DSH, "dposs", "dopp")      # and on defense, against better offenses
 _g = DSH.assign(w=DSH.dtm * DSH.dposs).groupby("season"); _cdd = (_g.w.sum() / _g.dposs.sum()).to_dict()
 DEF = {}
 for p, s_, n_, d_, t_ in zip(DSH.p, DSH.season, DSH.dposs, DSH.dlead, DSH.dtm):
@@ -55,9 +63,10 @@ LEAD = {k_: (*OFF.get(k_, (0.0, 0.0)), *DEF.get(k_, (0.0, 0.0))) for k_ in set(O
 for k_, q in POL.items():
     if q["n"] > 0:
         ao, ad = TMA.get((k_[0], k_[1], "po"), (0.0, 0.0)); bo, bd = bet(ao), bet(ad); q["lead_t"] -= bo * ao + bd * ad; q["off_t"] -= bo * ao; q["de_t"] -= bd * ad
-# playoff defense: POD of each stint's defense goes to the best defender on the floor (load/po_def.py), the rest stays with
-# the lead; both teammate-adjusted the same way. dn / de_m = his playoff defensive possessions and margin.
-POD = 0.5
+# playoff defense: all of it to the defensive lead on the floor, like the regular season (load/po_def.py), teammate-
+# adjusted the same way. dn / de_m = his playoff defensive possessions and margin. POD = the part not kept by the lead
+# (2.1: all of it; was half).
+POD = 1.0
 PDF = pd.read_csv("po_def.csv"); _g = PDF.assign(w=PDF.dtm * PDF.dposs).groupby("season"); _cpd = (_g.w.sum() / _g.dposs.sum()).to_dict()
 PDEF = {}
 for p, s_, n_, d_, t_ in zip(PDF.p, PDF.season, PDF.dposs, PDF.dlead, PDF.dtm):
@@ -75,7 +84,7 @@ def comps(p, seas, K, po_seas=None, pw=None):
             if v[2] > 0: nd += v[2]; sd += v[2] * v[3]
         if c: ca += c[0]; cb += c[1]
     if cb <= 0: return None
-    for s in (seas if po_seas is None else po_seas):      # playoff stints, opponent-adjusted, x MPO: offense to the lead, defense split (POD)
+    for s in (seas if po_seas is None else po_seas):      # playoff stints, opponent-adjusted, x MPO: offense to the lead, defense to the defensive lead
         q = POL.get((p, s))
         m = MPO if pw is None else pw(s)                    # playoff weight for that season (see value)
         if q and q["n"] > 0: w = m * q["n"]; no += w; so += w * q["off_t"]
@@ -85,9 +94,10 @@ def comps(p, seas, K, po_seas=None, pw=None):
 disp = {w: pd.read_csv(f"../cepm/disp{w}.csv") for w in (1, 2, 3, 4, 5)}
 # Taking out 3-point luck narrows the spread between players by about 4%; SCALE puts it back where it was in 1.2 (order unchanged).
 # Seasons, windows and decades; the playoff-only and playoff-model numbers keep their own scale.
-SCALE = 1.04
-# 3-point luck (1.3): change in the 1- and 3-season regression (and decades) when both teams' threes are set to what the
-# shooters normally make (update/luck3.py). Lead margin, and who counts as the lead, are unchanged.
+# 2.1: one flat multiplier on every season, window and decade, set so the spread is about 16% wider than in 1.3. Nobody's rank changes.
+SCALE = 0.95
+# 3-point luck (1.3): change in the 1- and 3-season regression (and decades)
+# when both teams' threes are set to what the shooters normally make (update/luck3.py). Lead margin, and who counts as the lead, are unchanged.
 LUCK = pd.read_csv("luck3.csv", dtype={"w": str})
 def unluck(d, w):
     m = d[["player", "window_end"]].merge(LUCK[LUCK.w == str(w)], on=["player", "window_end"], how="left"); d = d.copy()
@@ -95,6 +105,7 @@ def unluck(d, w):
     return d
 for w in (1, 3): disp[w] = unluck(disp[w], w)
 c3 = disp[3]; C3 = {(int(p), s): (r, o, d) for p, s, r, o, d in zip(c3.player, c3.window_end, c3.rapm, c3.o_rapm, c3.d_rapm)}
+TOT = lambda r, d, lo, ld: (1 - WL) * r + WL * lo + WLD * ld + (WL - WLD) * d      # the total: offense at WL, defense at WLD
 SOFT = lambda sh: 0.5 + 0.5 * sh          # half the minutes-share penalty
 def po_lead(q):
     """playoff-only lead margin, offense and defense shrunk separately (defense with KD x the possessions)"""
@@ -110,13 +121,13 @@ for k_, si_, v_, o_, d_, poss_, rank_, n_ in json.load(open("pcepm_raw.json")):
 # Playoff weight. A single season counts its own playoff stretches PO_OWN x and blends in up to POB1 of its playoff-only
 # Chip Equity; earlier postseasons count the full MPO x in the three-year steadying. Seasons inside a 2-5 year window
 # count their playoff stretches PO_WIN x and blend up to POB_WIN. (Tested 1997-2026 on next-season prediction.)
-PO_OWN, POB1, PO_WIN, POB_WIN = 3.0, 0.15, 1.0, 0.2
+PO_OWN, POB1, PO_WIN, POB_WIN = 2.0, 0.15, 1.0, 0.2
 # The season in progress: B_CUR of it from the three-year number (B once complete; both 40% now).
 B_CUR = 0.4; INPROG = (D.get("inprog") or {}).get("season")
 # Play-type scoring (1.1): points above league per 100 possessions on transition, putback, rim, mid-range and three
 # attempts (league points per attempt by type, that season), standardized within the season (mean weighted by possessions,
 # players with 500+). Each single season adds PTW x that z-score to its total and offense. Tested 1997-2026.
-PTW = 0.10
+PTW = 0.05
 _pt = pd.DataFrame(D["pt"]["rows"], columns=D["pt"]["cols"]); _pt = _pt[_pt.pos > 0]
 _TY = ["transition", "putback", "rim", "mid", "three"]
 _lgp = _pt.groupby("s")[[f"{x}_fga" for x in _TY] + [f"{x}_pts" for x in _TY]].sum()
@@ -124,6 +135,10 @@ _sc = sum(_pt[f"{x}_pts"] - _pt[f"{x}_fga"] * _pt.s.map(_lgp[f"{x}_pts"] / _lgp[
 _pt = _pt.assign(sc=_sc.values); _q = _pt[_pt.pos >= 500]
 _mu = _q.groupby("s").apply(lambda x: np.average(x.sc, weights=x.pos), include_groups=False); _sd = _q.groupby("s").sc.std()
 PTZ = {(ids[k], s_): (v - _mu[s_]) / _sd[s_] for k, s_, v in zip(_pt.k, _pt.s, _pt.sc) if s_ in _mu.index}
+_bx = pd.read_csv("box_adj.csv"); BOX = {(int(p), s): (o, d) for p, s, o, d in zip(_bx.p, _bx.season, _bx.o, _bx.d)}
+def boxed(v, p, s, poss):
+    """a single season with the box score adjustment added (load/box_adj.py)"""
+    bo, bd = BOX.get((p, s), (0.0, 0.0)); q = SCALE * poss / (poss + 1000); return v[0] + q * (bo + bd), v[1] + q * bo, v[2] + q * bd
 def value(p, si, w, r, o, d, b=None, win=False):
     own = PO_WIN if win else PO_OWN; blend = POB_WIN if win else POB1
     steady = (lambda s: PO_WIN) if win else (lambda s: MPO if SI[s] < si else PO_OWN)
@@ -135,8 +150,7 @@ def value(p, si, w, r, o, d, b=None, win=False):
         Bw = (B_CUR if S[si] == INPROG else B) if b is None else b
         r, o, d = [(1 - Bw) * a + Bw * c_ for a, c_ in zip((r, o, d), rr)]
         if x: ln, lo, ld = [(1 - Bw) * a + Bw * c_ for a, c_ in zip((ln, lo, ld), x[:3])]
-    f = lambda cep, lead: ((1 - WL) * cep + WL * lead) * SOFT(sh)
-    out = (f(r, ln), f(o, lo), f(d, ld))
+    out = tuple(x * SOFT(sh) for x in (TOT(r, d, lo, ld), (1 - WL) * o + WL * lo, (1 - WLD) * d + WLD * ld))
     pc = PCV.get((p, si)) if w == 1 else None
     if pc:
         a = blend * pc[3] / (pc[3] + POK); out = tuple((1 - a) * x + a * y for x, y in zip(out, pc[:3]))
@@ -172,7 +186,7 @@ for p, r, o, dd, we, poss in zip(d1_.player, d1_.rapm, d1_.o_rapm, d1_.d_rapm, d
         v = value(int(p), si, 1, r, o, dd, b_, win=True)
         if v is not None: SVB[b_][(int(p), si)] = (*v, float(poss))
     v = value(int(p), si, 1, r, o, dd)
-    if v is not None: SV[(int(p), si)] = (*v, float(poss))
+    if v is not None: SV[(int(p), si)] = (*boxed(v, int(p), we, float(poss)), float(poss))
 SHOWN_W = {2: (0.6, 0.4), 3: (0.6, 0.25, 0.15), 4: (0.55, 0.25, 0.12, 0.08), 5: (0.61, 0.24, 0.10, 0.04, 0.01)}
 def window_value(p, si, w):
     # 2-5 year windows (Dec 2026): his single seasons as shown, weighted by rank in the window, best first
@@ -217,6 +231,11 @@ for w in sorted(disp):
     if w <= 5:
         for s_, gg in R.groupby("s"): rw_n[f"{s_}_{w}"] = int(len(gg))
         rw_rows += [[int(a), int(b_), int(c_), *split(r_, o, dd_), round(r_, 2), int(rk), int(round(ps))] for a, b_, c_, o, dd_, r_, ps, rk in zip(R.k, R.s, R.w, R.o, R.d, R.r, R.poss, R["rank"])]
+# decades: the same recipe on one pooled fit, with the possession-weighted box score adjustment of his seasons added
+NP1 = {(int(p), s): float(n) for p, s, n in zip(d1_.player, d1_.window_end, d1_.poss)}
+def dec_box(p, seas):
+    xs = [(NP1[(p, s)], *BOX.get((p, s), (0.0, 0.0))) for s in seas if (p, s) in NP1]; n = sum(x[0] for x in xs)
+    return (sum(x[0] * x[1] for x in xs) / n, sum(x[0] * x[2] for x in xs) / n) if n else (0.0, 0.0)
 DS = D["peak"]["ds"]; prow, pn = [], []
 for j, name in enumerate(DS):
     if name.startswith("Peak"):
@@ -226,17 +245,17 @@ for j, name in enumerate(DS):
         dd_ = unluck(pd.read_csv(f"../cepm/{f[0]}"), f[0][1:-4]); dd_ = dd_[dd_.poss >= 3000]; seas = [S[x] for x in range(SI[f[1]], SI[f[2]] + 1)]; items = []
         for p, r, o, de in zip(dd_.player, dd_.rapm, dd_.o_rapm, dd_.d_rapm):
             k = kOf.get(int(p)); c = comps(int(p), seas, K1) if k is not None else None
-            if c: sh_ = SCALE * SOFT(c[3]); items.append((((1 - WL) * r + WL * c[0]) * sh_, k, (((1 - WL) * r + WL * c[0]) * sh_, ((1 - WL) * o + WL * c[1]) * sh_, ((1 - WL) * de + WL * c[2]) * sh_)))
+            if c: sh_ = SCALE * SOFT(c[3]); bo, bd = (SCALE * x for x in dec_box(int(p), seas)); t_ = TOT(r, de, c[1], c[2]) * sh_ + bo + bd; items.append((t_, k, (t_, ((1 - WL) * o + WL * c[1]) * sh_ + bo, ((1 - WLD) * de + WLD * c[2]) * sh_ + bd)))
         items.sort(reverse=True)
     pn.append(len(items))
     for rk, (v, k, x) in enumerate(items, 1): prow.append([k, j, *split(x[0], x[1], x[2]), round(x[0], 2), rk])
 # playoff model: regular-season-only 3-year CEPM in the same formula
 rs3 = pd.read_csv("../cepm/cepm3_rs.csv"); cerm = []
-for p, r, we in zip(rs3.player, rs3.rapm, rs3.window_end):
+for p, r, de, we in zip(rs3.player, rs3.rapm, rs3.d_rapm, rs3.window_end):
     k = kOf.get(int(p)); si = SI.get(we)
     if k is None or si is None: continue
     c = comps(int(p), [S[x] for x in range(max(0, si - 2), si + 1)], K1, po_seas=[S[x] for x in range(max(0, si - 2), si)])   # earlier postseasons only
-    if c: cerm.append([k, si, round(((1 - WL) * r + WL * c[0]) * c[3], 3)])
+    if c: cerm.append([k, si, round(TOT(r, de, c[1], c[2]) * c[3], 3)])
 # playoff-only Chip Equity
 pc = []
 for k, si, v, o, d, poss, rank, n in json.load(open("pcepm_raw.json")):   # playoff-only regression rows, as fit
@@ -245,7 +264,7 @@ for k, si, v, o, d, poss, rank, n in json.load(open("pcepm_raw.json")):   # play
     pc.append([k, si, ((1 - WLPO) * v + WLPO * (lo + ld)) * sh, ((1 - WLPO) * o + WLPO * lo) * sh, ((1 - WLPO) * d + WLPO * ld) * sh, poss, n])
 PC = pd.DataFrame(pc, columns=["k", "si", "v", "o", "d", "poss", "n"]); PC["rank"] = PC.groupby("si").v.rank(ascending=False, method="min").astype(int)
 D["pcepm"] = [[int(a), int(b), round(c, 2), *split(c, e, f_), int(g_), int(h), int(i)] for a, b, c, e, f_, g_, h, i in zip(PC.k, PC.si, PC.v, PC.o, PC.d, PC.poss, PC["rank"], PC.n)]
-D["rw"] = {"rows": rw_rows, "n": rw_n, "src": "Chip Equity: 60% CEPM ridge regression + 40% lead margin (defense to the best defender on the floor), times (0.5 + 0.5 x share of competitive minutes); seasons with playoffs blend in playoff-only Chip Equity"}
+D["rw"] = {"rows": rw_rows, "n": rw_n, "src": "Chip Equity: 75% CEPM ridge regression + 25% lead margin at each end, plus a small box score adjustment (each end credited to its lead on the floor), times (0.5 + 0.5 x share of competitive minutes); seasons with playoffs blend in playoff-only Chip Equity"}
 D["peak"] = {"ds": DS, "n": pn, "rows": prow}
 # each player's best 2- to 5-year stretch by total, by offense and by defense, with the window's last season
 D["peakx"] = {"cols": ["k", "w", "kind", "r", "o", "d", "end"], "rows": [[int(k), int(w), kind, round(r, 2), o, d, int(si)] for (k, w, kind), (_, r, o, d, si) in bestx.items()]}; D["cerm"] = cerm; D["ce"] = {"rows": [], "n": {}}; D["cepeak"] = {"ds": [], "n": [], "rows": []}

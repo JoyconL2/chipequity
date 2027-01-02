@@ -8,7 +8,7 @@ that shows it: leaderboards, player and team pages, playoff odds, team projectio
 ## In short
 
 - **What Chip Equity is.** Points a player adds per 100 possessions compared with an average player:
-  `(0.60 x Regression + 0.40 x LeadMargin) x (0.5 + 0.5 x CompShare)`.
+  `(0.75 x Regression + 0.25 x LeadMargin) x (0.5 + 0.5 x CompShare) + box score adjustment`.
   - *Regression* (CEPM in the code) is a ridge-regression adjusted plus-minus on every stint, shrunk toward a box-score estimate.
   - *LeadMargin* is his team's margin when he is the best player on the floor. On defense it goes to the best defender on the floor.
   - *CompShare* is his share of his team's competitive (non-garbage) minutes.
@@ -31,12 +31,12 @@ that shows it: leaderboards, player and team pages, playoff odds, team projectio
 
 | Path | What it holds | Used by |
 |---|---|---|
-| `update/` | The daily update: download games (`fetch_season.py`), add the season (`add_season.py`, `features_season.py`), run every step (`run.py`), commit (`commit.py`); 3-point luck (`luck3.py`; history built once by `luck3_history.py`); model-picks snapshots (`snap_picks.mjs`, `bets_snap.py`) | daily / hourly Actions |
+| `update/` | The daily update: download games (`fetch_season.py`), add the season (`add_season.py`, `features_season.py`), run every step (`run.py`), commit (`commit.py`); shooting luck: threes, mid-range, free throws (`luck3.py`; history built once by `luck3_history.py`); model-picks snapshots (`snap_picks.mjs`, `bets_snap.py`) | daily / hourly Actions |
 | `stintbuild/` | Play-by-play to stints (same 10 players on the floor) and box totals | daily + history |
 | `rapm_engine.py` | The ridge regression (offense/defense, priors, garbage time, controls) | daily + history |
 | `rapm_engine_lw.py` | Same engine with lighter shrinkage for high-minute players (frozen single-season history) | history |
 | `mymodel/`, `cepm/` | Box-score features, the box prior, regression windows (1-5 years, decades), playoff-only fit | daily + history |
-| `load/` | Lead margin (`lead_map.py`, `margin_attr_od.py`), defensive credit (`def_share.py`, `po_def.py`), competitive minutes (`comp_share.py`), teammate sums, playoff lead, team SRS, and **Chip Equity itself (`chip_build.py`)** | daily |
+| `load/` | Lead margin (`lead_map.py`, `margin_attr_od.py`), defensive credit (`def_credit.py`, `solo.py`, `def_share.py`, `po_def.py`), competitive minutes (`comp_share.py`), teammate sums, playoff lead, team SRS, and **Chip Equity itself (`chip_build.py`)** | daily |
 | `factors/` | Factor ratings: each player's effect on shooting, turnovers, rebounding and free-throw rate at both ends, in points per 100 | daily |
 | `playtypes/`, `clockbuild/` | Play-type rates; shot-clock relief input for the box prior | daily |
 | `pomodel/` | Playoff series model (fit, features, availability) | history; `team_feats.py` daily |
@@ -78,7 +78,7 @@ that shows it: leaderboards, player and team pages, playoff odds, team projectio
 - Box component alone explains about 51% of 3-year RAPM out of sample.
 - Next-season team net rating (863 team-seasons, 1997-98 to 2025-26): Chip Equity misses by 2.99 points per 100 (3.00 on 2012-13 onward, fit only on earlier seasons). For scale: every team average 5.22, last season's net rating 4.14, players' raw on-court net 3.66; the season-to-season sampling noise alone is about 1.64.
 - Title odds before each postseason (`pomodel/champions.py`; real bracket, regular-season inputs, the series model's weights): the champion was the top pick 14 times in 30, in the top three 24, top five 27, top six 30 (weights set on all 30 years).
-- Playoff series, all 450 series since 1996-97: net rating alone 72.9%; full model 78.0% (351 of 450), Brier score 0.159. Telling the model who actually played in each series (hindsight) didn't improve it.
+- Playoff series, all 450 series since 1996-97: net rating alone 72.9%; full model 77.6% (349 of 450), Brier score 0.159. Telling the model who actually played in each series (hindsight) didn't improve it.
 - Preseason team projection, 1998-99 to 2025-26 held out: net rating RMSE 3.44, average miss 6.85 wins (every team average: 4.84 / 10.2). Since Dec 2026 the projection carries an aging step by years in the league (28 seasons: next-season team miss 3.104 to 3.044, better in 21); Chip Equity itself and the game picks don't use it.
 - 2026-27 game picks, every game replayed with the current model using only what was known before tip-off (`update/model_stats.py`): 316-162 (66.1%) through Dec 27, net error 2.29 (each team's average pre-game rating against its opponent-adjusted margin), average miss on the final margin 11.3 points.
 
@@ -102,14 +102,14 @@ version, so they never see the series they predict.
 
 The site now shows one impact number, **Chip Equity**. The ridge regression described above (CEPM in the scripts) is its core:
 
-`Chip Equity = (0.60 x Regression + 0.40 x LeadMargin) x (0.5 + 0.5 x CompShare)` (`load/chip_build.py`, version 1.1 on).
+`Chip Equity = (0.75 x Regression + 0.25 x LeadMargin) x (0.5 + 0.5 x CompShare) + box score adjustment` (`load/chip_build.py`, version 1.1 on; 0.60 / 0.40 before 2.1). Lead margin is adjusted for the five opponents on the floor (`load/opp_five.py`); the adjustment is `load/box_adj.py`.
 
-- LeadMargin: team margin per 100 when he is the best player on the floor (highest 3-year regression + 2 x (usage / league usage - 1) on the floor, `load/lead_map.py`; picking by the 1-year number let hot role players take stars' credit, e.g. Odom over Kobe in 2008-09, and the usage tiebreak keeps a lagging co-star from taking the lead from the player running the offense, e.g. Kyrie over Luka in 2023-24), garbage time out, split offense/defense vs league (`load/margin_attr_od.py`). Since 1.1 the defensive half goes to the best defender on the floor by 3-year defensive rating (`load/def_share.py`; playoffs: half to the lead, half to the best defender, `load/po_def.py`), and each end is shrunk separately.
+- LeadMargin: team margin per 100 when he is the best player on the floor (highest 3-year regression + 2 x (usage / league usage - 1) on the floor, `load/lead_map.py`; picking by the 1-year number let hot role players take stars' credit, e.g. Odom over Kobe in 2008-09, and the usage tiebreak keeps a lagging co-star from taking the lead from the player running the offense, e.g. Kyrie over Luka in 2023-24), garbage time out, split offense/defense vs league (`load/margin_attr_od.py`). The defensive half goes to the best defender on the floor, by 3-year defensive rating and, since 2.1, half the solo-lineup gap (`load/def_credit.py`, `load/solo.py`, `load/def_share.py`; playoffs the same, `load/po_def.py`; before 2.1 he got half in the playoffs), and each end is shrunk separately.
 - CompShare: share of the team's non-garbage minutes in games he played (`load/comp_share.py`). Only half of its gap from 1 counts (tested: better next-season player and team prediction than the full share).
-- Playoffs: his playoff lead stints count too (each playoff possession = 3 regular-season ones in his own season since 1.1), with the margin adjusted for the opponent team's regular-season offense/defense vs league (`load/po_lead.py`; playoff opponents average +4.8). Playoff-only Chip Equity uses the same recipe on the playoff-only fit: (0.65 x fit + 0.35 x opp-adjusted playoff lead x n/(n+1000)) x playoff competitive share. The playoff model only sees earlier postseasons (`cerm` rows in `load/chip_build.py`).
-- Teammate adjustment: in his lead stints, 0.5 x his four teammates' 3-year o and d (centred on the season's average lead lineup) is taken out of lead margin, so stars on stacked teams don't get their teammates' credit and stars on thin rosters aren't marked down (`load/tm_sums.py`; strengths 0 / 0.25 / 0.5 / 0.75 / 1 tested, 0.5 kept).
+- Playoffs: his playoff lead stints count too (each playoff possession = 2 regular-season ones in his own season since 2.1, 3 before), with the margin adjusted for the opponent team's regular-season offense/defense vs league (`load/po_lead.py`; playoff opponents average +4.8). Playoff-only Chip Equity uses the same recipe on the playoff-only fit: (0.65 x fit + 0.35 x opp-adjusted playoff lead x n/(n+1000)) x playoff competitive share. The playoff model only sees earlier postseasons (`cerm` rows in `load/chip_build.py`).
+- Teammate adjustment: in his lead stints, 0.5 x his four teammates' 3-year o and d (centred on the season's average lead lineup) is taken out of lead margin when they are above average and 2.5 x the shortfall given back when below (2 before 2.1), so stars on stacked teams don't get their teammates' credit and stars on thin rosters aren't marked down (`load/tm_sums.py`; strengths 0 / 0.25 / 0.5 / 0.75 / 1 tested, 0.5 kept until 2.1, 0.75 since).
 - Single seasons are steadied 40% toward the 3-season window (first full window for 1996-98) and use lighter shrinkage below 3,000 possessions (`rapm_engine_lw.py`). Windows of 2-5 years and decades pool the inputs. The single-season board starts at 1997-98.
-- Tests: playoff series 78.0% (351 of 450), log loss 0.4822, weights SRS 0.74, Top3 0.48, Avail 0.26, Luck 0.26 (76.4% / 0.4846 with net rating in place of SRS; SRS = net rating + schedule adjustment from `load/team_srs.py`); next-season team wins MAE 6.91 (6.94 before, `archive/cur/proj_lab26.py`). On-ball bonus, usage/stint-length load, plain on-court margin, teammate-adjusted margin, opponent adjustment, era minutes, season normalization and a lighter minutes exponent were tested and dropped (`archive/load/big_search.py`).
+- Tests: playoff series 77.6% (349 of 450), log loss 0.4829, weights SRS 0.74, Top3 0.48, Avail 0.26, Luck 0.26 (76.4% / 0.4846 with net rating in place of SRS; SRS = net rating + schedule adjustment from `load/team_srs.py`); next-season team wins MAE 6.91 (6.94 before, `archive/cur/proj_lab26.py`). On-ball bonus, usage/stint-length load, plain on-court margin, teammate-adjusted margin, opponent adjustment, era minutes, season normalization and a lighter minutes exponent were tested and dropped (`archive/load/big_search.py`).
 
 ## Projected net rating and record (Live Feed)
 

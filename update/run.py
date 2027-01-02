@@ -28,11 +28,11 @@ BASE_FILES = {
     "data.json": "site/data_base.json", "wowy.json": "wowy/wowy_base.json", "orig.html": "loadout/orig.html",
     "features_rs.csv": "mymodel/features_rs.csv", "rw3.csv": "rapm_out/rw3.csv", "player_game_last.csv": "pomodel/player_game.csv",
     **{f"{n}.csv": f"cepm/{n}.csv" for n in ("disp1", "disp2", "disp3", "disp4", "disp5", "cepm3_rs", "ddec1990", "ddec2000", "ddec2010", "ddec2020")},
-    **{f"{n}.csv": f"load/{n}.csv" for n in ("margin_attr_od", "po_lead", "tm_sums", "comp_share", "def_share", "po_def", "team_srs")},
+    **{f"{n}.csv": f"load/{n}.csv" for n in ("margin_attr_od", "po_lead", "tm_sums", "comp_share", "solo", "def_share", "po_def", "team_srs", "box_adj")},
     "factor_cepm.csv": "factors/factor_cepm.csv",      # six factors: history (pbpstats, 2000-01..2024-25) + live seasons (live_factors.py)
 }
 WINDOW_FILES = ["disp1", "disp2", "disp3", "disp4", "disp5", "cepm3_rs"]
-LOAD_FILES = ["margin_attr_od", "po_lead", "tm_sums", "comp_share", "def_share", "po_def", "team_srs"]   # def_share / po_def: defensive credit to the best defender on the floor (1.1); team_srs: garbage-time-filtered team net and SRS
+LOAD_FILES = ["margin_attr_od", "po_lead", "tm_sums", "comp_share", "solo", "def_share", "po_def", "team_srs"]   # solo / def_share / po_def: defensive credit, to the best defender on the floor (2.1: picked with solo lineups too; solo comes first); team_srs: garbage-time-filtered team net and SRS
 
 
 def log(msg): print(f"[{time.time() - T0:6.0f}s] {msg}", flush=True)
@@ -219,6 +219,7 @@ def main():
     # 3-point luck (1.3): change in this season's regression ratings when both teams' threes are set to the shooters' normal rates
     run([PY, "update/luck3.py", os.path.join(wd, "pbp_rs"), CUR], cwd=ROOT, out=os.path.join(tmp, "luck3.log"))
     print(open(os.path.join(tmp, "luck3.log")).read()[-600:])
+    run([PY, "box_adj.py", CUR], cwd="load", out=os.path.join(tmp, "box_adj.log"))      # box score adjustment (2.1)
     run([PY, "chip_build.py"], cwd="load", out=os.path.join(tmp, "chip_build.log"))
     print(open(os.path.join(tmp, "chip_build.log")).read()[-1500:])
     D = json.load(open(os.path.join(ROOT, "site/data.json"))); S = D["seasons"]; si = S.index(CUR); kidx = {int(p): k for k, p in enumerate(D["ids"])}

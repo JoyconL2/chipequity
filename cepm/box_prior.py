@@ -68,10 +68,18 @@ T["e"] = T.end.map(pos)
 X = T[FEATS].values; W = np.sqrt(T.poss.values)       # sqrt: big-minute players count more, but not overwhelmingly
 
 
+# Defense (2.1): three quarters from a model that sees only the defensive stats and minutes, one quarter from the full box
+# score, so scoring and passing barely move a player's defensive starting point. Tested 1997-2026 on next-season prediction.
+D_ONLY = 0.75
+DEF_COLS = np.array([c.startswith("d_") or c == "mpg" for c in FEATS])
+
+
 def fit(mask, lam):
     co, io = ridge_fit(X[mask], T.o.values[mask], W[mask], lam)
-    cd, idf = ridge_fit(X[mask], T.d.values[mask], W[mask], lam)
-    return co, io, cd, idf
+    cf, i_f = ridge_fit(X[mask], T.d.values[mask], W[mask], lam)
+    b, i_d = ridge_fit(X[mask][:, DEF_COLS], T.d.values[mask], W[mask], lam)
+    cd = (1 - D_ONLY) * cf; cd[DEF_COLS] += D_ONLY * b
+    return co, io, cd, (1 - D_ONLY) * i_f + D_ONLY * i_d
 
 
 def no_overlap(lo, hi):

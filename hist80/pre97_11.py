@@ -39,9 +39,13 @@ m["o2"] = (m["off"] + dl * fo) * K; m["d2"] = (m["def"] + dl * (1 - fo)) * K; m[
 tg = (1 - a) * m.rsv + a * m.pr.fillna(0) * SC * K; dg = tg - m.t2
 m["o2"] += 0.42 * dg; m["d2"] += 0.58 * dg; m["t2"] = tg
 r2 = lambda x: round(float(x), 2)
+# 2.1: 1996-97 on is spread 16% wider than in 1.3, so these years are multiplied by the same amount (order unchanged)
+SC21 = 1.157
+for c in ("o2", "d2", "t2", "v1"): m[c] *= SC21
+K *= SC21
 out = {"note": "Chip Equity v1 (box-score estimate) blended with a game-level fit from NBA.com game logs, 1979-80..1995-96, with the 1.1 "
                "treatment (steadying 40%, playoff blend up to 15%), on the site scale (hist80/pre97_11.py)",
-       "fit": {"K": r2(K), "po_scale": r2(SC), "v1": d.get("fit")},
+       "fit": {"K": r2(K / SC21), "scale_2_1": SC21, "po_scale": r2(SC), "v1": d.get("fit")},
        "cols": ["pid", "name", "season", "team", "mpg", "poss", "off", "def", "total", "v1"],
        "rs": [[int(x.pid), x.name, x.season, x.team, x.mpg, int(x.poss), r2(x.o2), r2(x.d2), r2(x.t2), r2(x.v1)] for x in m.sort_values("t2", ascending=False).itertuples()],
        "pcols": d["pcols"],

@@ -904,7 +904,7 @@ function rwTable(k){
   if (!by.size) return `<p class="muted">No Chip Equity windows for this player.</p>`;
   const cell = v => v ? `<td class="nw">${pm(v.o)}${pctlO(v)}</td><td class="nw">${pm(v.d)}${pctlD(v)}</td><td class="nw"><strong>${pm(v.r)}</strong>${pctl(v)}</td><td class="sub">${v.rank?ord(v.rank):"–"}</td>` : `<td>–</td><td>–</td><td>–</td><td></td>`;
   const rows = [...by.entries()].sort((a,b)=>b[0]-a[0]).map(([s,e]) => `<tr><td>${seasonLink(k, s, S[s])}${ipTag(s)}</td>${cell(e[1])}<td class="sub">${rwSpan(s,2)}</td>${cell(e[2])}<td class="sub">${rwSpan(s,3)}</td>${cell(e[3])}${c45(s, e[4], 4)}${c45(s, e[5], 5)}</tr>`).join("");
-  return `<div class="tscroll"><table><thead><tr><th>Season</th><th>Off</th><th>Def</th><th title="Chip Equity for that season alone (steadied 60% toward the 3-year window)">1-yr</th><th>Rank</th><th>Span</th><th>Off</th><th>Def</th><th>2-yr</th><th>Rank</th><th>Span</th><th>Off</th><th>Def</th><th>3-yr</th><th>Rank</th><th>Span</th><th title="Hover a value for offense / defense">4-yr</th><th>Span</th><th title="Hover a value for offense / defense">5-yr</th></tr></thead><tbody>${rows}</tbody></table></div>
+  return `<div class="tscroll"><table><thead><tr><th>Season</th><th>Off</th><th>Def</th><th title="Chip Equity for that season alone (steadied 40% toward the 3-year window)">1-yr</th><th>Rank</th><th>Span</th><th>Off</th><th>Def</th><th>2-yr</th><th>Rank</th><th>Span</th><th>Off</th><th>Def</th><th>3-yr</th><th>Rank</th><th>Span</th><th title="Hover a value for offense / defense">4-yr</th><th>Span</th><th title="Hover a value for offense / defense">5-yr</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="mlink"><a href="#" data-method="windows">How it's calculated ›</a></p>`;
 }
 function peakTable(k){
@@ -3436,7 +3436,7 @@ function renderHome(){
     if (!BT) BT = { full: M.backtest(), base: M.backtest({wTop:0, wLuck:0, wRot:0, k:1, hca:4}), dOff: M.backtest({wTop:0}) };
     mu = `<div class="hsplit"><div>${logoImg(W, ss, "lg")}<div class="hbig">${pctTxt(pW)}</div><div class="muted">${esc(teamNick(W, ss))}</div></div><div class="muted">vs</div><div>${logoImg(Lz, ss, "lg")}<div class="hbig">${pctTxt(1-pW)}</div><div class="muted">${esc(teamNick(Lz, ss))}</div></div></div>
       <p style="margin:0 0 6px"><b>✓ ${esc(teamNick(W, ss))} won ${x.ww}-${x.lw}</b> <span class="muted">in the ${S[ss]} ${RN[x.round]}</span></p>
-      <p class="muted" style="margin:0">The model's pregame odds next to what really happened. Across all ${BT.full.n} playoff series since 1997 it picked the winner 78.0% of the time (351 of 450).</p>`;
+      <p class="muted" style="margin:0">The model's pregame odds next to what really happened. Across all ${BT.full.n} playoff series since 1997 it picked the winner ${(BT.full.acc*100).toFixed(1)}% of the time (${Math.round(BT.full.acc*BT.full.n)} of ${BT.full.n}).</p>`;
     hmMu = [W, Lz, ss]; }
   // compare teaser: best single-season Chip Equity ever
   const lbK = findPlayer("LeBron James"), mjK = findPlayer("Michael Jordan"), cuK = findPlayer("Stephen Curry");
@@ -4058,10 +4058,11 @@ function renderMethod(){
     <ol class="toc">${toc.map(([id,t])=>`<li><a href="#m-${id}" data-m="${id}">${t}</a></li>`).join("")}</ol></div>
 
   <div class="box" id="m-what"><h2>1. What Chip Equity is</h2>
-    <p><b>Chip Equity</b> is how many points per 100 possessions a player is worth to his team compared with an average player, counting how much of the game he actually carries. <b>0 is average.</b> In a typical season about 25 players reach +2 (All-Star level), about 5 reach +4 (top-five player) and about one reaches +6 (an MVP-level season). It's built from three things:</p>
-    <ul><li><b>Regression (60%).</b> For every stretch of every game, the model knows the ten players on the floor and the score. A regression solves for all players at once, so a player isn't credited for great teammates or blamed for bad ones. Where a player has little court time, it leans on his box score instead. Hot and cold 3-point shooting is taken out first: both teams' threes count at the rate each shooter normally makes them, not what happened to go in.</li>
-      <li><b>Lead margin (40%).</b> How his team does with him on the floor, end by end. <b>Offense</b>: how his team scores in the stretches where he's the main man: the best player on the floor, judged on his last three seasons, with near-ties going to the one who creates the most shots for himself and his teammates and carries the most of the offense. <b>Defense</b>: how his team defends in the stretches where he's the best defender on the floor, judged on his three-year defensive rating, so the anchor of a defense gets the credit for it. Playoff stretches are adjusted for how good the opponent was and count extra: three times a regular-season stretch in that season's own number, six times when they steady the seasons after it, and the same as the regular season inside multi-year windows; in the playoffs, the main man keeps offense and half the defense, and the other half goes to the best defender on the floor. His teammates' quality is accounted for, offense and defense separately: where his help is good, half of it is taken back out so stars on stacked teams don't get their teammates' credit; where his help is poor, he gets twice the shortfall back, so a star carrying a thin roster isn't marked down for it.</li>
-      <li><b>Minutes that matter.</b> The total is scaled by his share of his team's competitive minutes (garbage time out), so a star who carries a big load counts for more than a great role player in short minutes. Only half of that penalty applies: a player at 60% of the minutes keeps 80% of his value, not 60%. Tested on every season since 1997, the half penalty predicted next season's players and teams better than the full one.</li></ul>
+    <p><b>Chip Equity</b> is how many points per 100 possessions a player is worth to his team compared with an average player, counting how much of the game he actually carries. <b>0 is average.</b> <b>+2</b> is All-Star level, <b>+4</b> All-NBA, <b>+6</b> MVP and <b>+8</b> an all-time great season. In a typical season about 40 players reach +2, eleven reach +4 and three reach +6; finished seasons have reached +8 fifteen times since 1996-97, and +9 four times. It's built from four things:</p>
+    <ul><li><b>Regression (75%).</b> For every stretch of every game, the model knows the ten players on the floor and the score. A regression solves for all players at once, so a player isn't credited for great teammates or blamed for bad ones. Where a player has little court time, it leans on his box score instead; on defense, three quarters of that comes from defensive stats alone. Hot and cold 3-point shooting is taken out first: both teams' threes count at the rate each shooter normally makes them, not what happened to go in.</li>
+      <li><b>Lead margin (25%).</b> How his team does with him on the floor, end by end. <b>Offense</b>: how his team scores in the stretches where he's the main man: the best player on the floor, judged on his last three seasons, with near-ties going to the one who creates the most shots for himself and his teammates and carries the most of the offense. <b>Defense</b>: how his team defends in the stretches where he's the best defender on the floor, judged on his three-year defensive rating and on how the team defends when he plays without each teammate. Every stretch is adjusted for the opponents he faced: the five on the floor in the regular season, the team in the playoffs. Playoff stretches count extra: twice a regular-season stretch in that season's own number, six times when they steady the seasons after it, and the same as the regular season inside multi-year windows. His teammates' quality is accounted for, offense and defense separately: where his help is good, half of it is taken back out so stars on stacked teams don't get their teammates' credit; where his help is poor, he gets two and a half times the shortfall back, so a star carrying a thin roster isn't marked down for it.</li>
+      <li><b>Box score adjustment.</b> Each season adds a small credit for what the first two parts tend to miss. On offense: scoring efficiently, carrying a big scoring load, mid-range shots, setting up threes and playing a lot, with a cost for turnovers. On defense: steals off passes and blocks at the rim, with a small cost for a big scoring load.</li>
+      <li><b>Minutes that matter.</b> The regression and lead margin are scaled by his share of his team's competitive minutes (garbage time out), so a star who carries a big load counts for more than a great role player in short minutes. Only half of that penalty applies: a player at 60% of the minutes keeps 80% of his value, not 60%. Tested on every season since 1997, the half penalty predicted next season's players and teams better than the full one.</li></ul>
     <p>Every number splits into <b>offense</b> and <b>defense</b>, and the two always add up to the total.</p></div>
 
   <div class="box" id="m-data"><h2>2. Where the data comes from</h2>
@@ -4078,16 +4079,16 @@ function renderMethod(){
       <li>Garbage time is left out, as everywhere else.</li></ul></div>
 
   <div class="box" id="m-po"><h2>4. Playoffs</h2>
-    <ul><li><b>In Chip Equity:</b> playoff possessions are part of the plus-minus, and playoff stretches count extra in lead margin (three times in that season's number, six times in steadying later seasons, once inside multi-year windows), credited for the strength of the opponent. In the playoffs the main man keeps half the defense and the best defender on the floor gets the other half: one postseason is too small a sample to hand it all to the defender.</li>
-      <li><b>Playoffs-only Chip Equity</b> is the same recipe run on one postseason at a time: 70% regression, 30% lead margin. It drives the career playoff board and the most impressive title runs, which are ranked by how well a champion did against the field it beat. Its settings were checked on how well one postseason predicts each team's next one.</li>
-      <li><b>Same scale as the regular season:</b> one postseason is a small sample, so the playoff fit is pulled harder toward zero and its numbers run smaller. For display they are multiplied by one factor (about 1.59): the regular-season spread divided by the playoff spread, for the same players in the same seasons. Every postseason gets the same factor, so the order and ranks do not change.</li></ul></div>
+    <ul><li><b>In Chip Equity:</b> playoff possessions are part of the plus-minus, and playoff stretches count extra in lead margin (twice in that season's number, six times in steadying later seasons, once inside multi-year windows), credited for the strength of the opponent. Defense goes to the best defender on the floor, the same as in the regular season.</li>
+      <li><b>Playoffs-only Chip Equity</b> is a similar recipe run on one postseason at a time: 70% regression, 30% lead margin, no box score adjustment. It drives the career playoff board and the most impressive title runs, which are ranked by how well a champion did against the field it beat. Its settings were checked on how well one postseason predicts each team's next one.</li>
+      <li><b>Same scale as the regular season:</b> one postseason is a small sample, so the playoff fit is pulled harder toward zero and its numbers run smaller. For display they are multiplied by one factor (about 1.84): the regular-season spread divided by the playoff spread, for the same players in the same seasons. Every postseason gets the same factor, so the order and ranks do not change.</li></ul></div>
 
   <div class="box" id="m-read"><h2>5. How we know it works</h2>
     <p>Every version of the model was tested on seasons it never saw: it was fit on all the other seasons, then asked to predict the missing one.</p>
     <ul><li><b>This season's games:</b> picking the side it favored before tip-off, the model is <span class="m-rec">counting…</span>. Every game through the last update is replayed with the current model using only what was known before it tipped off: that morning's ratings, the team's results before that day and the players who dressed (the NBA Cup final is included). Games that finish after that are added as they end, using the pick saved before tip-off. Net error compares each team's average pre-game rating with its opponent-adjusted margin (points per game, lower is better).</li>
-      <li><b>Playoff series:</b> it picks 78.0% of the 450 series since 1997 correctly (351), and its probabilities are well calibrated (when it says 70%, those teams win about 70% of the time).</li>
+      <li><b>Playoff series:</b> it picks ${(BT.full.acc*100).toFixed(1)}% of the ${BT.full.n} series since 1997 correctly (${Math.round(BT.full.acc*BT.full.n)}), and its probabilities are well calibrated (when it says 70%, those teams win about 70% of the time).</li>
       <li><b>Next season:</b> rating each roster with Chip Equity predicts teams' next-season results to within about 7 wins on average.</li>
-      <li><b>What didn't make it:</b> a lot was tried and dropped because it didn't predict better: weighting by usage or shot volume, raw on/off numbers, play-type creation as a value input (play-type scoring made it in 1.1), splitting the whole lead margin proportionally (only the defensive half has its own player: the best defender), and style matchups (rebounding, turnovers, rim protection, pace, threes). A change was kept only when it held up.</li></ul></div>
+      <li><b>What didn't make it:</b> a lot was tried and dropped because it didn't predict better: weighting lineups by usage, raw on/off numbers, judging players only against the rest of the same game, play-type creation as a value input (play-type scoring made it in 1.1), splitting the lead margin among everyone on the floor (each end goes to its own lead), and style matchups (rebounding, turnovers, rim protection, pace, threes). A change was kept only when it held up.</li></ul></div>
 
   <div class="box" id="m-model"><h2>6. Playoff odds</h2>
     <p>Each team gets a strength made of four things, then home court is applied game by game in the 2-2-1-1-1 format and every path to four wins is added up:</p>
@@ -4097,10 +4098,10 @@ function renderMethod(){
       <li><b>Record vs point margin</b>: teams that won more games than their point margin suggests get a small boost, since in past playoffs they did a bit better than their margin alone predicted.</li></ul>
     <p><b>Strength score.</b> Those four parts added up, shown as points per 100 above or below that season's average team. It's on the matchup page and the Live Feed team pages with the team's rank, so you can see how close a team is to championship level.</p>
     <p>Teams from different seasons can be matched up too; then each team's playoff results also count a little.</p>
-    <p><b>It picks the right winner in 78.0% of series (351 of 450 since 1997).</b> Weights: SRS 0.74, top three players 0.48, who's playing 0.26, record vs. point margin 0.26. How often the favorite won at each level of odds:</p>
+    <p><b>It picks the right winner in ${(BT.full.acc*100).toFixed(1)}% of series (${Math.round(BT.full.acc*BT.full.n)} of ${BT.full.n} since 1997).</b> Weights: SRS 0.74, top three players 0.48, who's playing 0.26, record vs. point margin 0.26. How often the favorite won at each level of odds:</p>
     <div class="tscroll"><table><thead><tr><th>Favorite's odds</th><th>Series</th><th>Won</th></tr></thead><tbody>${bins}</tbody></table></div>
     <h3 style="margin:18px 0 6px">How does it compare to simpler methods?</h3>
-    <p>Every method picked the same 448 series (all but two since 1997, which have no betting price). The model, SRS, record and seed rows were set without seeing the year being picked, so the model reads 77.5% here instead of 78.0%.</p>
+    <p>Every method picked the same 448 series (all but two since 1997, which have no betting price). The model, SRS, record and seed rows were set without seeing the year being picked. Run in December 2026 on version 1.3, which picked 78.0% of all 450.</p>
     <div class="tscroll"><table><thead><tr><th class="l">Method</th><th>Right</th><th>Brier</th><th>Log loss</th></tr></thead><tbody>
       <tr><td class="l">SRS only</td><td>72.5%</td><td>0.176</td><td>0.527</td></tr>
       <tr><td class="l">Higher seed</td><td>73.4%</td><td>0.196</td><td>0.580</td></tr>
@@ -4187,13 +4188,65 @@ function openMethod(sec){ show("method"); setTimeout(()=>{ const t = document.ge
 document.addEventListener("click", e => { const a = e.target.closest("[data-method]"); if (!a) return; e.preventDefault(); openMethod(a.dataset.method); });
 
 /* ---------------- patch notes ---------------- */
-const PATCH_VERSION = "1.3";
+const PATCH_VERSION = "2.1";
 function renderPatch(){
   const out = document.getElementById("pn-out"); if (out.dataset.done) return; out.dataset.done = 1;
   const row = (a, b, c) => `<tr><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;
   out.innerHTML = `<div class="method">
   <div class="box"><h2>Patch notes <small>what changed in Chip Equity, version by version</small></h2>
     <p>Current version: <b>${PATCH_VERSION}</b>. Every change is tested on seasons the model didn't see before it ships, and the results are listed with it.</p></div>
+  <div class="box" id="pn-2-1"><h2>2.1 <small>January 1, 2027</small></h2>
+    <h3>Defense, rebuilt</h3>
+    <ul>
+      <li><b>Why.</b> A player's defensive number starts from his box score, and that start used all of it, so scoring and passing could raise a defensive rating.</li>
+      <li><b>Defensive box score.</b> Three quarters of that start now comes from defensive stats and minutes alone.</li>
+      <li><b>Picking the lead defender.</b> He's now picked by his three-year defensive rating plus how the team defends when he plays without each teammate.</li>
+      <li><b>Playoffs.</b> The lead defender gets all the defensive credit there too. Before, half went to the lead on offense.</li>
+    </ul>
+    <h3>Opponents count in lead margin</h3>
+    <ul>
+            <li>Beating up on weak lineups used to count the same as beating strong ones in regular-season lead margin. It's now adjusted for the five opponents on the floor. Moves are small, but it improved next-season margins in 24 of 29 seasons.</li>
+    </ul>
+    <h3>Box score adjustment</h3>
+    <ul>
+      <li><b>What it is.</b> Each season adds a small amount from box score stats. Offense: scoring efficiency, scoring load, mid-range attempts, threes set up and possessions played add; turnovers subtract. Defense: steals off passes and rim blocks add; scoring load subtracts a little.</li>
+      <li><b>What it does for prediction.</b> Together with the new weights below, it left next-season prediction level and improved the next playoffs by about 2.5%. Same rule for every season since 1996-97.</li>
+    </ul>
+    <h3>New weights</h3>
+    <ul>
+      <li><b>More regression, less lead margin.</b> 75% regression and 25% lead margin. It was 60 / 40.</li>
+      <li><b>Thin rosters.</b> A lead with below-average teammates gets back two and a half times the shortfall (was twice). Good teammates count as before.</li>
+      <li><b>Playoffs count twice, not three times,</b> for a season's own playoff stretches in lead margin. Earlier playoffs still count six times when they steady later seasons.</li>
+    </ul>
+    <h3>A slightly bigger scale</h3>
+    <ul>
+      <li>Ratings are spread about 16% wider than in 1.3, so most good seasons show a bigger number. That part changes nobody's rank. 1980-96 estimates are multiplied by the same amount.</li>
+      <li><b>Guide to the levels:</b> +2 is All-Star, +4 All-NBA, +6 MVP and +8 an all-time great season. In a typical season about 40, eleven and three players reach the first three. Fifteen finished seasons since 1996-97 have reached +8, and four have reached +9.</li>
+    </ul>
+    <h3>How it was tested</h3>
+    <p>Each season's ratings were used to predict the next season's games and playoffs, 1997-98 to 2025-26. Gains are in how much of the results the ratings explain.</p>
+    <div class="mscroll"><table><thead><tr><th>Against 1.3</th><th>Gain</th><th>Seasons better</th></tr></thead><tbody>
+      ${row("Next-season margins", "+2.7%", "26 of 29")}
+      ${row("Next-season points scored and allowed", "+2.1%", "22 of 29")}
+      ${row("Next-season results against teammates", "+3.1%", "25 of 29")}
+      ${row("Next-playoffs margins", "+5.8%", "22 of 28")}
+    </tbody></table></div>
+    <ul>
+      <li><b>How sure.</b> Resampling the seasons puts the margin gain between 1.9% and 3.6%, and the playoff gain between 2.5% and 9.8%. The settings were picked from many thousands of combinations on these same seasons, so expect a little less.</li>
+      <li><b>Picks are about even.</b> 340-166 on this season's first 505 games (1.3: 338-168), and 349 of 450 playoff series since 1997, the same as 1.3.</li>
+    </ul>
+    <h3>What moved</h3>
+    <p>With both versions on one scale, a typical full season moved by about 0.29. Some of the biggest changes, as shown on the site:</p>
+    <div class="mscroll"><table><thead><tr><th>Season</th><th>1.3</th><th>2.1</th></tr></thead><tbody>
+      ${row("Kobe Bryant 2002-03", "+3.08", "+4.66")}
+      ${row("Tim Duncan 1998-99", "+3.20", "+4.77")}
+      ${row("Allen Iverson 2001-02", "+2.35", "+3.72")}
+      ${row("Nikola Jokić 2024-25", "+8.59", "+8.47")}
+      ${row("Stephen Curry 2016-17", "+8.47", "+8.44")}
+      ${row("Tyrese Haliburton 2024-25", "+5.11", "+4.50")}
+    </tbody></table></div>
+    <ul><li>The top three finished seasons are LeBron James 2008-09 (+9.38), LeBron James 2011-12 (+9.27) and LeBron James 2009-10 (+9.22).</li></ul>
+  </div>
   <div class="box" id="pn-1-3"><h2>1.3 <small>December 27, 2026 · updated December 28</small></h2>
     <h3>3-point luck taken out of the regression</h3>
     <ul>
@@ -4617,7 +4670,7 @@ async function renderClassic(){
     body = `<div class="box"><div class="field" style="max-width:320px"><label for="cl-pl">Player</label><select id="cl-pl">${names.map(n => `<option ${n === CL_PL ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div></div>` + v1Card(CL_PL, k) + v1PlayerBox(CL_PL, k);
   }
   clOut.innerHTML = `<div class="box"><h2>1980-96 <small>Chip Equity v1 · estimated from the box score</small></h2>
-    <details class="about"><summary>About these ratings</summary><p class="note" style="margin:8px 0 0">Play-by-play only exists from 1996-97, so these seasons are <b>estimated</b>: a model trained on real Chip Equity (1996-97 on) predicts it from each player's box score and his team's results. They get the parts of 1.1 that don't need play-by-play: each season takes 40% from the player's 3-season number, a season with playoffs blends in up to 15% of his playoff-only rating, and 5-year stretches count stronger seasons more. Game logs add what the box score can't see: every game's final margin is explained by how much of the game each player was on the floor, starting from his box-score estimate, and the two are blended. Tested on 1996-97 to 2025-26 with each season held out, the blend misses the real ratings by 6% less than the box score alone (7% less for the top 10% of players). It is then scaled to the site's ratings at the top, which puts both eras on one scale of points per 100 possessions. These ratings are kept separate: they never enter the all-time ranks of 1996-97 on. The estimate reads offense better than defense, so treat close calls as ties.</p></details>${seg}</div>${body}`;
+    <details class="about"><summary>About these ratings</summary><p class="note" style="margin:8px 0 0">Play-by-play only exists from 1996-97, so these seasons are <b>estimated</b>: a model trained on real Chip Equity (1996-97 on) predicts it from each player's box score and his team's results. They get the parts of 1.1 that don't need play-by-play: each season takes 40% from the player's 3-season number, a season with playoffs blends in up to 15% of his playoff-only rating, and 5-year stretches count stronger seasons more. Game logs add what the box score can't see: every game's final margin is explained by how much of the game each player was on the floor, starting from his box-score estimate, and the two are blended. Tested on 1996-97 to 2025-26 with each season held out, the blend misses the real ratings by 6% less than the box score alone (7% less for the top 10% of players). It is then scaled to the site's ratings at the top, which puts both eras on one scale of points per 100 possessions (multiplied by 1.157 in 2.1, the same as the rest of the site). These ratings are kept separate: they never enter the all-time ranks of 1996-97 on. The estimate reads offense better than defense, so treat close calls as ties.</p></details>${seg}</div>${body}`;
   clOut.querySelectorAll("[data-clv]").forEach(b => b.addEventListener("click", () => { CL_VIEW = b.dataset.clv; renderClassic(); }));
   clOut.querySelectorAll("[data-clse]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); CL_SE = a.dataset.clse; CL_VIEW = "se"; renderClassic(); window.scrollTo({top: 0}); }));
   clOut.querySelectorAll("[data-clpl]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); openClassicPlayer(a.dataset.clpl); }));
