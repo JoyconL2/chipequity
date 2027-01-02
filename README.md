@@ -15,8 +15,8 @@ that shows it: leaderboards, player and team pages, playoff odds, team projectio
 - **Data.** NBA.com play-by-play and box scores only, parsed here into about 1.2 million stints. No outside impact metric
   is used as an input.
 - **Tested before it ships.** Every change is kept only if it predicts better on seasons the model didn't see. The tests
-  are next-season team net rating and 450 playoff series, leave one season out. Results are in the patch notes on the
-  site, in `METHOD.txt` and below.
+  are next-season team net rating and 450 playoff series, leave one season out. Results are on the site's Method
+  page, in `site/METHOD_technical.txt` and below.
 - **Updates itself.** A daily GitHub Action adds last night's games and rebuilds the site into `dist/`. History
   (1996-97 to the last finished season) is frozen in `base/` and never refit.
 - **Also on the site:**
@@ -25,7 +25,7 @@ that shows it: leaderboards, player and team pages, playoff odds, team projectio
   - preseason and in-season team projections (`cur/`)
   - each player's effect on the four factors at both ends (`factors/`)
   - on/off and lineup tools (`wowy/`)
-- **Current version:** 1.3. See the Patch Notes tab on the site.
+- **Current version:** 2.1. See the Method page on the site.
 
 ## Repository map
 

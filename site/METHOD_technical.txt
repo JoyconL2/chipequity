@@ -86,7 +86,9 @@ The prior is a linear model of box-score stats, learned from pure plus-minus (3-
 
 Inputs x are per 100 possessions and relative to that season's league average, averaged over the window by possessions:
 - Scoring: points added above league efficiency, true-shooting attempts, shot diet (rim, mid-range, three, free throws), unassisted points (self-creation).
-- Passing: assists, plus assists that created rim shots and threes counted separately (assists valued by the shot they create).
+- Passing: assists, plus assists that created rim shots and threes counted separately (assists valued by the shot they create; every other assist counts a quarter of a rim assist).
+- Volume: points above league efficiency and unassisted scoring count for more on a heavy load (shots and turnovers per 100).
+- Clock relief: how his team's shot timing changes with him on the floor against off it (transition and early half-court shots, fewer forced late-clock shots). Zero with fewer than 300 team shots on or off the floor.
 - Possession: live-ball and dead-ball turnovers separately, fouls drawn, offensive fouls.
 - Rebounding: offensive and defensive rebounds as separate inputs.
 - Defense: steals, blocks, fouls, charges drawn.
@@ -284,8 +286,8 @@ rises going down a list.
 
 The season being played is updated every morning from NBA.com's play-by-play files. History is frozen and never
 refit: only the windows ending in the new season are computed, with the same box-score prior (trained only on windows
-that share no season with the one being fit), the same ridge penalty rule (cross-validated for the regular-season
-3-year and single-season fits; the other windows take the regular-season 3-year penalty), the same lead-margin,
+that share no season with the one being fit), the same ridge penalty rule (fixed at 2,000 for the regular-season
+3-year and single-season fits while the regular season is being played, cross-validated once all 1,230 games are in; the other windows take the regular-season 3-year penalty), the same lead-margin,
 teammate and competitive-minutes rules, and the same 1,000-possession floor, so single-season numbers appear about
 three weeks in. The site labels that season "in progress" and keeps the last finished season as the headline until
 teams have played 20 games. Since 2025-26 an end-of-quarter heave is logged as its own action, not a shot; rebounds of
@@ -296,3 +298,43 @@ On/off and WOWY use every five-man lineup a team played (garbage time out; lineu
 "on" and a group "off", the team's possessions, points for and against are summed over the lineups that contain every
 "on" player and none of the "off" players. About 1.5% of possessions (stretches the play-by-play logs with other than
 five players for a team) are in the team totals but not in any lineup.
+
+Opponent-adjusted playoff WOWY: from 2020-21 on, each stint is adjusted one for one by the summed regular-season ratings
+(3-year window ending that season, no playoff possessions) of the five opponents on the floor. Earlier postseasons use the
+opponent team's regular-season offense and defense. On every playoff stint from 2020-21 to 2025-26, fit on five postseasons
+and scored on the sixth, the opposing five explained 0.169% of the variance in points per possession, the team 0.026%.
+
+The fixed penalty was tested on 2020-21 to 2025-26, fitting on the first 150, 360 and 700 games: it matched or beat
+cross-validation at 14 of 18 checkpoints on later possessions and picked 1,795 of the next 2,700 games right (1,789). The top
+20 players who were not in the game just added moved about 0.01 per game, against 0.09 to 0.22.
+
+15. 1980-96: CHIP EQUITY V1
+===========================
+Play-by-play starts in 1996-97, so 1979-80 to 1995-96 use an estimate trained on real Chip Equity from 1996-97 on.
+- Box part: predicts Chip Equity from a player's box score and his team's results.
+- Game part (regular season): each game's final margin per 100 possessions is explained by how much of it each player on both
+  teams was on the floor, starting from his box estimate (16,464 games; 838 with incomplete minutes left out). The change goes
+  42% to offense and 58% to defense.
+- Blend: 0.83 x box + 0.33 x games. On 1996-97 to 2025-26 with each season held out, it misses real ratings by 0.683 (box alone
+  0.725), and by 1.043 for the top 10% (1.122).
+- Estimates pull the best seasons toward average, so the regular season is multiplied by 1.067 and the playoff part by 1.29,
+  both measured on 1996-97 to 2025-26. The result is then multiplied by 1.157 to match the 2.1 scale.
+- Steadying: 40% from the player's 3-season number. Playoffs: weight 0.15 x n / (n + 500), n = his playoff possessions.
+- 5-year stretches weight seasons by rank, about 61/24/10/4/2 from the best down.
+- Lead margin, defensive credit, the lineup regression and play-type scoring need play-by-play and don't apply.
+- These seasons are ranked only among themselves. There is no next-season test for these years.
+
+16. CURRENT VERSION AND ITS TEST
+================================
+Version 2.1, January 1, 2027. Each season's ratings predicted the next season's games and playoffs, 1997-98 to 2025-26. Gains
+are in how much of the results the ratings explain, against version 1.3:
+
+    Predicting                               Gain    Seasons better
+    --------------------------------------   -----   --------------
+    Next-season margins                      +2.7%   26 of 29
+    Next-season points scored and allowed    +2.1%   22 of 29
+    Next-season results against teammates    +3.1%   25 of 29
+    Next-playoffs margins                    +5.8%   22 of 28
+
+Resampling the seasons: margins 1.9% to 3.6%, playoffs 2.5% to 9.8%. The settings were picked from many thousands of
+combinations on these same seasons, so expect a little less. Series picks: 349 of 450, the same as 1.3.
