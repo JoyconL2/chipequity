@@ -152,6 +152,7 @@ details.wv-help > summary{cursor:pointer;list-style:revert;padding:4px 0}
 .gc-head{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;text-align:center}
 .gc-team .logo,.gc-team img{width:56px;height:56px;object-fit:contain;display:block;margin:0 auto 6px}
 .gc-team .nm{font-family:var(--display);font-weight:700;font-size:18px;text-transform:uppercase;letter-spacing:.02em}
+.tm-l{color:inherit;text-decoration:none}.tm-l:hover,.tm-l:focus-visible{color:var(--accent)}
 .gc-team .rec{font-size:12px;color:var(--ink-3)}
 .gc-score{font-family:var(--display);font-weight:800;font-size:44px;font-variant-numeric:tabular-nums;line-height:1;white-space:nowrap}
 .gc-score small{display:block;font-size:12px;font-weight:600;color:var(--ink-3);letter-spacing:.06em;margin-top:6px;text-transform:uppercase}
@@ -443,7 +444,7 @@ td.sub{color:var(--ink-3);font-size:12px}
     </div>
     <div id="gm-out"></div>
     <div id="se-wrap">
-      <div class="lf-hrow"><h2 class="lf-h">2026-27 teams</h2><button class="btn" id="se-refresh" title="Reload rosters">Refresh rosters</button></div>
+      <h2 class="lf-h">2026-27 standings</h2>
       <div id="se-out"></div>
     </div>
   </section>
@@ -1622,7 +1623,7 @@ function psVal(k, s, ty = 0){ const key = s + "|" + ty, need = ty === 1 ? VAL_MI
   const out = {}, me = q.by.get(k); if (!me || me.pos < q.min) return out;
   for (const c of VAL_C){ const x = q.val(me, c), l = q.l[c]; if (!x || l.length < 20) continue; x.pc = Math.max(1, Math.min(99, Math.floor(100 * l.filter(v => v < x.v).length / (l.length - 1)))); out[c] = x; }
   return out; }
-const psAttCell = (v, pc) => `<b class="ps-mg ps-at">${v.toFixed(1)}${Number.isFinite(pc) ? `<i>•</i><em>${ord(pc)}</em>` : ""}</b>`;
+const psAttCell = (v, pc) => `<b class="ps-mg ps-at">${v.toFixed(1)}${Number.isFinite(pc) ? `<i>•</i><em class="${psTier(pc)}">${ord(pc)}</em>` : ""}</b>`;
 function psCardSec(k, si){
   const a = psAgg(psSeasonRows(k, si)), g = a.gp || 1, car = psAgg((rowsByPlayer[k] || []).filter(i => P.t[i] === 0)), cg = car.gp || 1, c1 = M.rwOf(k, si, 1), one = ONE_PK.get(k);
   const ts = x => psTsa(x) ? 100 * x.pts / (2 * psTsa(x)) : NaN;
@@ -2301,7 +2302,7 @@ function cxPool(s, ty = TYPE){ const key = s + "|" + ty; if (CX_POOL.has(key)) r
   CX_POOL.set(key, out); return out; }
 function cxDraw(){
   const box = document.getElementById("cx"); if (!box || !CX_OK) return;
-  const X = CX_OK.map(cxData), N = X.length, many = N !== 2, all = cxRows(), key = {all:"a", off:"o", def:"d", six:"f"}[CX_TAB], F = (v, f) => f === "txt" ? esc(v || "–") : f === "pct" && Number.isFinite(v) ? `${ord(v)}${many ? "" : `<small class="cx-pc">%ile</small>`}` : !Number.isFinite(v) ? "–" : f === "pm" ? sgn1(+v.toFixed(1) || 0) : f === "int" ? Math.round(v).toLocaleString() : v.toFixed(1);
+  const X = CX_OK.map(cxData), N = X.length, many = N !== 2, all = cxRows(), key = {all:"a", off:"o", def:"d", six:"f"}[CX_TAB], F = (v, f) => f === "txt" ? esc(v || "–") : f === "pct" && Number.isFinite(v) ? `<span class="cx-q ${psTier(v)}">${ord(v)}</span>${many ? "" : `<small class="cx-pc">%ile</small>`}` : !Number.isFinite(v) ? "–" : f === "pm" ? sgn1(+v.toFixed(1) || 0) : f === "int" ? Math.round(v).toLocaleString() : v.toFixed(1);
   const secs = ["Chip Equity","Scoring and passing","Shooting","Boards and defense","With him on the floor","Six factors","Winning","Playing time"]; if (CX_TAB !== "six") all.sort((a, b) => secs.indexOf(cxSect(a[0])) - secs.indexOf(cxSect(b[0])));
   let rows = all.filter(r => r[2].includes(key)), sec = null;
   const body = rows.map(([id, lab, , f, ff, low, sub, sc]) => { const v = X.map((x, j) => CX_OK[j].none && !/^(ce\d[od]?|rec|res)$/.test(id) ? NaN : f(x)); if (ff !== "txt" && !v.some(Number.isFinite)) return "";
@@ -2621,31 +2622,79 @@ function luCombos(L, size){
   const sets = size === 2 ? idx : size === 3 ? idx.map(([a,b]) => [0,1,2,3,4].filter(x => x !== a && x !== b)) : size === 4 ? [0,1,2,3,4].map(x => [0,1,2,3,4].filter(y => y !== x)) : [[0,1,2,3,4]];
   for (const r of L) for (const c of sets){ if (c.some(j => r[j] < 0)) continue; const key = c.map(j => r[j]).join("."); const v = m.get(key) || m.set(key, [0,0,0,0,0]).get(key); v[0] += r[5]; v[1] += r[6]; v[2] += r[7]; v[3] += r[8] || 0; v[4] += r[9] || 0; }
   return m; }
+// starting fives from play-by-play (update/starters.py -> starters/<season>.json): "<team>|<type>" -> [games, times together, [five], [[player, starts], ...]]
+const STF = new Map();
+const loadStarters = s => fetch(`starters/${S[s]}.json`, {cache: "no-cache"}).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(j => { STF.set(s, j); });
+const tmCE = (k, s) => { if (TYPE !== 1) return M.rwOf(k, s, 1); const c = pcepmOf(k, s); return c && {...c, r: c.v}; };
+// a player's row that season, for the season type shown
+const tmRow = (k, s) => (rowsByPlayer[k] || []).find(j => P.s[j] === s && P.t[j] === TYPE);
+// the top of a past team's page, laid out like the season being played: tiles, starting five, top performers
+function teamHead(ab, s){
+  const ai = DATA.abbrs.indexOf(ab), po = TYPE === 1, ti = M.teamRow(ai, s, TYPE), r = ti >= 0 ? M.tm[ti] : null, rr = teamRec(ab, s), sr = ai >= 0 ? seasonResult(ai, s) : {txt: "", cls: ""};
+  let pw = 0, pl = 0; for (const x of M.SERIES) if (x.s === s){ if (x.w === ai){ pw += x.ww; pl += x.lw; } else if (x.l === ai){ pw += x.lw; pl += x.ww; } }
+  const rec = po ? (pw + pl ? `${pw}-${pl}` : "–") : rr && rr.w != null ? `${rr.w}-${rr.l}` : "–", ps = po ? poSrs(ai, s) : null, rk = f => r && r.rank && r.rank[f] ? ` · ${ord(r.rank[f])}` : "";
+  const T = (v, l, c = "") => `<div class="tile${c}"><div class="v">${v}</div><div class="k">${l}</div></div>`, q = po ? null : strOf(ab, s), x = po ? null : srsOf(ab, s);
+  const tiles = T(rec, po ? "Playoff record" : `${S[s]} record`, " hero") + T(esc(sr.txt || "–"), "Playoffs") + (r ? T(hp(netG(r)), `Net rating · ${ord(netGRank(r))}`) : "")
+    + (x ? T(hp(x.srs), `SRS · ${ord(x.rank)}`) : ps ? T(hp(ps[1]), "Playoff SRS") : "") + (q ? T(hp(q.v), `Strength score · ${ord(q.rank)} of ${q.n}`) : "")
+    + (r ? T(r.off.toFixed(1), `Off rating${rk("off")}`) + T(r.def.toFixed(1), `Def rating${rk("def")}`) + T(r.pace.toFixed(1), "Pace") : "");
+  return `<div class="box"><div class="tp-head">${logoImg(ab, s, "xl")}<div><h2 style="margin:0">${esc(teamName(ab, s))}</h2><div class="sub">${S[s]} · ${typeName()}</div></div></div>
+    <div class="tiles">${tiles}</div>${q ? `<p class="note">${strNote(false)}</p>` : ""}</div>${startFive(ab, s)}${topPerf(ab, s)}`;
+}
+function startFive(ab, s){
+  if (!STF.has(s)) return "";
+  const e = STF.get(s)[`${DATA.abbrs.indexOf(ab)}|${TYPE}`]; if (!e) return "";
+  const [n, tog, five, gs] = e, st = new Map(gs), on = k => k >= 0 ? tmRow(k, s) : null;
+  // guards first, center last: by rebounds and blocks against assists and steals
+  const size = k => { const i = on(k); return i == null ? 0 : (P.reb[i] + 2*P.blk[i] - P.ast[i] - P.stl[i]) / Math.max(1, P.sec[i]); };
+  const card = k => { const i = on(k), c = k >= 0 ? tmCE(k, s) : null, g = i != null ? P.gp[i] : 0;
+    return `<div class="s5-card">${k >= 0 ? faceImgSeason(k, s, ab) : `<span class="face"></span>`}<div class="nm">${k >= 0 ? pLink(k, esc(DATA.names[k]), s) : "–"}</div>
+      <div class="sub">${st.get(k)} of ${n} starts</div><div class="s5-cepm">${c ? pm(c.r) : "–"}<span>${TYPE === 1 ? "Playoff" : S[s]} Chip Equity</span></div>
+      <div class="sub">${c ? `o ${pm(c.o)} · d ${pm(c.d)}` : "not enough possessions"}</div>${g ? `<div class="s5-line">${(P.pts[i]/g).toFixed(1)} pts · ${(P.reb[i]/g).toFixed(1)} reb · ${(P.ast[i]/g).toFixed(1)} ast</div>` : ""}</div>`; };
+  return `<div class="box s5-box"><h2>Starting five <small>most used ${TYPE === 1 ? "in these playoffs" : "that season"} · together in ${tog} of ${n} games</small></h2><div class="s5">${five.slice().sort((a, b) => size(a) - size(b)).map(card).join("")}</div></div>`;
+}
+function topPerf(ab, s){
+  const ai = DATA.abbrs.indexOf(ab), rows = [];
+  for (let i = 0; i < NP; i++) if (P.s[i] === s && P.t[i] === TYPE && P.tm[i] === ai && P.gp[i] >= (TYPE === 1 ? 2 : 20) && P.sec[i] / 60 / Math.max(1, P.gp[i]) >= 15){ const c = tmCE(P.p[i], s); if (c) rows.push({i, c}); }
+  if (!rows.length) return "";
+  return `<div class="box"><h2>Top performers <small>ranked by ${TYPE === 1 ? "playoff-only" : "single-season"} Chip Equity · stats per game</small></h2><div class="tscroll"><table>
+    <thead><tr><th>#</th><th class="l">Player</th><th>Chip Equity</th><th>Off</th><th>Def</th><th>MPG</th><th>PTS</th><th>REB</th><th>AST</th><th>TS%</th></tr></thead><tbody>${rows.sort((x, y) => y.c.r - x.c.r).slice(0, 3).map(({i, c}, j) => { const k = P.p[i], a = agg([i]), sc = TYPE === 1 ? `with 300+ possessions in the ${S[s]} playoffs` : undefined;
+      return `<tr><td>${j + 1}</td><td class="l"><div class="who">${faceImgSeason(k, s, ab, "sm")}<span class="n">${pLink(k, esc(DATA.names[k]), s)}</span></div></td><td class="nw"><strong>${pm(c.r)}</strong>${pctl(c, sc)}</td><td class="nw">${pm(c.o)}${pctlO(c, sc)}</td><td class="nw">${pm(c.d)}${pctlD(c, sc)}</td>
+        <td>${fmt(val(a, "MPG"), 1)}</td><td>${fmt(val(a, "PPG"), 1)}</td><td>${fmt(val(a, "RPG"), 1)}</td><td>${fmt(val(a, "APG"), 1)}</td><td>${fmt(val(a, "TS"), "pct")}</td></tr>`; }).join("")}</tbody></table></div></div>`;
+}
+function bindTeamPage(ab, s){
+  bindRosterBack(s);
+  for (const [id, v] of [["se-v-cur", "cur"], ["se-v-last", "last"]]){ const b = document.getElementById(id); if (b) b.onclick = () => { SE_VIEW = v; const y = window.scrollY; renderTeams(); window.scrollTo({top: y}); }; }
+  const rf = document.getElementById("se-refresh"); if (rf) rf.onclick = async () => { rf.disabled = true; rf.textContent = "Refreshing…"; await CUR.ensure(true); if (current === "teams" && tmRoster === ab) renderTeams(); };
+}
 function renderRoster(ab, s){
-  const ai = DATA.abbrs.indexOf(ab), name = teamName(ab, s), rr = teamRec(ab, s), sr = ai >= 0 ? seasonResult(ai, s) : {txt: "", cls: ""};
-  const head = `<p><a href="#" id="tm-back">‹ All teams, ${S[s]}</a></p><div class="box"><div class="profile">${logoImg(ab, s, "lg")}<div><h2 class="pname">${esc(name)}</h2>
-    <div class="teamline">${S[s]} · ${typeName()}${rr && rr.w != null ? ` · ${rr.w}-${rr.l}` : ""} ${sr.txt ? `· <span class="res ${sr.cls}">${sr.txt}</span>` : ""}</div></div></div></div>`;
+  const ai = DATA.abbrs.indexOf(ab), name = teamName(ab, s), again = () => { if (tmRoster === ab && +tmSeason.value === s && current === "teams") renderRoster(ab, s); };
+  const live = s === LATEST && TYPE === 0 && typeof CUR !== "undefined" && !!CUR, back = `<p class="mlink" style="margin:0 0 10px"><a href="#" id="tm-back">‹ All teams, ${S[s]}</a></p>`;
+  let head;
+  if (live && !CUR.ready()){ tmOut.innerHTML = back + `<div class="msg">Loading ${S[s]} rosters…</div>`; bindRosterBack(s); CUR.ensure().then(again); return; }
+  if (live && CUR.state().teams[ab]){ const st = CUR.state(); loadEspnBpi();
+    head = back + `<div class="lf-hrow"><p class="note lf-src" style="margin:0">${st.src === "live" ? `Rosters from ESPN, loaded ${st.updated.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"})}.` : `${S[s]} rosters from games played so far.`}</p><button class="btn" id="se-refresh" title="Reload rosters">Refresh rosters</button></div>` + teamProfile(ab); }
+  else { if (!STF.has(s)) loadStarters(s).then(again); head = back + teamHead(ab, s); }
   if (!WOWY){
-    tmOut.innerHTML = head + `<div class="msg">${WOWY_ERR ? `Couldn't load the on/off data (${esc(WOWY_ERR)}). It comes from the file wowy.json next to this page: open the site from its Netlify link (not the file on your computer), and make sure wowy.json was uploaded with index.html.` : "Loading rosters and on/off data…"}</div>`;
-    bindRosterBack(s); if (!WOWY_ERR) loadWowy().then(() => { if (tmRoster === ab) renderRoster(ab, s); });
+    tmOut.innerHTML = head + `<div class="msg">${WOWY_ERR ? `Couldn't load the on/off data (${esc(WOWY_ERR)}).` : "Loading on/off data…"}</div>`;
+    bindTeamPage(ab, s); if (!WOWY_ERR) loadWowy().then(again);
     return;
   }
-  const e = WOWY[`${s}|${ai}|${TYPE}`];
-  if (!e){ tmOut.innerHTML = head + `<div class="msg">No ${typeName().toLowerCase()} play-by-play for ${esc(name)} in ${S[s]}.</div>`; bindRosterBack(s); return; }
+  const e = WOWY[`${s}|${ai}|${TYPE}`], GS = new Map(((STF.get(s) || {})[`${ai}|${TYPE}`] || [])[3] || []), hasGS = GS.size > 0;
+  if (!e){ tmOut.innerHTML = head + `<div class="msg">No ${typeName().toLowerCase()} play-by-play for ${esc(name)} in ${S[s]}.</div>`; bindTeamPage(ab, s); return; }
   const [tot, pl, pairs] = e, PL = new Map(pl.map(x => [x[0], x]));
   const off = x => [tot[0] - x[1], tot[1] - x[2], tot[2] - x[3]];
   const rows = pl.map(x => { const k = x[0], i = (rowsByPlayer[k] || []).find(j => P.s[j] === s && P.t[j] === TYPE), a = i != null ? agg([i]) : null;
     const tl = playerTeams(k, s, i != null ? AB(P.tm[i]) : ab), traded = tl.length > 1, gpHere = traded ? (tl.find(t => t[0] === ab) || [])[1] : null;
     const c = M.rwOf(k, s, 1), onN = netOf(x.slice(1)), offN = netOf(off(x));
     return `<tr><td class="l"><div class="who">${faceImgSeason(k, s, ab, "sm")}<span class="n">${pLink(k, esc(DATA.names[k]), s)}</span></div></td>
-      <td>${a ? (traded && gpHere ? gpHere : a.gp) : "–"}</td><td>${a ? fmt(val(a, "MPG"), 1) : "–"}${traded ? `<sup title="Season totals across all his ${S[s]} teams">†</sup>` : ""}</td><td>${a ? fmt(val(a, "PPG"), 1) : "–"}</td><td>${a ? fmt(val(a, "RPG"), 1) : "–"}</td><td>${a ? fmt(val(a, "APG"), 1) : "–"}</td><td>${a ? fmt(val(a, "TS"), "pct") : "–"}</td>
+      <td>${a ? (traded && gpHere ? gpHere : a.gp) : "–"}</td>${hasGS ? `<td>${GS.get(k) || 0}</td>` : ""}<td>${a ? fmt(val(a, "MPG"), 1) : "–"}${traded ? `<sup title="Season totals across all his ${S[s]} teams">†</sup>` : ""}</td><td>${a ? fmt(val(a, "PPG"), 1) : "–"}</td><td>${a ? fmt(val(a, "RPG"), 1) : "–"}</td><td>${a ? fmt(val(a, "APG"), 1) : "–"}</td><td>${a ? fmt(val(a, "TS"), "pct") : "–"}</td>
       <td><strong>${pm(c ? c.r : NaN)}</strong></td><td>${Math.round(x[1]).toLocaleString()}</td><td>${hp(onN)}</td><td>${hp(offN)}</td><td>${hp(onN - offN, 0, 1)}</td></tr>`; }).join("");
   tmOut.innerHTML = head + `
     <div class="box"><h2>With or without you</h2><p style="margin:0">Every on/off combination of any players, and the best 2- to 5-man units: <a href="#" id="tm-wowy">open WOWY for ${esc(name)}, ${S[s]}</a>.</p></div>
-    <div class="box"><h2>Full roster <small>${S[s]} ${typeName().toLowerCase()} · on/off = team net rating per 100 with him on vs. off the floor</small></h2><div class="tscroll"><table>
-      <thead><tr><th class="l">Player</th><th>GP</th><th>MPG</th><th>PTS</th><th>REB</th><th>AST</th><th>TS%</th><th title="Single-season Chip Equity">Chip Equity</th><th title="Possessions on the floor for this team">Poss</th><th>On</th><th>Off</th><th>On − off</th></tr></thead>
-      <tbody>${rows}</tbody></table></div><p class="note">† traded that season: per-game stats are his season totals across teams; GP and on/off are for this team only.</p></div>`;
-  bindRosterBack(s);
+    <div class="box"><h2>${live ? "On and off the floor" : "Full roster"} <small>${S[s]} ${typeName().toLowerCase()} · on/off = team net rating per 100 with him on vs. off the floor</small></h2><div class="tscroll"><table>
+      <thead><tr><th class="l">Player</th><th>GP</th>${hasGS ? `<th title="Games started">GS</th>` : ""}<th>MPG</th><th>PTS</th><th>REB</th><th>AST</th><th>TS%</th><th title="Single-season Chip Equity">Chip Equity</th><th title="Possessions on the floor for this team">Poss</th><th>On</th><th>Off</th><th>On − off</th></tr></thead>
+      <tbody>${rows}</tbody></table></div><p class="note">† traded that season: per-game stats are his season totals across teams; ${hasGS ? "GP, GS" : "GP"} and on/off are for this team only.</p></div>`;
+  bindTeamPage(ab, s);
   const wl = document.getElementById("tm-wowy"); if (wl) wl.onclick = ev => { ev.preventDefault(); openWowy(ab, s, []); };
 }
 /* ---------------- WOWY tab (databallr-style): pick players -> every on/off combination, or 2- to 5-man units ---------------- */
@@ -2911,6 +2960,7 @@ function renderWowy(){
 }
 function bindRosterBack(s){ const bk = document.getElementById("tm-back"); if (bk) bk.onclick = ev => { ev.preventDefault(); tmRoster = null; renderTeams(); pushNav(); window.scrollTo({top: 0}); }; }
 function openTeam(ab, s){
+  if (TYPE === 1 && M.teamRow(DATA.abbrs.indexOf(ab), s != null ? s : +tmSeason.value, 1) < 0) setType(0);      // no playoffs that year: its regular season
   if (s != null && +tmSeason.value !== s){ tmSeason.value = String(s); fillTeamSelects(); }
   tmRoster = ab; WY = {on: null, off: [], size: 3, sort: "p", min: null};
   if (current !== "teams") show("teams"); else { renderTeams(); pushNav(); }
@@ -3006,7 +3056,9 @@ function renderTeams(){
   const sim = document.getElementById("tm-sim");
   if (sim) sim.addEventListener("click", ()=> openMatchup(AB(picks[0].a), s, AB(picks[1].a), s));
 }
-tmSeason.addEventListener("change", ()=>{ fillTeamSelects(); WY = {on: null, off: [], size: 3, sort: "p", min: null}; renderTeams(); pushNav(); });
+tmSeason.addEventListener("change", ()=>{ fillTeamSelects();
+  if (tmRoster && M.teamRow(DATA.abbrs.indexOf(tmRoster), +tmSeason.value, 0) < 0){       // moved or renamed: the same franchise that season
+    const id = DATA.teamIds[DATA.abbrs.indexOf(tmRoster)], t = M.tm.find(r => r.s === +tmSeason.value && r.t === 0 && DATA.teamIds[r.a] === id); tmRoster = t ? AB(t.a) : null; } WY = {on: null, off: [], size: 3, sort: "p", min: null}; renderTeams(); pushNav(); });
 tmSel.forEach(x=>x.addEventListener("change", renderTeams));
 
 /* ---------------- LEAGUE ---------------- */
@@ -3134,6 +3186,8 @@ function gamePred(g){
   const pr = M.probs(ih, ia, "A", M.PARAMS, false, 4), p = pr.pGame(1);
   return {pHome:p, margin:pr.m + M.PARAMS.hca};
 }
+// a team in the live feed links to its page for the season being played (not All-Star teams, which have none)
+const tmLink = (t, html) => M.teamRow(DATA.abbrs.indexOf(t.ab), LATEST, 0) >= 0 ? `<a href="#" class="tm-l" data-tteam="${esc(t.ab)}" data-tseason="${LATEST}">${html}</a>` : html;
 async function renderGames(){
   clearTimeout(gmTimer);
   { const w = document.getElementById("se-wrap"); if (w) w.hidden = !!gcGame; }
@@ -3162,7 +3216,7 @@ async function renderGames(){
     const rp = done ? replayPick(MS, g) : null, sp = done ? (rp != null ? rp : savedPick(PK, g)) : null, p = sp != null ? {pHome: sp, margin: null} : gamePred(g);
     const hind = done && sp == null && p;     // no saved pick: today's model, which the record does not use for this game
     const win = done ? (g.home.score > g.away.score ? "home" : "away") : null;
-    const row = (t, side) => `<div class="tr ${win && win!==side ? "lose" : ""}">${logo(t)}<div class="tn">${esc(t.name)}<small>${esc(t.rec)}</small></div><div class="sc">${t.score==null ? "" : t.score}</div></div>`;
+    const row = (t, side) => `<div class="tr ${win && win!==side ? "lose" : ""}">${tmLink(t, logo(t))}<div class="tn">${tmLink(t, esc(t.name))}<small>${esc(t.rec)}</small></div><div class="sc">${t.score==null ? "" : t.score}</div></div>`;
     const tip = g.start.toLocaleTimeString(undefined, {hour:"numeric", minute:"2-digit"});
     let pred = "";
     if (p){ const fav = p.pHome >= 0.5 ? g.home : g.away, pf = Math.max(p.pHome, 1-p.pHome), mg = Math.abs(p.margin);
@@ -3179,8 +3233,8 @@ async function renderGames(){
     <div class="games">${games.map(card).join("")}</div>
     <p class="note">Times are in your time zone.</p></div>`;
   gmOut.querySelectorAll("[data-mu]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); const [aw, hm] = a.dataset.mu.split("|"); muHome = "A"; openMatchup(hm, LATEST, aw, LATEST); }));
-  gmOut.querySelectorAll(".game[data-gid]").forEach(el => { const go = () => openGame(games.find(x => String(x.id) === el.dataset.gid));
-    el.addEventListener("click", go); el.addEventListener("keydown", e => { if (e.key==="Enter" || e.key===" "){ e.preventDefault(); go(); } }); });
+  gmOut.querySelectorAll(".game[data-gid]").forEach(el => { const go = e => { if (!e.target.closest("[data-tteam]")) openGame(games.find(x => String(x.id) === el.dataset.gid)); };
+    el.addEventListener("click", go); el.addEventListener("keydown", e => { if ((e.key==="Enter" || e.key===" ") && !e.target.closest("[data-tteam]")){ e.preventDefault(); go(e); } }); });
   if (games.some(g=>g.state==="in") && current==="games") gmTimer = setTimeout(renderGames, 30000);
 }
 
@@ -3330,9 +3384,9 @@ async function renderGameCenter(useCache){
   const wpNow = done ? (hs > as ? 1 : 0) : d.state === "pre" ? (pred ? pred.pHome : 0.5) : liveWP(hs - as, secLeftNow, pm);
   const logoBig = t => t.logo ? `<img src="${esc(t.logo)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : logoImg(t.ab, LATEST, "xl");
   const head = `<div class="box"><div class="gc-head">
-      <div class="gc-team">${logoBig(g.away)}<div class="nm">${esc(g.away.name)}</div><div class="rec">${esc(g.away.rec || "")} · away</div></div>
+      <div class="gc-team">${tmLink(g.away, `${logoBig(g.away)}<div class="nm">${esc(g.away.name)}</div>`)}<div class="rec">${esc(g.away.rec || "")} · away</div></div>
       <div class="gc-score">${d.state === "pre" ? "vs" : `${as} – ${hs}`}<small class="${live ? "live" : ""}">${live ? "● Live · " : ""}${esc(d.status || "")}</small></div>
-      <div class="gc-team">${logoBig(g.home)}<div class="nm">${esc(g.home.name)}</div><div class="rec">${esc(g.home.rec || "")} · home</div></div></div>
+      <div class="gc-team">${tmLink(g.home, `${logoBig(g.home)}<div class="nm">${esc(g.home.name)}</div>`)}<div class="rec">${esc(g.home.rec || "")} · home</div></div></div>
     ${CLIPS && d.state === "post" ? `<div class="hl-links gc-hl"><span class="muted">▶ Game highlights</span><a href="${ytSearch(`${g.away.name} vs ${g.home.name} full game highlights ${g.start.toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York"})}`)}" target="_blank" rel="noopener">YouTube</a>${g.src === "nba" || g.nbaGid ? `<a href="https://www.nba.com/game/${g.src === "nba" ? g.id : g.nbaGid}" target="_blank" rel="noopener">NBA.com</a>` : ""}</div>` : ""}
     <div class="gc-wp"><span>${esc(g.away.ab)} ${pctTxt(1-wpNow)}</span><div class="bar"><i style="width:${(1-wpNow)*100}%;background:var(--s2)"></i><i style="width:${wpNow*100}%;background:var(--s1)"></i></div><span>${esc(g.home.ab)} ${pctTxt(wpNow)}</span></div>
     ${live ? `<p class="note" style="margin-bottom:0">Updates every 15 seconds.</p>` : ""}</div>`;
@@ -3716,8 +3770,6 @@ const CUR = (() => {
 const MLINK_HTML = sec => `<p class="mlink"><a href="#" data-method="${sec}">How it's calculated ›</a></p>`;
 const seOut = document.getElementById("se-out");
 let SE_VIEW = "cur";                                   // roster stats: this season (live, ESPN box scores) or last season
-let seTeam = null;                                     // abbreviation of the open team profile, or null for the team list
-document.getElementById("se-refresh").addEventListener("click", async ()=>{ seOut.innerHTML = `<div class="msg">Refreshing rosters…</div>`; await CUR.ensure(true); renderSeason(); });
 const STARTS = (CUR && CUR.C.starts) || {};
 // a player's last regular season (all teams combined) + where he played most
 function lastSeasonOf(k, si = LS){
@@ -3886,7 +3938,7 @@ async function loadEspnBpi(){
         if (Array.isArray(o.stats)) for (const st of o.stats) if (t && isW(st.name) && Number.isFinite(+st.value)) wins[t] = +st.value;
         for (const v of Object.values(o)) if (v && typeof v === "object") walk(v, t); };
       walk(j, null);
-      if (Object.keys(wins).length >= 25){ ESPN_BPI = {wins, source: "ESPN BPI projected wins", date: "live"}; ESPN_LIVE = true; PROJ = null; if (current === "games") renderSeason(); return; }
+      if (Object.keys(wins).length >= 25){ ESPN_BPI = {wins, source: "ESPN BPI projected wins", date: "live"}; ESPN_LIVE = true; PROJ = null; if (current === "games") renderSeason(); else if (current === "teams" && tmRoster) renderTeams(); return; }
     } catch(e) {}
   }
 }
@@ -3906,31 +3958,15 @@ function standingsBox(){
     return `<div class="box"><h2>${conf} <small>standings · projected finish updates after every game</small></h2><div class="tscroll"><table>
       <thead><tr><th>#</th><th class="l">Team</th><th>W-L</th><th>Pct</th><th>GB</th><th title="Average point margin per game">Diff</th><th title="Simple Rating System: net rating per 100 possessions adjusted for schedule, garbage time removed">SRS</th><th title="Projected final record: games already played plus the model's projection for the rest, with its 80% range">Proj. finish</th><th title="Where the projected record would finish in the conference">Proj. seed</th></tr></thead><tbody>
       ${list.map((ab,i)=>{ const r = PR[ab], T = r.T, gp = T.gp || 0;
-        return `<tr><td>${i+1}</td><td class="l"><a href="#" class="who n" data-team="${ab}">${logoImg(ab, LATEST)}<span class="n">${esc(T.name)}</span></a></td>
+        return `<tr><td>${i+1}</td><td class="l"><a href="#" class="who n" data-tteam="${ab}" data-tseason="${LATEST}">${logoImg(ab, LATEST)}<span class="n">${esc(T.name)}</span></a></td>
         <td><strong>${T.w||0}-${T.l||0}</strong></td><td>${gp ? pct(r).toFixed(3).replace(/^0/,"") : "–"}</td><td>${gp ? gb(T) : "–"}</td><td>${gp && Number.isFinite(T.mov) ? sg(T.mov) : "–"}</td><td>${(x => x && gp ? hp(x.srs) : "–")(srsOf(ab, LATEST))}</td>
         <td title="${esc(rangeStr(r))}">${recStr(r)}</td><td>${seed.get(ab)}</td></tr>`; }).join("")}</tbody></table></div></div>`; };
   return `<div class="grid2">${table("East")}${table("West")}</div><p class="note">${started ? "W-L, Pct, GB and Diff are the real standings from ESPN. SRS is this site's: net rating per 100 possessions adjusted for schedule, with garbage time removed." : "No games yet, so everyone is 0-0 and teams are listed by projected finish."} Projected finish = the record so far plus this site's projection for the games left, which leans more on real results as the season goes; hover it for the 80% range.</p>${MLINK_HTML("cur")}`;
 }
-function teamCard(ab){
-  const ai = DATA.abbrs.indexOf(ab), ti = M.teamRow(ai, LATEST, 0), r = ti >= 0 ? M.tm[ti] : null, res = ai >= 0 ? seasonResult(ai, LATEST) : {txt:""};
-  return `<button class="tp-card" data-team="${ab}">${logoImg(ab, LATEST, "lg")}<span class="nm">${esc(CUR.state().teams[ab].name)}</span>
-    <span class="sub">${S[LATEST]}${CUR.C.in_progress ? " so far" : ""}: ${r ? `${r.w}-${r.l}` : "–"}${res.txt && !CUR.C.in_progress ? ` · ${esc(res.txt)}` : ""}</span>${(PR => PR && PR[ab] ? `<span class="tp-proj">Proj. ${recStr(PR[ab])}</span>` : "")(projectAll())}${(q => q ? `<span class="sub tp-str">Strength ${ord(q.rank)} · <b>${hp(q.v)}</b></span>` : "")(strOf(ab, LATEST))}</button>`;
-}
 async function renderSeason(){
   if (!CUR){ seOut.innerHTML = `<div class="msg">Rosters aren't in this build.</div>`; return; }
-  if (!CUR.ready()){ seOut.innerHTML = `<div class="msg">Loading ${CUR.C.season} rosters…</div>`; await CUR.ensure(); if (current !== "games") return; }
-  const st = CUR.state(), T = st.teams;
-  const src = st.src === "live" ? `Rosters from ESPN, loaded ${st.updated.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}.` : (CUR.C.in_progress ? `${CUR.C.season} rosters from games played so far.` : `${CUR.C.season} rosters.`);
-  const status = `<p class="note lf-src">${esc(src)}</p>`;
-  if (!seTeam || !T[seTeam]){
-    const abs = Object.keys(T).sort((a,b)=>T[a].name.localeCompare(T[b].name));
-    seOut.innerHTML = status + `<h2 class="lf-h" style="font-size:16px">Standings</h2>${standingsBox()}<div class="box"><h2>${CUR.C.season} teams <small>pick a team for its roster, starting five and top performers</small></h2>
-      <div class="tp-grid">${abs.map(teamCard).join("")}</div></div>`;
-  } else seOut.innerHTML = status + teamProfile(seTeam);
-  seOut.querySelectorAll("[data-team]").forEach(b => b.addEventListener("click", () => { seTeam = b.dataset.team; renderSeason(); document.getElementById("se-wrap").scrollIntoView({block:"start"}); }));
-  const back = document.getElementById("tp-back"); if (back) back.onclick = e => { e.preventDefault(); seTeam = null; renderSeason(); };
-  for (const [id, v] of [["se-v-cur", "cur"], ["se-v-last", "last"]]){ const b = document.getElementById(id); if (b) b.onclick = () => { SE_VIEW = v; const y = window.scrollY; renderSeason().then(() => window.scrollTo({top: y})); }; }
-  seOut.querySelectorAll("[data-player]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); openPlayer(+a.dataset.player, a.dataset.season != null ? +a.dataset.season : null); }));
+  if (!CUR.ready()){ seOut.innerHTML = `<div class="msg">Loading ${CUR.C.season} standings…</div>`; await CUR.ensure(); if (current !== "games") return; }
+  seOut.innerHTML = standingsBox();
 }
 // projected starting five: the healthy players with the most starts last season (ties: minutes) whose positions
 // fit one of the allowed shapes; G = PG/SG/G, F = SF/PF/F, C = C; hybrid listings (G-F, F-C) can fill either spot
@@ -3984,7 +4020,7 @@ function teamProfile(ab){
     const slot = (p, j) => slots ? slots[j] : (p.opts[0] || "F"), rank = x => "GFC".indexOf(x);
     five = g.map((p, j) => ({p, sl: slot(p, j), st: s5Starts0(p)})).sort((a, b) => rank(a.sl) - rank(b.sl) || b.st - a.st).map(x => ({...x.p, slot: x.sl})); }
   else if (Date.now() >= +CUR.seasonStart && !CUR.__s5asked?.[ab]){ (CUR.__s5asked = CUR.__s5asked || {})[ab] = 1;
-    CUR.seasonStarters(ab).then(r => { if (r && seTeam === ab && current === "games") renderSeason(); }).catch(()=>{}); }
+    CUR.seasonStarters(ab).then(r => { if (r && tmRoster === ab && current === "teams") renderTeams(); }).catch(()=>{}); }
   const s5Starts = p => S5x && p.espnId != null ? (S5x.starts.get(String(p.espnId)) || 0) : null;
   const BX = CUR.boxOf(ab), curL = p => BX && p.espnId != null ? CUR.lineOf(BX.players.get(String(p.espnId))) : null, useCur = !!BX && SE_VIEW === "cur";
   const fiveCard = p => { const c = p.cepm, ls = p.ls, moved = ls && ls.team && ls.team !== ab;
@@ -4009,8 +4045,7 @@ function teamProfile(ab){
       <td>${st ? st.gp : "–"}</td><td>${st ? st.gs : "–"}</td><td>${st ? st.mpg.toFixed(1) : "–"}</td><td class="sub">${projMin(p)}</td><td>${st ? st.pts.toFixed(1) : "–"}</td><td>${st ? st.reb.toFixed(1) : "–"}</td><td>${st ? st.ast.toFixed(1) : "–"}</td>
       <td>${st && Number.isFinite(st.ts) ? (st.ts*100).toFixed(1)+"%" : "–"}</td><td class="nw"><strong>${c ? sgn(c.r) : "–"}</strong>${c ? pctl(c) + cTag : ""}</td><td class="nw">${c && c.o != null ? sgn(c.o) + pctlO(c) : "–"}</td><td class="nw">${c && c.d != null ? sgn(c.d) + pctlD(c) : "–"}</td></tr>`; }).join("");
   const outN = ps.filter(p=>p.out).length;
-  return `<p class="mlink" style="margin:0 0 10px"><a href="#" id="tp-back">‹ All teams</a></p>
-    <div class="box"><div class="tp-head">${logoImg(ab, LATEST, "xl")}<div><h2 style="margin:0">${esc(T.name)}</h2>
+  return `<div class="box"><div class="tp-head">${logoImg(ab, LATEST, "xl")}<div><h2 style="margin:0">${esc(T.name)}</h2>
       <div class="sub">${CUR.C.season} roster · ${ps.length} players${outN ? ` · ${outN} out` : ""}</div></div></div>
       <div class="tiles">
         ${PRJ ? `<div class="tile hero"><div class="v">${recStr(PRJ)}</div><div class="k">Projected ${CUR.C.season} · ${rangeStr(PRJ)}</div></div>
@@ -4143,7 +4178,7 @@ function renderMethod(){
     <ul><li><b>Rosters and injuries</b> load from ESPN each time the page opens.</li>
       <li><b>Preseason projection:</b> last season's results count only as far as last season's core is back. The model then adjusts for who came and went, gives a bonus for a lead star with good support around him, and counts returning stars who missed last season at full value. Each player's value also carries an aging step by years in the league (about +0.2 in his first five seasons, then −0.1, −0.3 and −0.6 from his 6th, 10th and 14th), fit on every season since 1997; it applies to projections only, not to Chip Equity or the game picks.</li>
       <li><b>During the season</b> the projection leans more on real results with every game. The standings show the real record, and <b>projected finish</b> = wins so far plus the projection for the games left.</li>
-      <li><b>Starting five:</b> before the season, the best healthy lineup with realistic positions. Once games are played, the five the team has started together most this season.</li>
+      <li><b>Starting five:</b> before the season, the best healthy lineup with realistic positions. Once games are played, the five the team has started together most this season. For every season since 1996-97, the starters are the five on the floor at the opening tip in the play-by-play.</li>
       <li><b>Player numbers</b> on team pages are ${INPROG ? `${S[LATEST]} single-season Chip Equity so far (${CUR.C.prior} for players who haven't reached the possession floor yet)` : `${CUR.C.prior} single-season Chip Equity`}. A player with no single-season grade in either season shows his 3-year rating, marked "low min."</li></ul>
     <p>How close the projection has been, tested on past seasons:</p>
     <div class="tscroll"><table><thead><tr><th>Games played</th><th>Avg miss on final wins</th><th>Within 5 wins</th></tr></thead><tbody>

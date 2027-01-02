@@ -242,6 +242,10 @@ def main():
     # this season's lineup file for stretch Chip Equity (earlier seasons are already in dist/stretch)
     f = os.path.join(ROOT, f"stints/stints_{CUR}_rs.csv")
     if os.path.exists(f): run([PY, "update/stretch_pack.py", f, "--force"], cwd=ROOT, out=os.path.join(tmp, "stretch_pack.log"))
+    # who started, for the team pages (earlier seasons are already in dist/starters)
+    for kind in ("rs", "po"):
+        f = os.path.join(ROOT, f"stints/stints_{CUR}_{kind}.csv")
+        if os.path.exists(f): run([PY, "update/starters.py", f, "--out", os.path.join(DIST, "starters")], cwd=ROOT, out=os.path.join(tmp, f"starters_{kind}.log"))
     # this season's playoff games one by one, for WOWY's date slider (earlier postseasons are already in dist/po)
     f = os.path.join(ROOT, f"stints/stints_{CUR}_po.csv")
     if os.path.exists(f): run([PY, "po_games.py", f], cwd="wowy", out=os.path.join(tmp, "po_games.log"))

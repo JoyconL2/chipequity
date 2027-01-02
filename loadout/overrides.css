@@ -147,10 +147,7 @@ td.l{white-space:nowrap}
 .pctl{display:inline-block;margin-left:5px;padding:0 5px;border-radius:6px;font-size:10px;font-weight:600;line-height:15px;vertical-align:1px;
   background:rgba(255,255,255,.08);color:rgba(255,255,255,.72);font-variant-numeric:tabular-nums}
 /* green 90th+, yellow 70-89th, orange 50-69th, red under 50th */
-.pctl.p90{background:rgba(80,220,140,.17);color:#7fe0a8}
-.pctl.p70{background:rgba(255,220,70,.16);color:#ffe066}
-.pctl.p50{background:rgba(255,120,30,.24);color:#ff8f3d}
-.pctl.p0{background:rgba(255,100,100,.15);color:#ff9393}
+.pctl.p90,.pctl.p70,.pctl.p50,.pctl.p0{background:none;color:var(--pct)}   /* colours: design.css */
 td.nw{white-space:nowrap}
 .tile .v .pctl{font-size:12px;line-height:18px;vertical-align:4px}
 td .ip-tag{display:block;width:max-content;margin:3px 0 0;font-size:9px;padding:0 6px}

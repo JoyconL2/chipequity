@@ -52,8 +52,8 @@ out=out.replace('<div class="ballwrap"><div class="ball"><div class="seams"><i c
                 '<div class="ballwrap"><div class="ball"><div class="seams"><i class="h"></i><i class="v"></i><i class="l"></i><i class="r"></i></div></div><img class="ball-trophy" src="trophy-hero.svg" alt=""></div>',1)
 # gold / black: every red in the theme maps to a gold of the same weight (team colours are upper-case hex and untouched)
 import re
-# reds that mean "bad" (negative numbers, the bottom percentile tier) stay red
-KEEP=["#st-out .neg{color:#ff9393}", ".t0{--pc:#ff4d4d;--pct:#ff9393;--pcs:rgba(255,77,77,.2)}"]
+# negative-number reds and the percentile colours stay as they are
+KEEP=["#st-out .neg{color:#ff9393}"] + re.findall(r"^\.t\d+,\.p\d+\{.*\}$", open("design.css").read(), re.M)   # the percentile palette stays as written
 for i,k in enumerate(KEEP): out=out.replace(k, f"@@KEEP{i}@@")
 GOLD={"#ff2a3d":"#f2b632","#ff1838":"#e0a21c","#c4001c":"#8a6408","#ff6b78":"#f7cf6b","#ff8a94":"#f9da8a","#ff9393":"#f9db8c",
       "#ff7a86":"#f8d47c","#ffc2c8":"#fbe8b8","#f6c4bd":"#f6e2b4","#d98a82":"#d9b36e","#fff3ef":"#fff8e6","#ff7a2a":"#ffd36a",
