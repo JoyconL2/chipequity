@@ -968,7 +968,7 @@ const POC_CAREER = (() => { const by = new Map();
   return by; })();
 // inside a tie on the shown value, the player with the higher playoff Chip Equity goes first (that postseason; if he missed it, his career playoff level)
 M.setTieBreak(x => { const it = x.v || x.rv || x, k = it.k ?? x.k, s = it.s ?? x.s;
-  if (k == null) return 0; const ps = Number.isInteger(s) ? POC.get(k * 64 + s) : null; if (ps) return ps.r;
+  if (k == null) return 0; const ps = Number.isInteger(s) ? POC.get(k * 64 + s) : null; if (ps) return ps.r + (x.po && wonTitle(k, s) ? 1000 : 0);   // on a playoff list (po), that year's champion goes first
   const c = POC_CAREER.get(k); return c ? c.r : -1000; });
 const pslByPlayer = new Map(), pslBySeries = new Map();
 for (const r of PSL){ (pslByPlayer.get(r[0]) || pslByPlayer.set(r[0], []).get(r[0])).push(r); (pslBySeries.get(r[1]) || pslBySeries.set(r[1], []).get(r[1])).push(r); }
@@ -1069,7 +1069,7 @@ function renderPoCepm(m){
       if (!e.best || r[2] > e.best[2]) e.best = r; by.set(r[0], e); }
     list = [...by.values()].map(e => { const r = e.w/e.p, o = +(e.o/e.p).toFixed(1); return {k:e.k, r, o, d: +(+r.toFixed(1) - o).toFixed(1), p:e.p, n:e.n, b:e.best[2], best:e.best}; });   // offense + defense add up to the total shown
   } else {
-    list = PCEPM.filter(r => m === "season" ? r[1] === +ldSeason.value : true).map(r => ({k:r[0], s:r[1], r:r[2], o:r[3], d:r[4], p:r[5], row:r}));
+    list = PCEPM.filter(r => m === "season" ? r[1] === +ldSeason.value : true).map(r => ({k:r[0], s:r[1], r:r[2], o:r[3], d:r[4], p:r[5], row:r, po:1}));
   }
   const dK = K === "p" || K === "n" ? 0 : 1;          // ranks on the number as shown; equal numbers share a rank (1, 1, 3)
   // percentile pool: every qualifying career / that postseason / every postseason since 1997
@@ -2546,7 +2546,7 @@ function renderLeaders(){
         continue; }
       if (P.gp[i]<min) continue;
       const v = rowVal(i,stat); if (Number.isNaN(v)) continue;
-      list.push({k:P.p[i], v, sortv: v, gp:P.gp[i], s:P.s[i], tm:seasonTm(P.p[i], P.s[i], P.t[i], AB(P.tm[i]))}); }
+      list.push({k:P.p[i], v, sortv: v, gp:P.gp[i], s:P.s[i], po:TT === 1, tm:seasonTm(P.p[i], P.s[i], P.t[i], AB(P.tm[i]))}); }
     if (rwW){ pool = [...byKS.values()]; list = pool.filter(x => x.gp >= min); M.tieRank(pool, x => x.rv[K], "prk"); }
   } else {
     for (let k=0;k<rowsByPlayer.length;k++){ const rows = playerRows(k); if (!rows.length) continue; const a = agg(rows); if (a.gp<min) continue;
@@ -4080,8 +4080,8 @@ function renderMethod(){
 
   <div class="box" id="m-po"><h2>4. Playoffs</h2>
     <ul><li><b>In Chip Equity:</b> playoff possessions are part of the plus-minus, and playoff stretches count extra in lead margin (twice in that season's number, six times in steadying later seasons, once inside multi-year windows), credited for the strength of the opponent. Defense goes to the best defender on the floor, the same as in the regular season.</li>
-      <li><b>Playoffs-only Chip Equity</b> is a similar recipe run on one postseason at a time: 70% regression, 30% lead margin, no box score adjustment. It drives the career playoff board and the most impressive title runs, which are ranked by how well a champion did against the field it beat. Its settings were checked on how well one postseason predicts each team's next one.</li>
-      <li><b>Same scale as the regular season:</b> one postseason is a small sample, so the playoff fit is pulled harder toward zero and its numbers run smaller. For display they are multiplied by one factor (about 1.84): the regular-season spread divided by the playoff spread, for the same players in the same seasons. Every postseason gets the same factor, so the order and ranks do not change.</li></ul></div>
+      <li><b>Playoffs-only Chip Equity</b> is a similar recipe run on one postseason at a time: 70% regression, 30% lead margin, no box score adjustment, and the defensive credit split in half between the best defender on the floor and the lead on offense. It drives the career playoff board and the most impressive title runs, which are ranked by how well a champion did against the field it beat. Its settings were checked on how well one postseason predicts each team's next one.</li>
+      <li><b>Same scale as the regular season:</b> one postseason is a small sample, so the playoff fit is pulled harder toward zero and its numbers run smaller. For display they are multiplied by one factor (about 1.80): the regular-season spread divided by the playoff spread, for the same players in the same seasons. Every postseason gets the same factor, so the order and ranks do not change.</li></ul></div>
 
   <div class="box" id="m-read"><h2>5. How we know it works</h2>
     <p>Every version of the model was tested on seasons it never saw: it was fit on all the other seasons, then asked to predict the missing one.</p>
@@ -4201,7 +4201,7 @@ function renderPatch(){
       <li><b>Why.</b> A player's defensive number starts from his box score, and that start used all of it, so scoring and passing could raise a defensive rating.</li>
       <li><b>Defensive box score.</b> Three quarters of that start now comes from defensive stats and minutes alone.</li>
       <li><b>Picking the lead defender.</b> He's now picked by his three-year defensive rating plus how the team defends when he plays without each teammate.</li>
-      <li><b>Playoffs.</b> The lead defender gets all the defensive credit there too. Before, half went to the lead on offense.</li>
+      <li><b>Playoffs.</b> In season ratings, the lead defender gets all the defensive credit there too. Playoff-only ratings still split it in half with the lead on offense, because one postseason is too small a sample to hand one defender a whole team's defense.</li>
     </ul>
     <h3>Opponents count in lead margin</h3>
     <ul>

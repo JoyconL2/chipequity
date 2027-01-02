@@ -67,6 +67,9 @@ for k_, q in POL.items():
 # adjusted the same way. dn / de_m = his playoff defensive possessions and margin. POD = the part not kept by the lead
 # (2.1: all of it; was half).
 POD = 1.0
+# The playoff-only ratings shown on their own (leaderboards, title runs) give the defensive lead half and the lead on offense the
+# other half: one postseason is too small a sample to hand one defender a whole team's defense. Season ratings use POD.
+POD_LIST = 0.5
 PDF = pd.read_csv("po_def.csv"); _g = PDF.assign(w=PDF.dtm * PDF.dposs).groupby("season"); _cpd = (_g.w.sum() / _g.dposs.sum()).to_dict()
 PDEF = {}
 for p, s_, n_, d_, t_ in zip(PDF.p, PDF.season, PDF.dposs, PDF.dlead, PDF.dtm):
@@ -74,6 +77,7 @@ for p, s_, n_, d_, t_ in zip(PDF.p, PDF.season, PDF.dposs, PDF.dlead, PDF.dtm):
 for k_, q in POL.items():
     na = q["n"] if q["n"] > 0 else 0.0; nb, db = PDEF.get(k_, (0.0, 0.0)); dn = (1 - POD) * na + POD * nb
     q["dn"] = dn; q["de_m"] = ((1 - POD) * na * q["de_t"] + POD * nb * db) / dn if dn > 0 else 0.0
+    ds = (1 - POD_LIST) * na + POD_LIST * nb; q["dn_list"] = ds; q["de_list"] = ((1 - POD_LIST) * na * q["de_t"] + POD_LIST * nb * db) / ds if ds > 0 else 0.0
 C = pd.read_csv("comp_share.csv"); COMP = {(int(p), s): (a, b) for p, s, a, b in zip(C.p, C.season, C.comp, C.t_comp)}
 def comps(p, seas, K, po_seas=None, pw=None):
     no = so = nd = sd = ca = cb = 0.0
@@ -107,11 +111,11 @@ for w in (1, 3): disp[w] = unluck(disp[w], w)
 c3 = disp[3]; C3 = {(int(p), s): (r, o, d) for p, s, r, o, d in zip(c3.player, c3.window_end, c3.rapm, c3.o_rapm, c3.d_rapm)}
 TOT = lambda r, d, lo, ld: (1 - WL) * r + WL * lo + WLD * ld + (WL - WLD) * d      # the total: offense at WL, defense at WLD
 SOFT = lambda sh: 0.5 + 0.5 * sh          # half the minutes-share penalty
-def po_lead(q):
+def po_lead(q, n="dn", m="de_m"):
     """playoff-only lead margin, offense and defense shrunk separately (defense with KD x the possessions)"""
     if not q: return 0.0, 0.0
     lo = q["off_t"] * q["n"] / (q["n"] + KPO) if q["n"] > 0 else 0.0
-    return lo, (q["de_m"] * q["dn"] / (q["dn"] + KPO * KD) if q["dn"] > 0 else 0.0)
+    return lo, (q[m] * q[n] / (q[n] + KPO * KD) if q[n] > 0 else 0.0)
 # playoff-only Chip Equity per player-season (same formula as the pcepm rows below), for the playoff blend
 PCV = {}
 for k_, si_, v_, o_, d_, poss_, rank_, n_ in json.load(open("pcepm_raw.json")):
@@ -260,7 +264,7 @@ for p, r, de, we in zip(rs3.player, rs3.rapm, rs3.d_rapm, rs3.window_end):
 pc = []
 for k, si, v, o, d, poss, rank, n in json.load(open("pcepm_raw.json")):   # playoff-only regression rows, as fit
     q = POL.get((ids[k], S[si])); sh = q["po_share"] if q and np.isfinite(q["po_share"]) else 0.6
-    lo, ld = po_lead(q); sh = SOFT(sh)
+    lo, ld = po_lead(q, "dn_list", "de_list"); sh = SOFT(sh)
     pc.append([k, si, ((1 - WLPO) * v + WLPO * (lo + ld)) * sh, ((1 - WLPO) * o + WLPO * lo) * sh, ((1 - WLPO) * d + WLPO * ld) * sh, poss, n])
 PC = pd.DataFrame(pc, columns=["k", "si", "v", "o", "d", "poss", "n"]); PC["rank"] = PC.groupby("si").v.rank(ascending=False, method="min").astype(int)
 D["pcepm"] = [[int(a), int(b), round(c, 2), *split(c, e, f_), int(g_), int(h), int(i)] for a, b, c, e, f_, g_, h, i in zip(PC.k, PC.si, PC.v, PC.o, PC.d, PC.poss, PC["rank"], PC.n)]
